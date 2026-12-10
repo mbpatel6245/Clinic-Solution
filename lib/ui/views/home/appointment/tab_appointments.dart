@@ -388,10 +388,20 @@ class _AppointmentCard extends StatelessWidget {
       };
 }
 
+/// Signed-out booking for a published clinic page.
+Future<bool?> showPublicBookingForm(
+  BuildContext context, {
+  required String clinicId,
+}) => showDialog<bool>(
+  context: context,
+  builder: (_) => _AppointmentForm(publicClinicId: clinicId),
+);
+
 class _AppointmentForm extends StatefulWidget {
-  const _AppointmentForm({this.appointment});
+  const _AppointmentForm({this.appointment, this.publicClinicId = ''});
 
   final AppointmentModel? appointment;
+  final String publicClinicId;
 
   @override
   State<_AppointmentForm> createState() => _AppointmentFormState();
@@ -464,10 +474,11 @@ class _AppointmentFormState extends State<_AppointmentForm> {
             '',
         createdAt: widget.appointment?.createdAt,
       );
-      if (ClinicAuth.instance.currentUser == null) {
+      if (ClinicAuth.instance.currentUser == null ||
+          widget.publicClinicId.isNotEmpty) {
         final client = PublicBookingClient(appCheckToken: AppCheckSetup.token);
         try {
-          await client.submit(appointment);
+          await client.submit(appointment, clinicId: widget.publicClinicId);
         } finally {
           client.close();
         }

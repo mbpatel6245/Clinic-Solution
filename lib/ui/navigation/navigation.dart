@@ -1,3 +1,4 @@
+import '../../features/public_site/presentation/public_clinic_screens.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,11 @@ final GoRouter router = GoRouter(
       '/${Constants.navForgot}',
       '/${Constants.navAppointment}',
     }.contains(state.matchedLocation);
+    // Public clinic pages and the directory are open to everyone.
+    final isPublicRoute =
+        state.matchedLocation == '/find' ||
+        state.matchedLocation.startsWith('/c/');
+    if (isPublicRoute) return null;
 
     if (!isLoggedIn && !isAuthenticationRoute) {
       return '/${Constants.navLogin}';
@@ -62,6 +68,17 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/${Constants.navHome}',
       pageBuilder: (context, state) => _page(state, HomeScreen()),
+    ),
+    GoRoute(
+      path: '/find',
+      pageBuilder: (context, state) => _page(state, const FindClinicScreen()),
+    ),
+    GoRoute(
+      path: '/c/:code',
+      pageBuilder: (context, state) => _page(
+        state,
+        PublicClinicScreen(code: state.pathParameters['code'] ?? ''),
+      ),
     ),
     GoRoute(
       path: '/${Constants.navAppointment}',

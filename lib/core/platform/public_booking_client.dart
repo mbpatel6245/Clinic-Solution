@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/datasources/clinical_models.dart';
+import 'app_backend.dart';
 
 class PublicBookingFailure implements Exception {
   const PublicBookingFailure(this.code, this.message);
@@ -30,7 +30,10 @@ class PublicBookingClient {
   final String? _projectId;
   final Future<String?> Function()? _appCheckToken;
 
-  static Map<String, Object?> payload(AppointmentModel appointment) => {
+  static Map<String, Object?> payload(
+    AppointmentModel appointment, {
+    String clinicId = '',
+  }) => {
     'patientName': appointment.patientName.trim(),
     'phone': appointment.phone.trim(),
     'email': appointment.email.trim(),
@@ -39,10 +42,14 @@ class PublicBookingClient {
     'scheduledAt': appointment.scheduledAt.toUtc().toIso8601String(),
     'reason': appointment.reason.trim(),
     'notes': appointment.notes.trim(),
+    if (clinicId.isNotEmpty) 'clinicId': clinicId,
   };
 
-  Future<String> submit(AppointmentModel appointment) async {
-    final project = _projectId ?? Firebase.app().options.projectId;
+  Future<String> submit(
+    AppointmentModel appointment, {
+    String clinicId = '',
+  }) async {
+    final project = _projectId ?? AppBackend.projectId;
     String? appCheck;
     try {
       appCheck = await _appCheckToken?.call();
@@ -62,7 +69,9 @@ class PublicBookingClient {
               if (appCheck != null && appCheck.isNotEmpty)
                 'X-Firebase-AppCheck': appCheck,
             },
-            body: jsonEncode({'data': payload(appointment)}),
+            body: jsonEncode({
+              'data': payload(appointment, clinicId: clinicId),
+            }),
           )
           .timeout(const Duration(seconds: 20));
     } catch (_) {
