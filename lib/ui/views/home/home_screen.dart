@@ -35,6 +35,7 @@ import 'revamp/clinical_workspaces.dart';
 import 'revamp/patient_workspace.dart';
 import '../../../data/datasources/patient_intake.dart';
 import '../../../l10n/app_languages.dart';
+import '../../../l10n/ui_text.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -514,7 +515,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (session.role == AppRole.platformOwner ||
               session.clinicIds.length > 1)
             PopupMenuButton<String>(
-              tooltip: 'Switch clinic',
+              tooltip: context.tr('home', 'switchClinic'),
               icon: const Icon(Icons.domain_outlined),
               onSelected: (value) => value == SessionController.allClinicsId
                   ? session.showAllClinics()
@@ -528,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (session.isAllClinics)
                           const Icon(Icons.check, size: 18),
                         if (session.isAllClinics) const SizedBox(width: 8),
-                        const Text('All clinics'),
+                        Text(context.tr('home', 'allClinics')),
                       ],
                     ),
                   ),
@@ -567,7 +568,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           IconButton(
-            tooltip: 'My profile',
+            tooltip: context.tr('home', 'myProfile'),
             onPressed: () => _editProfile(context),
             icon: const Icon(Icons.account_circle_outlined),
           ),
@@ -577,18 +578,16 @@ class _HomeScreenState extends State<HomeScreen> {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
-                  title: const Text('Log out?'),
-                  content: const Text(
-                    'Are you sure you want to end this session?',
-                  ),
+                  title: Text(context.tr('home', 'logOut')),
+                  content: Text(context.tr('home', 'areYouSureYouWant')),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(dialogContext, false),
-                      child: const Text('Cancel'),
+                      child: Text(context.tr('home', 'cancel')),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.pop(dialogContext, true),
-                      child: const Text('Log out'),
+                      child: Text(context.tr('home', 'logOut2')),
                     ),
                   ],
                 ),
@@ -640,7 +639,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('My profile'),
+        title: Text(context.tr('home', 'myProfile')),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -648,19 +647,25 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(
+                  labelText: context.tr('home', 'name'),
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: email,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
+                decoration: InputDecoration(
+                  labelText: context.tr('home', 'email'),
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone'),
+                decoration: InputDecoration(
+                  labelText: context.tr('home', 'phone'),
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               Align(
@@ -671,7 +676,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _changePassword(context);
                   },
                   icon: const Icon(Icons.password_outlined),
-                  label: const Text('Change password'),
+                  label: Text(context.tr('home', 'changePassword')),
                 ),
               ),
             ],
@@ -680,11 +685,11 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('home', 'cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Save'),
+            child: Text(context.tr('home', 'save')),
           ),
         ],
       ),
@@ -718,7 +723,11 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (dialogContext) => PopScope(
         canPop: !required,
         child: AlertDialog(
-          title: Text(required ? 'Set your new password' : 'Change password'),
+          title: Text(
+            required
+                ? context.tr('home', 'setYourNewPassword')
+                : context.tr('home', 'changePassword'),
+          ),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -727,14 +736,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 TextField(
                   controller: password,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New password'),
+                  decoration: InputDecoration(
+                    labelText: context.tr('home', 'newPassword'),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextField(
                   controller: confirmation,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Confirm password',
+                  decoration: InputDecoration(
+                    labelText: context.tr('home', 'confirmPassword'),
                   ),
                 ),
               ],
@@ -744,22 +755,22 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!required)
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text(context.tr('home', 'cancel')),
               ),
             FilledButton(
               onPressed: () {
                 if (password.text.length < 8 ||
                     password.text != confirmation.text) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('Use at least 8 matching characters.'),
+                    SnackBar(
+                      content: Text(context.tr('home', 'useAtLeast8Matching')),
                     ),
                   );
                   return;
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('Update password'),
+              child: Text(context.tr('home', 'updatePassword')),
             ),
           ],
         ),
@@ -775,8 +786,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _passwordDialogShown = false;
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please sign in again, then change the password.'),
+            SnackBar(
+              content: Text(context.tr('home', 'pleaseSignInAgainThen')),
             ),
           );
         }
