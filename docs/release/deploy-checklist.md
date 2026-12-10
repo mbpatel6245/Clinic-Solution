@@ -20,7 +20,7 @@ New callable functions (region `asia-south1`):
 | `publicClinicCommand` | Check, publish and hide a clinic's public page |
 | `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
 | `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
-| `accountSecurityCommand` | "Sign out on all devices" (needs a sign-in within the last 10 minutes) |
+| `accountSecurityCommand` | "Sign out on all devices" and "Delete my account" requests (both need a sign-in within the last 10 minutes) |
 | `paymentCommand` | Razorpay payment links for invoices; start or cancel the clinic plan |
 | `razorpayWebhook` (HTTP) | Records verified Razorpay payments and plan changes |
 
@@ -94,5 +94,24 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
 4. Plans: AI stays available to every clinic until you add
    `enforce_plans: true` to `platform_settings/billing`. After that only
    clinics whose active plan has `features.ai_drafts: true` can use it.
+
+## 6. Store listing, privacy and account deletion
+
+1. **Privacy policy.** The app has a public page at
+   `https://clinic.orbyteza.com/#/privacy`. Have your legal adviser review
+   the text in `lib/features/account/presentation/privacy_screen.dart`, then
+   build with `--dart-define=PRIVACY_CONTACT_EMAIL=<grievance contact>` so the
+   page shows where to write. Use the page address in the Play Store and App
+   Store listings.
+2. **Account deletion.** People ask from Sign-in and security → Delete my
+   account. Requests land in Firestore `account_deletion_requests` (readable
+   by the platform owner). Within 30 days: delete the Firebase Auth user and
+   the `users/<uid>` profile, keep clinical records the clinic must retain,
+   and set the request's `status` to `done`. Give the store listing the same
+   privacy page as the "delete account" web link.
+3. **Android upload key.** Create an upload keystore once, keep it safe, and
+   add GitHub secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Testers must reinstall once
+   when the signing key changes.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

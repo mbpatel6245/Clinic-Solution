@@ -1,5 +1,6 @@
 import '../../features/account/presentation/invitation_screen.dart';
 import '../../features/account/presentation/account_security_screen.dart';
+import '../../features/account/presentation/privacy_screen.dart';
 import '../../services/local/secure_data_viewmodel.dart';
 import '../../services/session_controller.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +42,7 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/find' ||
         state.matchedLocation == '/auth-action' ||
         state.matchedLocation == '/invite' ||
+        state.matchedLocation == '/privacy' ||
         state.matchedLocation.startsWith('/c/');
     if (isPublicRoute) return null;
 
@@ -87,6 +89,10 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/invite',
       pageBuilder: (context, state) => _page(state, const InvitationScreen()),
+    ),
+    GoRoute(
+      path: '/privacy',
+      pageBuilder: (context, state) => _page(state, const PrivacyScreen()),
     ),
     GoRoute(
       path: '/account-security',

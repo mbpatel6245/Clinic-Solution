@@ -117,7 +117,12 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   Future<void> _signOutEverywhere() async {
     final secret = await showDialog<String>(
       context: context,
-      builder: (_) => _SignOutAllDialog(text: _t),
+      builder: (_) => _PasswordConfirmDialog(
+        text: _t,
+        title: 'securitySignOutAll',
+        body: 'securitySignOutAllBody',
+        confirm: 'securitySignOutAllConfirm',
+      ),
     );
     if (secret == null || !mounted) return;
     setState(() {
@@ -127,6 +132,53 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     try {
       if (!await _confirmIdentity(secret)) return;
       await _call({'action': 'signOutEverywhere'});
+      if (!mounted) return;
+      final done = widget.onSignedOut;
+      if (done != null) {
+        await done(context);
+      } else {
+        await _auth.signOut();
+        if (mounted) context.go('/login');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _message = _t('tryAgain'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestDeletion() async {
+    final secret = await showDialog<String>(
+      context: context,
+      builder: (_) => _PasswordConfirmDialog(
+        text: _t,
+        title: 'deleteAccount',
+        body: 'deleteAccountBody',
+        confirm: 'deleteAccountConfirm',
+      ),
+    );
+    if (secret == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _message = '';
+    });
+    try {
+      if (!await _confirmIdentity(secret)) return;
+      await _call({'action': 'requestDeletion'});
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_t('deleteRequestedTitle')),
+          content: Text(_t('deleteRequestedBody')),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_t('done')),
+            ),
+          ],
+        ),
+      );
       if (!mounted) return;
       final done = widget.onSignedOut;
       if (done != null) {
@@ -215,6 +267,25 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                     icon: const Icon(Icons.devices_other_outlined),
                     label: Text(_t('securitySignOutAll')),
                   ),
+                  const Divider(height: AppSpacing.xl),
+                  Text(_t('deleteAccount'), style: section),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(_t('deleteAccountIntro')),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _requestDeletion,
+                        icon: const Icon(Icons.person_remove_outlined),
+                        label: Text(_t('deleteAccount')),
+                      ),
+                      TextButton(
+                        onPressed: () => context.push('/privacy'),
+                        child: Text(_t('privacyPolicy')),
+                      ),
+                    ],
+                  ),
                   if (_message.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.md),
@@ -232,14 +303,20 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
 
 /// Owns its password field so the controller lives exactly as long as the
 /// dialog, including its closing animation.
-class _SignOutAllDialog extends StatefulWidget {
-  const _SignOutAllDialog({required this.text});
+class _PasswordConfirmDialog extends StatefulWidget {
+  const _PasswordConfirmDialog({
+    required this.text,
+    required this.title,
+    required this.body,
+    required this.confirm,
+  });
   final String Function(String key) text;
+  final String title, body, confirm;
   @override
-  State<_SignOutAllDialog> createState() => _SignOutAllDialogState();
+  State<_PasswordConfirmDialog> createState() => _PasswordConfirmDialogState();
 }
 
-class _SignOutAllDialogState extends State<_SignOutAllDialog> {
+class _PasswordConfirmDialogState extends State<_PasswordConfirmDialog> {
   final _password = TextEditingController();
 
   @override
@@ -252,11 +329,12 @@ class _SignOutAllDialogState extends State<_SignOutAllDialog> {
   Widget build(BuildContext context) {
     final t = widget.text;
     return AlertDialog(
-      title: Text(t('securitySignOutAll')),
+      scrollable: true,
+      title: Text(t(widget.title)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(t('securitySignOutAllBody')),
+          Text(t(widget.body)),
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _password,
@@ -274,7 +352,7 @@ class _SignOutAllDialogState extends State<_SignOutAllDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _password.text),
-          child: Text(t('securitySignOutAllConfirm')),
+          child: Text(t(widget.confirm)),
         ),
       ],
     );

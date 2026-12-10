@@ -109,4 +109,31 @@ void main() {
     expect(calls, ['signOutEverywhere']);
     expect(find.text('login page'), findsOneWidget);
   });
+
+  testWidgets('deletion is requested after the password, then signs out', (
+    tester,
+  ) async {
+    final auth = _Auth(), calls = <String>[];
+    await tester.pumpWidget(_app(auth, calls: calls));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(OutlinedButton, 'Delete my account');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Current1',
+    );
+    await tester.tap(find.text('Request deletion'));
+    await tester.pumpAndSettle();
+    expect(calls, ['requestDeletion']);
+    expect(find.text('Deletion requested'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('login page'), findsOneWidget);
+  });
 }

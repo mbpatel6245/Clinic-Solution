@@ -188,6 +188,10 @@ class LoginScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 24),
                         languageBar(localeProvider),
+                        TextButton(
+                          onPressed: () => context.push('/privacy'),
+                          child: Text(context.tr('account', 'privacyPolicy')),
+                        ),
                       ],
                     ),
                   ),

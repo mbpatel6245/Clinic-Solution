@@ -223,6 +223,12 @@ service cloud.firestore {
       allow delete: if isPlatformOwner() && request.auth.uid != userId;
     }
 
+    // Written only by accountSecurityCommand; the platform owner processes them.
+    match /account_deletion_requests/{userId} {
+      allow read: if isPlatformOwner() || (signedIn() && request.auth.uid == userId);
+      allow write: if false;
+    }
+
     match /platform_settings/{settingId} {
       allow read: if signedIn();
       allow create, update: if isPlatformOwner();
