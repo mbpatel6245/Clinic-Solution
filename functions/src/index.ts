@@ -41,6 +41,7 @@ export {clinicalCommand} from "./clinical_lifecycle.js";
 export {clinicalArtifactCommand} from "./clinical_artifacts.js";
 export {submitPublicBooking} from "./public_booking.js";
 export {patientPortalCommand} from "./patient_portal.js";
+export {publicClinicCommand} from "./public_clinics.js";
 
 initializeApp();
 const db = getFirestore();

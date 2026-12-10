@@ -35,6 +35,9 @@ test("rejects oversized, missing and malformed values", () => {
   assert.throws(() => validatePublicBooking({...valid, email: "nope"}, now), /email/);
   assert.throws(() => validatePublicBooking({...valid, notes: 5}, now), /text/);
   assert.throws(() => validatePublicBooking(null, now), /required/);
+  assert.equal(validatePublicBooking(valid, now).clinic_id, "");
+  assert.equal(validatePublicBooking({...valid, clinicId: "maruti-1"}, now).clinic_id, "maruti-1");
+  assert.throws(() => validatePublicBooking({...valid, clinicId: "../x"}, now), /Unknown clinic/);
 });
 
 test("only accepts times from now up to 90 days ahead", () => {

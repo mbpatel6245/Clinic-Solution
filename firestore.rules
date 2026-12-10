@@ -269,6 +269,13 @@ service cloud.firestore {
     match /notification_rate_limits/{limitId} { allow read, write: if false; }
     match /public_booking_limits/{limitId} { allow read, write: if false; }
 
+    // Published clinic pages: built only by publicClinicCommand, readable by
+    // anyone once published. Queries must filter on published == true.
+    match /public_clinics/{clinicId} {
+      allow read: if resource.data.published == true;
+      allow write: if false;
+    }
+
     match /clinic_name_keys/{keyId} {
       allow read, create, update, delete: if isPlatformOwner();
     }

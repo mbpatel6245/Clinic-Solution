@@ -18,6 +18,8 @@ export interface PublicBookingRequest {
   scheduled_at_ms: number;
   reason: string;
   notes: string;
+  /** Published clinic to book with; empty means the default clinic. */
+  clinic_id: string;
 }
 
 function text(value: unknown, field: string, max: number, required = false): string {
@@ -31,13 +33,21 @@ function text(value: unknown, field: string, max: number, required = false): str
   return cleaned;
 }
 
+function clinicId(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
+    throw new HttpsError("invalid-argument", "Unknown clinic");
+  }
+  return value;
+}
+
 /** Validates and normalises an anonymous booking. Pure, so it is unit tested without Firebase. */
 export function validatePublicBooking(input: unknown, now: number): PublicBookingRequest {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new HttpsError("invalid-argument", "Booking details are required");
   }
   const data = input as Record<string, unknown>;
-  const allowed = new Set(["patientName", "phone", "email", "notificationConsent", "locale", "scheduledAt", "reason", "notes"]);
+  const allowed = new Set(["patientName", "phone", "email", "notificationConsent", "locale", "scheduledAt", "reason", "notes", "clinicId"]);
   const unknown = Object.keys(data).filter((key) => !allowed.has(key));
   if (unknown.length) throw new HttpsError("invalid-argument", "Unexpected booking fields");
 
@@ -65,6 +75,7 @@ export function validatePublicBooking(input: unknown, now: number): PublicBookin
     scheduled_at_ms: scheduled,
     reason: text(data.reason, "Reason", 300),
     notes: text(data.notes, "Notes", 500),
+    clinic_id: clinicId(data.clinicId),
   };
 }
 
@@ -96,10 +107,17 @@ export const submitPublicBooking = onCall(
     const limits = db.collection("public_booking_limits");
     const ipRef = limits.doc(hash(`ip:${request.rawRequest.ip ?? "unknown"}:${hour}`));
     const phoneRef = limits.doc(hash(`phone:${booking.phone}:${day}`));
-    const appointment = db.collection(`clinics/${PUBLIC_BOOKING_CLINIC}/appointments`).doc();
+    const targetClinic = booking.clinic_id || PUBLIC_BOOKING_CLINIC;
+    const publicPage = booking.clinic_id ? db.doc(`public_clinics/${booking.clinic_id}`) : null;
+    const appointment = db.collection(`clinics/${targetClinic}/appointments`).doc();
 
     const accepted = await db.runTransaction(async (transaction) => {
-      const [ip, phone] = await Promise.all([transaction.get(ipRef), transaction.get(phoneRef)]);
+      const [ip, phone, page] = await Promise.all([transaction.get(ipRef), transaction.get(phoneRef),
+        publicPage ? transaction.get(publicPage) : Promise.resolve(null)]);
+      // Only clinics that published a page and accept bookings take requests.
+      if (page && (page.data()?.published !== true || page.data()?.accepting_bookings !== true)) {
+        throw new HttpsError("failed-precondition", "This clinic is not taking online bookings");
+      }
       const ipCount = Number(ip.data()?.count ?? 0);
       const phoneCount = Number(phone.data()?.count ?? 0);
       if (
@@ -110,7 +128,7 @@ export const submitPublicBooking = onCall(
       const expires = Timestamp.fromMillis(now + 2 * 86_400_000);
       transaction.set(ipRef, {count: ipCount + 1, last_at: now, expires_at: expires});
       transaction.set(phoneRef, {count: phoneCount + 1, last_at: now, expires_at: expires});
-      const {scheduled_at_ms: scheduledAt, ...fields} = booking;
+      const {scheduled_at_ms: scheduledAt, clinic_id: _clinic, ...fields} = booking;
       transaction.create(appointment, {
         ...fields,
         patient_id: "",
