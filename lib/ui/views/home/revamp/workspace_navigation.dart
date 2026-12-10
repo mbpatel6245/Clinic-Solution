@@ -211,6 +211,7 @@ class _WorkspaceSidebarState extends State<WorkspaceSidebar> {
         AppFeature.reports,
         AppFeature.laboratory,
         AppFeature.staffMessages,
+        AppFeature.patientInbox,
       },
       'manage': {
         AppFeature.dataExchange,

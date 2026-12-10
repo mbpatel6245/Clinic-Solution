@@ -61,6 +61,7 @@ enum AppFeature {
   treatmentPlans,
   laboratory,
   staffMessages,
+  patientInbox,
 }
 
 enum AppPermission {
@@ -144,6 +145,7 @@ enum AppRole {
         ..remove(AppFeature.clinicSetup)
         ..remove(AppFeature.team),
     doctor => {
+      AppFeature.patientInbox,
       AppFeature.prescriptionTemplates,
       AppFeature.treatmentPlans,
       AppFeature.laboratory,
@@ -158,6 +160,7 @@ enum AppRole {
       AppFeature.reminders,
     },
     receptionist => {
+      AppFeature.patientInbox,
       AppFeature.staffMessages,
       AppFeature.dashboard,
       AppFeature.patients,
@@ -179,6 +182,7 @@ enum AppRole {
       AppFeature.billing,
     },
     vaccinator => {
+      AppFeature.patientInbox,
       AppFeature.laboratory,
       AppFeature.staffMessages,
       AppFeature.dashboard,
@@ -236,7 +240,8 @@ ClinicModule? moduleForFeature(AppFeature feature) => switch (feature) {
   AppFeature.dashboard ||
   AppFeature.team ||
   AppFeature.clinicSetup ||
-  AppFeature.staffMessages => null,
+  AppFeature.staffMessages ||
+  AppFeature.patientInbox => null,
   AppFeature.prescriptionTemplates ||
   AppFeature.treatmentPlans => ClinicModule.clinical,
   AppFeature.laboratory => ClinicModule.laboratory,

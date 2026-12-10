@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/auth/app_role.dart';
 import '../../../core/auth/login_portal.dart';
+import '../../../features/patient_portal/presentation/patient_inbox_screen.dart';
 import '../../../core/constants/locale_key.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../core/utils/locale_provider.dart';
@@ -415,6 +416,14 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedIcon: Icons.forum,
           page: const StaffMessagesScreen(),
         ),
+      if (session.can(AppFeature.patientInbox))
+        _WorkspaceDestination(
+          feature: AppFeature.patientInbox,
+          label: context.tr('portal', 'patientInbox'),
+          icon: Icons.mark_chat_unread_outlined,
+          selectedIcon: Icons.mark_chat_unread,
+          page: const PatientInboxScreen(),
+        ),
     ];
     if (isFrontDeskOnly(session.roles)) {
       const priority = [
@@ -424,6 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
         AppFeature.patients,
         AppFeature.billing,
         AppFeature.reminders,
+        AppFeature.patientInbox,
         AppFeature.staffMessages,
       ];
       destinations.sort(
