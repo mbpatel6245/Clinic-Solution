@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 
 import 'core/platform/app_check_setup.dart';
 import 'core/platform/firebase_runtime.dart';
+import 'core/store/firestore_store.dart';
+import 'core/store/store.dart' show ClinicStore;
 import 'core/design/app_theme.dart';
 import 'core/design/clinic_brand.dart';
 import 'core/utils/locale_provider.dart';
@@ -45,6 +47,7 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     await AppCheckSetup.activate();
 
     final firestore = FirebaseFirestore.instance;
+    ClinicStore.instance = FirestoreClinicStore(firestore);
     if (kIsWeb) {
       try {
         firestore.settings = const Settings(

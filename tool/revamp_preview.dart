@@ -9,7 +9,7 @@ import 'package:clinic_solution/ui/views/home/revamp/practice_dashboard.dart';
 import 'package:clinic_solution/ui/views/home/revamp/queue_workspace.dart';
 import 'package:clinic_solution/ui/views/home/revamp/workspace_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:clinic_solution/services/firestore_services.dart';
@@ -384,7 +384,7 @@ class _RevampPreviewState extends State<RevampPreview> {
 
 // These adapters only serve this explicit local demo. They never initialize
 // Firebase or send clinic data over the network.
-class _PreviewDb implements FirebaseFirestore {
+class _PreviewDb implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +18,7 @@ class NotificationTemplatesScreen extends StatefulWidget {
 class _NotificationTemplatesScreenState
     extends State<NotificationTemplatesScreen> {
   final _catalog = NotificationTemplateDefinition.load();
-  final _templates = FirebaseFirestore.instance
+  final _templates = ClinicStore.instance
       .collection('notification_templates')
       .snapshots();
   String _locale = 'en';
@@ -214,7 +214,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
       'anotherOwnerUpdatedThisTemplate',
     );
     try {
-      final db = FirebaseFirestore.instance;
+      final db = ClinicStore.instance;
       final ref = db
           .collection('notification_templates')
           .doc('${widget.definition.id}_${widget.channel}_${widget.locale}');

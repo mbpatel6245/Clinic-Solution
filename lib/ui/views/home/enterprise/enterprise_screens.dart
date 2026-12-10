@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../features/appointments/data/operational_repository.dart';
 import '../../../../features/appointments/presentation/arrival_review.dart';
 import '../../../../features/front_desk/presentation/no_show_review.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -1253,7 +1253,7 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
       if (context.mounted) {
         _notice(context, 'Deleted $count clinic module records.');
       }
-    } on FirebaseException catch (error) {
+    } on StoreException catch (error) {
       if (context.mounted) {
         _notice(
           context,

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:clinic_solution/core/design/app_theme.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-class _UnusedDatabase implements FirebaseFirestore {
+class _UnusedDatabase implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

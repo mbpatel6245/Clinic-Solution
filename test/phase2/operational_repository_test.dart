@@ -1,7 +1,7 @@
 // Test-only SDK interface doubles.
 // ignore_for_file: subtype_of_sealed_class
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -27,7 +27,7 @@ class _Auth implements FirebaseAuth {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Store implements FirebaseFirestore {
+class _Store implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

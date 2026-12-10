@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -41,7 +41,7 @@ class StockInwardViewmodel with ChangeNotifier {
   final List<String> visibilityList = [Constants.show, Constants.hide];
   final List<String> formTypeList = [ Constants.tablets,Constants.syrup, Constants.capsule, Constants.powder, Constants.others];
 
-  final Stream<QuerySnapshot> stockStream = FirebaseFirestore.instance
+  final Stream<QuerySnapshot> stockStream = ClinicStore.instance
       .collection(FirebaseFireStore.pathStock)
       .snapshots();
 

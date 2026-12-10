@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
@@ -98,18 +98,18 @@ abstract interface class OperationalRepository {
 class FirebaseOperationalRepository implements OperationalRepository {
   FirebaseOperationalRepository(
     this.clinicId, {
-    FirebaseFirestore? firestore,
+    ClinicStore? firestore,
     FirebaseAuth? auth,
     http.Client? client,
     String? projectId,
-  }) : _db = firestore ?? FirebaseFirestore.instance,
+  }) : _db = firestore ?? ClinicStore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _userId = (auth ?? FirebaseAuth.instance).currentUser?.uid,
        _client = client ?? http.Client(),
        _project = projectId ?? Firebase.app().options.projectId;
   final String clinicId, _project;
   final String? _userId;
-  final FirebaseFirestore _db;
+  final ClinicStore _db;
   final FirebaseAuth _auth;
   final http.Client _client;
   void close() => _client.close();

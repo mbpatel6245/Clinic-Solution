@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 
@@ -19,10 +19,10 @@ import 'pending_write_tracker.dart';
 import '../features/clinical/data/patient_prescription_stream.dart';
 
 class FirebaseFireStore with ChangeNotifier {
-  FirebaseFireStore({FirebaseFirestore? firestore, AuthService? authService})
-    : _db = firestore ?? FirebaseFirestore.instance,
+  FirebaseFireStore({ClinicStore? firestore, AuthService? authService})
+    : _db = firestore ?? ClinicStore.instance,
       _authService = authService ?? AuthService();
-  final FirebaseFirestore _db;
+  final ClinicStore _db;
   final AuthService _authService;
   bool _isLoading = true;
 
@@ -156,12 +156,7 @@ class FirebaseFireStore with ChangeNotifier {
     Function errorCallback,
   ) async {
     try {
-      final docRef = _collection(pathStock).withConverter(
-        fromFirestore: StockModel.fromFirestore,
-        toFirestore: (StockModel stockModel, options) =>
-            stockModel.toFirestore(),
-      );
-      await docRef.add(stock);
+      await _collection(pathStock).doc().set(stock.toFirestore());
       successCallback();
     } catch (e) {
       debugPrint('Error adding stock: $e');
@@ -274,7 +269,7 @@ class FirebaseFireStore with ChangeNotifier {
           .timeout(const Duration(seconds: 4));
     } on TimeoutException {
       serverSnapshot = null;
-    } on FirebaseException catch (error) {
+    } on StoreException catch (error) {
       if (error.code != 'unavailable') rethrow;
       serverSnapshot = null;
     }

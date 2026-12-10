@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../domain/clinical_artifact.dart';
@@ -14,10 +14,10 @@ class PatientClinicalCopy {
 /// Only whitelisted, explicitly released snapshots enter the patient view.
 Stream<List<PatientClinicalCopy>> patientClinicalArtifacts(
   String userId, {
-  FirebaseFirestore? firestore,
+  ClinicStore? firestore,
   FirebaseAuth? auth,
 }) {
-  final db = firestore ?? FirebaseFirestore.instance,
+  final db = firestore ?? ClinicStore.instance,
       identity = auth ?? FirebaseAuth.instance;
   if (userId.isEmpty || identity.currentUser?.uid != userId) {
     return Stream.value(const []);

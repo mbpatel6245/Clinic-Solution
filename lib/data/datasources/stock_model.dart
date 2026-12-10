@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 
 class StockModel {
   String? typeOfStock;
@@ -50,7 +50,7 @@ class StockModel {
 
   factory StockModel.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
-    SnapshotOptions? options,
+    [Object? options]
   ) {
     final data = snapshot.data();
     return StockModel(

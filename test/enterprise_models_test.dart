@@ -1,7 +1,7 @@
 import 'package:clinic_solution/core/auth/app_role.dart';
 import 'package:clinic_solution/data/datasources/enterprise_models.dart';
 import 'package:clinic_solution/data/datasources/user_model.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

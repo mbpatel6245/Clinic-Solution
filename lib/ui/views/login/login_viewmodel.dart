@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -48,7 +48,7 @@ class LoginViewModel with ChangeNotifier {
       // Extract necessary fields from the user object
       final user = userCredential.user;
       if (user != null) {
-        final profile = await FirebaseFirestore.instance
+        final profile = await ClinicStore.instance
             .collection('users')
             .doc(user.uid)
             .get();

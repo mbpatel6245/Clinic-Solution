@@ -1,6 +1,6 @@
 // Test-only SDK interface doubles; none of these types ships in the app.
 // ignore_for_file: subtype_of_sealed_class
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:clinic_solution/services/auth_services.dart';
 import 'package:clinic_solution/services/firestore_services.dart';
@@ -23,7 +23,7 @@ class _Auth implements FirebaseAuth {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _Store implements FirebaseFirestore {
+class _Store implements ClinicStore {
   final data = <String, Map<String, dynamic>>{};
   bool failCommit = false;
   int counter = 0;
@@ -32,9 +32,8 @@ class _Store implements FirebaseFirestore {
       _Collection(this, path);
   @override
   Future<T> runTransaction<T>(
-    TransactionHandler<T> action, {
+    Future<T> Function(Transaction transaction) action, {
     Duration timeout = const Duration(seconds: 30),
-    int maxAttempts = 5,
   }) async {
     final tx = _Transaction(this);
     final result = await action(tx);

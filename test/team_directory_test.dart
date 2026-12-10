@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:clinic_solution/core/auth/app_role.dart';
 import 'package:clinic_solution/core/auth/team_directory.dart';

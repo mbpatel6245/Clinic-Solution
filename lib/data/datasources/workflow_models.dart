@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'clinical_models.dart';
 
 DateTime? workflowDate(Object? value) => value is Timestamp

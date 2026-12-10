@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 
 DateTime? _dateTimeFrom(dynamic value) {
   if (value is Timestamp) return value.toDate();

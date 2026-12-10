@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -51,7 +51,7 @@ final phase3Record = PrescriptionModel(
   ],
 );
 
-class _NoDatabase implements FirebaseFirestore {
+class _NoDatabase implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw StateError('Synthetic preview cannot use Firebase');

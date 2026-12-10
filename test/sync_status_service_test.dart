@@ -3,7 +3,7 @@
 import 'dart:async';
 import 'package:clinic_solution/services/pending_write_tracker.dart';
 import 'package:clinic_solution/services/sync_status_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +49,6 @@ class TestDocument extends Fake
   @override
   Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
     bool includeMetadataChanges = false,
-    ListenSource source = ListenSource.defaultSource,
   }) {
     _watches.add(true);
     return events.stream;
@@ -64,7 +63,7 @@ class TestCollection extends Fake
   DocumentReference<Map<String, dynamic>> doc([String? path]) => document;
 }
 
-class TestFirestore extends Fake implements FirebaseFirestore {
+class TestFirestore extends Fake implements ClinicStore {
   final document = TestDocument();
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
@@ -120,10 +119,7 @@ void main() {
     'offline requires a failed server check and recovers on server data',
     (tester) async {
       final service = create(
-        (_) async => throw FirebaseException(
-          plugin: 'cloud_firestore',
-          code: 'unavailable',
-        ),
+        (_) async => throw StoreException('unavailable'),
       );
       firestore.document.events.add(TestSnapshot(cached: true));
       await tester.pump(const Duration(seconds: 2));
@@ -157,7 +153,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     firestore.document.events.add(TestSnapshot());
     completer.completeError(
-      FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+      StoreException('unavailable'),
     );
     await tester.pump();
     expect(service.state, ClinicSyncState.synced);
@@ -167,10 +163,7 @@ void main() {
     tester,
   ) async {
     final service = create(
-      (_) async => throw FirebaseException(
-        plugin: 'cloud_firestore',
-        code: 'permission-denied',
-      ),
+      (_) async => throw StoreException('permission-denied'),
     );
     firestore.document.events.add(TestSnapshot(cached: true));
     await tester.pump(const Duration(seconds: 3));

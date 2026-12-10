@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 import '../../../data/datasources/clinical_models.dart';
@@ -41,15 +41,15 @@ ClinicalArtifact artifactFromMap(
 class FirebaseClinicalArtifactRepository implements ClinicalArtifactRepository {
   FirebaseClinicalArtifactRepository(
     this.clinicId, {
-    FirebaseFirestore? firestore,
+    ClinicStore? firestore,
     FirebaseAuth? auth,
     ScopedClinicCallable? callable,
-  }) : _db = firestore ?? FirebaseFirestore.instance,
+  }) : _db = firestore ?? ClinicStore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _user = (auth ?? FirebaseAuth.instance).currentUser?.uid,
        _callable = callable ?? ScopedClinicCallable(clinicId, auth: auth);
   final String clinicId;
-  final FirebaseFirestore _db;
+  final ClinicStore _db;
   final FirebaseAuth _auth;
   final String? _user;
   final ScopedClinicCallable _callable;
@@ -139,7 +139,7 @@ class FirebaseClinicalArtifactRepository implements ClinicalArtifactRepository {
       vaccinations = data.docs
           .map((doc) => {'id': doc.id, ...doc.data()})
           .toList();
-    } on FirebaseException catch (e) {
+    } on StoreException catch (e) {
       if (e.code != 'permission-denied') rethrow;
     }
     final orders = await _artifacts

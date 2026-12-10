@@ -2,7 +2,7 @@ import '../../../shared/presentation/adaptive_workspace.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../features/front_desk/presentation/front_desk_components.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -630,7 +630,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = TextEditingController(text: session.displayName);
     final phone = TextEditingController();
     final email = TextEditingController(text: authUser.email ?? '');
-    final profile = await FirebaseFirestore.instance
+    final profile = await ClinicStore.instance
         .collection('users')
         .doc(authUser.uid)
         .get();
