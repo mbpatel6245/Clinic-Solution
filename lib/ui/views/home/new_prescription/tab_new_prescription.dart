@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../../../../core/design/uvilo_theme.dart';
 import '../../../../features/clinical/presentation/clinical_components.dart';
 import '../../../../features/clinical/domain/clinical_draft_repository.dart';
@@ -98,7 +98,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       context.read<SessionController>().can(AppFeature.createPrescription) &&
       (Firebase.apps.isEmpty ||
           (_userId != null &&
-              FirebaseAuth.instance.currentUser?.uid == _userId));
+              ClinicAuth.instance.currentUser?.uid == _userId));
 
   Map<String, TextEditingController> get _draftFields => {
     'firstName': _firstName,
@@ -184,7 +184,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
           widget.clinicalRepository ?? FirebaseClinicalRepository(_clinicId);
     }
     if (Firebase.apps.isNotEmpty) {
-      _userId = FirebaseAuth.instance.currentUser?.uid;
+      _userId = ClinicAuth.instance.currentUser?.uid;
       if (_userId != null) {
         _localScope = ClinicalDraftIdentity(
           project: Firebase.app().options.projectId,

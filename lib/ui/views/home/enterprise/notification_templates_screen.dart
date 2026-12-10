@@ -1,5 +1,5 @@
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
@@ -237,7 +237,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
           'twilio_template_id': _twilio.text.trim(),
           'revision': revision,
           'updated_at': FieldValue.serverTimestamp(),
-          'updated_by': FirebaseAuth.instance.currentUser!.uid,
+          'updated_by': ClinicAuth.instance.currentUser!.uid,
         };
         transaction.set(ref, data);
         transaction.set(ref.collection('history').doc('$revision'), data);

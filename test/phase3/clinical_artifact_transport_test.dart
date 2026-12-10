@@ -1,7 +1,7 @@
 // SDK interfaces are replaced only inside this isolated transport test.
 // ignore_for_file: subtype_of_sealed_class
 import 'dart:convert';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -18,7 +18,7 @@ class _User implements User {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _Auth implements FirebaseAuth {
+class _Auth implements ClinicAuth {
   User? user = _User('synthetic-doctor');
   @override
   User? get currentUser => user;

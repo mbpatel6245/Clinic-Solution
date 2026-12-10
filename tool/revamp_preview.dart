@@ -10,7 +10,7 @@ import 'package:clinic_solution/ui/views/home/revamp/queue_workspace.dart';
 import 'package:clinic_solution/ui/views/home/revamp/workspace_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:clinic_solution/services/firestore_services.dart';
 import 'package:clinic_solution/services/session_controller.dart';
@@ -389,7 +389,7 @@ class _PreviewDb implements ClinicStore {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _PreviewAuth implements FirebaseAuth {
+class _PreviewAuth implements ClinicAuth {
   @override
   Stream<User?> authStateChanges() => const Stream.empty();
   @override

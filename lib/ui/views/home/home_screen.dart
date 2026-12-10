@@ -1,7 +1,7 @@
 import '../../../shared/presentation/adaptive_workspace.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../features/front_desk/presentation/front_desk_components.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -95,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final workspaceScope =
-        '${FirebaseAuth.instance.currentUser?.uid}:${session.activeClinicId}';
+        '${ClinicAuth.instance.currentUser?.uid}:${session.activeClinicId}';
     if (_lastClinicId != workspaceScope) {
       _lastClinicId = workspaceScope;
       _selectedIndex = 0;
@@ -595,7 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
               if (confirmed != true || !context.mounted) return;
               await context.read<SessionController>().clear();
               await _secureData.clearData();
-              await FirebaseAuth.instance.signOut();
+              await ClinicAuth.instance.signOut();
               if (context.mounted) context.go('/${Constants.navLogin}');
             },
             icon: const Icon(Icons.logout),
@@ -624,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _editProfile(BuildContext context) async {
-    final authUser = FirebaseAuth.instance.currentUser;
+    final authUser = ClinicAuth.instance.currentUser;
     if (authUser == null) return;
     final session = context.read<SessionController>();
     final name = TextEditingController(text: session.displayName);
@@ -778,7 +778,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (saved == true) {
       try {
-        await FirebaseAuth.instance.currentUser!.updatePassword(password.text);
+        await ClinicAuth.instance.currentUser!.updatePassword(password.text);
         if (context.mounted) {
           await context.read<SessionController>().markPasswordChanged();
         }

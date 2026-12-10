@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -196,7 +196,7 @@ class _TabAppointmentsState extends State<TabAppointments> {
                     ? context
                           .read<FirebaseFireStore>()
                           .streamAppointmentsForUser(
-                            FirebaseAuth.instance.currentUser?.uid ?? '',
+                            ClinicAuth.instance.currentUser?.uid ?? '',
                           )
                     : context.read<FirebaseFireStore>().streamAppointments(),
                 builder: (context, snapshot) {
@@ -460,11 +460,11 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         status: widget.appointment?.status ?? 'booked',
         createdBy:
             widget.appointment?.createdBy ??
-            FirebaseAuth.instance.currentUser?.uid ??
+            ClinicAuth.instance.currentUser?.uid ??
             '',
         createdAt: widget.appointment?.createdAt,
       );
-      if (FirebaseAuth.instance.currentUser == null) {
+      if (ClinicAuth.instance.currentUser == null) {
         final client = PublicBookingClient(appCheckToken: AppCheckSetup.token);
         try {
           await client.submit(appointment);

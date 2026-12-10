@@ -1,5 +1,5 @@
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 
 import '../domain/clinical_artifact.dart';
 import 'firebase_clinical_artifact_repository.dart';
@@ -15,10 +15,10 @@ class PatientClinicalCopy {
 Stream<List<PatientClinicalCopy>> patientClinicalArtifacts(
   String userId, {
   ClinicStore? firestore,
-  FirebaseAuth? auth,
+  ClinicAuth? auth,
 }) {
   final db = firestore ?? ClinicStore.instance,
-      identity = auth ?? FirebaseAuth.instance;
+      identity = auth ?? ClinicAuth.instance;
   if (userId.isEmpty || identity.currentUser?.uid != userId) {
     return Stream.value(const []);
   }

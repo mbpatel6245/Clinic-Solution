@@ -1,5 +1,5 @@
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:clinic_solution/core/design/uvilo_theme.dart';
@@ -57,7 +57,7 @@ class _NoDatabase implements ClinicStore {
       throw StateError('Synthetic preview cannot use Firebase');
 }
 
-class _NoAuth implements FirebaseAuth {
+class _NoAuth implements ClinicAuth {
   @override
   Stream<User?> authStateChanges() => const Stream.empty();
   @override

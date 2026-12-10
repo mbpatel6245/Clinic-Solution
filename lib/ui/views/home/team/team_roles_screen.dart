@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -452,7 +452,7 @@ class _TeamMemberCard extends StatelessWidget {
             (id) =>
                 '${clinicNames[id] ?? id} (${(user.clinicRoleLists[id] ?? [user.clinicRoles[id] ?? user.role]).map((role) => AppRole.fromValue(role).displayName).join(', ')})',
           );
-    final currentUser = user.id == FirebaseAuth.instance.currentUser?.uid;
+    final currentUser = user.id == ClinicAuth.instance.currentUser?.uid;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),

@@ -7,7 +7,7 @@ import '../../../../features/appointments/data/operational_repository.dart';
 import '../../../../features/appointments/presentation/arrival_review.dart';
 import '../../../../features/front_desk/presentation/no_show_review.dart';
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -832,7 +832,7 @@ class PatientPortalScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final service = context.read<FirebaseFireStore>();
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final userId = ClinicAuth.instance.currentUser?.uid ?? '';
     final session = context.watch<SessionController>();
     return AppPage(
       child: StreamBuilder<List<ClinicProfile>>(
@@ -1433,19 +1433,19 @@ class ReceptionScreen extends StatelessWidget {
     bool arrivalReviewed = false,
   }) async {
     final service = context.read<FirebaseFireStore>();
-    final actorId = FirebaseAuth.instance.currentUser?.uid;
+    final actorId = ClinicAuth.instance.currentUser?.uid;
     final clinicId = context.read<SessionController>().activeClinicId;
     if (action == 'no_show') {
       final reason = await reviewNoShow(
         context,
         changes: context.read<SessionController>(),
         authorized: () =>
-            FirebaseAuth.instance.currentUser?.uid == actorId &&
+            ClinicAuth.instance.currentUser?.uid == actorId &&
             service.activeClinicId == clinicId,
       );
       if (reason == null ||
           !context.mounted ||
-          FirebaseAuth.instance.currentUser?.uid != actorId ||
+          ClinicAuth.instance.currentUser?.uid != actorId ||
           service.activeClinicId != clinicId) {
         return;
       }
@@ -1460,7 +1460,7 @@ class ReceptionScreen extends StatelessWidget {
                   appointment,
                   changes: context.read<SessionController>(),
                   authorized: () =>
-                      FirebaseAuth.instance.currentUser?.uid == actorId &&
+                      ClinicAuth.instance.currentUser?.uid == actorId &&
                       service.activeClinicId == clinicId,
                 )) ||
             !context.mounted) {
@@ -1468,7 +1468,7 @@ class ReceptionScreen extends StatelessWidget {
         }
         final clinic = await service.streamActiveClinic().first;
         if (!context.mounted ||
-            FirebaseAuth.instance.currentUser?.uid != actorId ||
+            ClinicAuth.instance.currentUser?.uid != actorId ||
             clinic.id != clinicId ||
             context.read<SessionController>().activeClinicId != clinic.id) {
           return;

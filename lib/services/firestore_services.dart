@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/auth/app_role.dart';
@@ -128,15 +128,15 @@ class FirebaseFireStore with ChangeNotifier {
       // A delivery failure must not delete a successfully registered account.
       try {
         await _authService.sendEmailVerification(locale: locale);
-      } on FirebaseAuthException {
+      } on AuthException {
         debugPrint(
           'Verification email could not be sent; account was retained.',
         );
       }
-      await FirebaseAuth.instance.signOut();
+      await ClinicAuth.instance.signOut();
     } catch (_) {
       await user.delete();
-      await FirebaseAuth.instance.signOut();
+      await ClinicAuth.instance.signOut();
       rethrow;
     }
   }
@@ -474,7 +474,7 @@ class FirebaseFireStore with ChangeNotifier {
     _collection('staff_messages').doc().set({
       'text': text.trim(),
       'sender_name': senderName,
-      'sender_id': FirebaseAuth.instance.currentUser!.uid,
+      'sender_id': ClinicAuth.instance.currentUser!.uid,
       'sent_at': FieldValue.serverTimestamp(),
     }),
   );
@@ -744,7 +744,7 @@ class FirebaseFireStore with ChangeNotifier {
       batch.set(_collection('clinical_notes').doc(prescriptionReference.id), {
         'patient_id': patientReference.id,
         'body': privateNotes.trim(),
-        'author_id': FirebaseAuth.instance.currentUser?.uid ?? '',
+        'author_id': ClinicAuth.instance.currentUser?.uid ?? '',
         'updated_at': FieldValue.serverTimestamp(),
       });
     }
@@ -814,7 +814,7 @@ class FirebaseFireStore with ChangeNotifier {
   }
 
   Stream<List<PrescriptionModel>> streamPatientPrescriptions(String userId) {
-    final auth = FirebaseAuth.instance;
+    final auth = ClinicAuth.instance;
     if (userId.isEmpty || auth.currentUser?.uid != userId) {
       return Stream.value(const []);
     }
@@ -876,7 +876,7 @@ class FirebaseFireStore with ChangeNotifier {
       );
 
   Future<void> selectPatientClinic(String clinicId) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = ClinicAuth.instance.currentUser;
     if (user == null) return;
     await _queueWrite(
       _db.collection(pathUser).doc(user.uid).update({
@@ -889,7 +889,7 @@ class FirebaseFireStore with ChangeNotifier {
 
   Future<void> saveAppointment(AppointmentModel appointment) async {
     final data = appointment.toMap();
-    final currentUser = FirebaseAuth.instance.currentUser;
+    final currentUser = ClinicAuth.instance.currentUser;
     if (currentUser != null && appointment.createdBy == currentUser.uid) {
       final profile = await _db.collection(pathUser).doc(currentUser.uid).get();
       if (AppRole.fromValue(profile.data()?['role']?.toString()) ==
@@ -1271,7 +1271,7 @@ class FirebaseFireStore with ChangeNotifier {
             'approval_error': FieldValue.delete(),
             'approval_requested_at': FieldValue.serverTimestamp(),
             'approval_requested_by':
-                FirebaseAuth.instance.currentUser?.uid ?? '',
+                ClinicAuth.instance.currentUser?.uid ?? '',
           }),
     );
   }
@@ -1304,7 +1304,7 @@ class FirebaseFireStore with ChangeNotifier {
             'notification_status': 'queued',
             'notification_error': FieldValue.delete(),
             'resend_requested_at': FieldValue.serverTimestamp(),
-            'resend_requested_by': FirebaseAuth.instance.currentUser?.uid ?? '',
+            'resend_requested_by': ClinicAuth.instance.currentUser?.uid ?? '',
           }),
     );
   }
@@ -1382,7 +1382,7 @@ class FirebaseFireStore with ChangeNotifier {
         'roles': selectedRoles.map((item) => item.storageValue).toList(),
         'status': 'pending',
         'notification_status': 'queued',
-        'invited_by': FirebaseAuth.instance.currentUser?.uid ?? '',
+        'invited_by': ClinicAuth.instance.currentUser?.uid ?? '',
         'created_at': FieldValue.serverTimestamp(),
       }),
     );
@@ -1434,7 +1434,7 @@ class FirebaseFireStore with ChangeNotifier {
     if (!clinic.shareClinicalArtifactsWithPatients) {
       await _withdrawArtifactCopies(clinic.id);
     }
-    final user = FirebaseAuth.instance.currentUser;
+    final user = ClinicAuth.instance.currentUser;
     if (user != null) {
       await _queueWrite(
         _db.collection(pathUser).doc(user.uid).set({
@@ -1598,7 +1598,7 @@ class FirebaseFireStore with ChangeNotifier {
       document.set({
         'action': action,
         'record_id': recordId,
-        'actor_id': FirebaseAuth.instance.currentUser?.uid ?? '',
+        'actor_id': ClinicAuth.instance.currentUser?.uid ?? '',
         'created_at': FieldValue.serverTimestamp(),
       }),
     );
@@ -1750,7 +1750,7 @@ class FirebaseFireStore with ChangeNotifier {
           'clinic_role_lists.$clinicId': [role.storageValue],
           'active_clinic_id': clinicId,
           'status': 'approved',
-          'approved_by': FirebaseAuth.instance.currentUser?.uid ?? '',
+          'approved_by': ClinicAuth.instance.currentUser?.uid ?? '',
           'approved_at': FieldValue.serverTimestamp(),
           'updated_at': FieldValue.serverTimestamp(),
         }),

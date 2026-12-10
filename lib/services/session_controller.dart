@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,8 +9,8 @@ import '../core/auth/app_role.dart';
 import '../data/datasources/enterprise_models.dart';
 
 class SessionController extends ChangeNotifier {
-  SessionController({FirebaseAuth? auth, ClinicStore? firestore})
-    : _auth = auth ?? FirebaseAuth.instance,
+  SessionController({ClinicAuth? auth, ClinicStore? firestore})
+    : _auth = auth ?? ClinicAuth.instance,
       _firestore = firestore ?? ClinicStore.instance {
     _authSubscription = _auth.authStateChanges().listen(_loadUser);
   }
@@ -26,7 +26,7 @@ class SessionController extends ChangeNotifier {
   static String scopedKey(String key, String uid) => '$key:$uid';
   static const allClinicsId = '__all__';
 
-  final FirebaseAuth _auth;
+  final ClinicAuth _auth;
   final ClinicStore _firestore;
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?

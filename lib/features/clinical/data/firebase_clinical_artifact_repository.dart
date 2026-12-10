@@ -1,5 +1,5 @@
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../domain/clinical_artifact.dart';
@@ -42,15 +42,15 @@ class FirebaseClinicalArtifactRepository implements ClinicalArtifactRepository {
   FirebaseClinicalArtifactRepository(
     this.clinicId, {
     ClinicStore? firestore,
-    FirebaseAuth? auth,
+    ClinicAuth? auth,
     ScopedClinicCallable? callable,
   }) : _db = firestore ?? ClinicStore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
-       _user = (auth ?? FirebaseAuth.instance).currentUser?.uid,
+       _auth = auth ?? ClinicAuth.instance,
+       _user = (auth ?? ClinicAuth.instance).currentUser?.uid,
        _callable = callable ?? ScopedClinicCallable(clinicId, auth: auth);
   final String clinicId;
   final ClinicStore _db;
-  final FirebaseAuth _auth;
+  final ClinicAuth _auth;
   final String? _user;
   final ScopedClinicCallable _callable;
   CollectionReference<Map<String, dynamic>> get _artifacts =>

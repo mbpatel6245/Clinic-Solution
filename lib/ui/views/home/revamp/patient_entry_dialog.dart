@@ -2,7 +2,7 @@ import '../../../../features/patients/data/registration_draft_store.dart';
 import '../../../../features/patients/presentation/registration_review.dart';
 import '../../../../features/patients/presentation/patient_labels.dart';
 import '../../../../shared/presentation/guarded_dialog_content.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -27,7 +27,7 @@ Future<PatientEntryResult?> showPatientEntry(
   final service = context.read<FirebaseFireStore>();
   final session = context.read<SessionController>();
   final clinic = session.activeClinicId;
-  final userId = FirebaseAuth.instance.currentUser?.uid;
+  final userId = ClinicAuth.instance.currentUser?.uid;
   return showDialog<PatientEntryResult>(
     context: context,
     barrierDismissible: false,
@@ -35,7 +35,7 @@ Future<PatientEntryResult?> showPatientEntry(
       changes: session,
       isAuthorized: () =>
           session.activeClinicId == clinic &&
-          FirebaseAuth.instance.currentUser?.uid == userId &&
+          ClinicAuth.instance.currentUser?.uid == userId &&
           session.can(AppFeature.patients),
       message: RevampLabels.of(context).text('clinicChanged'),
       child: PatientEntryDialog(
@@ -44,7 +44,7 @@ Future<PatientEntryResult?> showPatientEntry(
         authorizationChanges: session,
         isAuthorized: () =>
             session.activeClinicId == clinic &&
-            FirebaseAuth.instance.currentUser?.uid == userId &&
+            ClinicAuth.instance.currentUser?.uid == userId &&
             session.can(AppFeature.patients),
         draftScope: mode == PatientEntryMode.registration && userId != null
             ? RegistrationDraftStore.scope(
@@ -62,7 +62,7 @@ Future<PatientEntryResult?> showPatientEntry(
         newPatientId: service.createPatientId,
         newAppointmentId: service.createAppointmentId,
         onSubmit: (entry) async {
-          if (FirebaseAuth.instance.currentUser?.uid != userId ||
+          if (ClinicAuth.instance.currentUser?.uid != userId ||
               session.activeClinicId != clinic ||
               !session.can(AppFeature.patients) ||
               (entry.action == PatientEntryAction.queue &&
@@ -75,7 +75,7 @@ Future<PatientEntryResult?> showPatientEntry(
             entry,
             clinicId: clinic,
           );
-          if (FirebaseAuth.instance.currentUser?.uid != userId ||
+          if (ClinicAuth.instance.currentUser?.uid != userId ||
               session.activeClinicId != clinic) {
             throw const PatientEntryException('clinicChanged');
           }

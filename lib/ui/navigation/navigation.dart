@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -21,7 +21,7 @@ final GoRouter router = GoRouter(
   initialLocation: initialClinicLocation(web: kIsWeb, uri: Uri.base),
   overridePlatformDefaultLocation: kIsWeb,
   redirect: (context, state) {
-    final isLoggedIn = FirebaseAuth.instance.currentUser != null;
+    final isLoggedIn = ClinicAuth.instance.currentUser != null;
     final isAuthenticationRoute = <String>{
       '/${Constants.navLogin}',
       '/staff',

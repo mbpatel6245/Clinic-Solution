@@ -1,5 +1,5 @@
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/design/app_theme.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
@@ -17,7 +17,7 @@ class _UnusedDatabase implements ClinicStore {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _NoAuthentication implements FirebaseAuth {
+class _NoAuthentication implements ClinicAuth {
   @override
   Stream<User?> authStateChanges() => const Stream.empty();
   @override

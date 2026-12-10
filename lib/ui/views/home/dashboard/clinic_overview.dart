@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -428,7 +428,7 @@ class _FinanceEntryDialogState extends State<_FinanceEntryDialog> {
         category: _category.text,
         description: _description.text,
         occurredAt: _date,
-        createdBy: FirebaseAuth.instance.currentUser?.uid ?? '',
+        createdBy: ClinicAuth.instance.currentUser?.uid ?? '',
       ),
     );
     if (mounted) Navigator.pop(context);

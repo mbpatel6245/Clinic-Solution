@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import 'pending_write_tracker.dart';
@@ -11,12 +11,12 @@ enum ClinicSyncState { checking, synced, pending, offline }
 class SyncStatusService extends ChangeNotifier {
   SyncStatusService({
     ClinicStore? firestore,
-    FirebaseAuth? auth,
+    ClinicAuth? auth,
     this.offlineDelay = const Duration(seconds: 3),
     Future<void> Function(String uid)? serverProbe,
     PendingWriteTracker? pendingWrites,
   }) : _firestore = firestore ?? ClinicStore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
+       _auth = auth ?? ClinicAuth.instance,
        _serverProbe = serverProbe,
        _pendingWrites = pendingWrites ?? PendingWriteTracker.instance {
     _pendingWrites.addListener(_onQueuedWritesChanged);
@@ -25,7 +25,7 @@ class SyncStatusService extends ChangeNotifier {
   }
 
   final ClinicStore _firestore;
-  final FirebaseAuth _auth;
+  final ClinicAuth _auth;
   final Duration offlineDelay;
   final Future<void> Function(String uid)? _serverProbe;
   final PendingWriteTracker _pendingWrites;

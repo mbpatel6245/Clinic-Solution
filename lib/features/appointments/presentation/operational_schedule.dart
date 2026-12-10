@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -38,7 +38,7 @@ class OperationalSchedule extends StatefulWidget {
 class _OperationalScheduleState extends State<OperationalSchedule> {
   late final repository = FirebaseOperationalRepository(widget.clinic.id);
   late final patients = context.read<FirebaseFireStore>().streamPatients();
-  late final userId = FirebaseAuth.instance.currentUser?.uid;
+  late final userId = ClinicAuth.instance.currentUser?.uid;
   @override
   void dispose() {
     repository.close();
@@ -50,7 +50,7 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
     final session = context.watch<SessionController>();
     if (session.activeClinicId != widget.clinic.id ||
         userId == null ||
-        FirebaseAuth.instance.currentUser?.uid != userId ||
+        ClinicAuth.instance.currentUser?.uid != userId ||
         !session.can(AppFeature.appointments)) {
       return const SizedBox.shrink();
     }
@@ -73,13 +73,13 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
         widget.clinic.id,
       ),
       authorized: () =>
-          FirebaseAuth.instance.currentUser?.uid == userId &&
+          ClinicAuth.instance.currentUser?.uid == userId &&
           session.activeClinicId == widget.clinic.id &&
           session.can(AppFeature.appointments),
       authorizationChanges: session,
       repository: repository,
       patients: patients,
-      ownDoctorId: own ? FirebaseAuth.instance.currentUser?.uid : null,
+      ownDoctorId: own ? ClinicAuth.instance.currentUser?.uid : null,
     );
   }
 }

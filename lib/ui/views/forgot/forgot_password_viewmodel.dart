@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../services/auth_services.dart';
@@ -26,7 +26,7 @@ class ForgotPasswordViewModel extends ChangeNotifier {
     try {
       await _authService.sendPasswordResetEmail(email, locale: locale);
       _sent = true;
-    } on FirebaseAuthException catch (e, stacktrace) {
+    } on AuthException catch (e, stacktrace) {
       debugPrint(stacktrace.toString());
       _handleAuthException(e);
     } catch (e, stacktrace) {
@@ -43,7 +43,7 @@ class ForgotPasswordViewModel extends ChangeNotifier {
   }
 
   // Method to handle different Firebase Auth errors
-  void _handleAuthException(FirebaseAuthException e) {
+  void _handleAuthException(AuthException e) {
     switch (e.code) {
       case 'user-not-found':
         _errorMessage = 'No user found for that email.';

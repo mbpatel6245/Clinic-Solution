@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:clinic_solution/services/pending_write_tracker.dart';
 import 'package:clinic_solution/services/sync_status_service.dart';
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,7 +14,7 @@ class TestUser extends Fake implements User {
   final String uid;
 }
 
-class TestAuth extends Fake implements FirebaseAuth {
+class TestAuth extends Fake implements ClinicAuth {
   final events = StreamController<User?>.broadcast(sync: true);
   @override
   User? get currentUser => TestUser('member');

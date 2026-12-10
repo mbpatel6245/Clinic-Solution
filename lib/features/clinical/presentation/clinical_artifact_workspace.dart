@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,7 +35,7 @@ class ClinicalArtifactWorkspace extends StatefulWidget {
 class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
   late final SessionController _session = context.read<SessionController>();
   late final String _clinic = _session.activeClinicId;
-  late final String? _uid = FirebaseAuth.instance.currentUser?.uid;
+  late final String? _uid = ClinicAuth.instance.currentUser?.uid;
   late final _repository = FirebaseClinicalArtifactRepository(_clinic);
   final _identity = ValueNotifier<String?>(null);
   StreamSubscription<User?>? _auth;
@@ -46,7 +46,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
   bool get _allowed =>
       mounted &&
       _uid != null &&
-      FirebaseAuth.instance.currentUser?.uid == _uid &&
+      ClinicAuth.instance.currentUser?.uid == _uid &&
       !_session.isLoading &&
       _session.activeClinicId == _clinic &&
       _session.roles.contains(AppRole.doctor) &&
@@ -57,7 +57,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
   void initState() {
     super.initState();
     _patient = widget.patient;
-    _auth = FirebaseAuth.instance.authStateChanges().listen(
+    _auth = ClinicAuth.instance.authStateChanges().listen(
       (user) => _identity.value = user?.uid,
     );
   }

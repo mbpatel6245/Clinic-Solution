@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import '../../../core/design/uvilo_theme.dart';
@@ -77,7 +77,7 @@ class _PatientCopyViewState extends State<_PatientCopyView> {
       // No initialData: a released copy must be re-observed before displaying it.
       final copy =
           snapshot.hasError ||
-              FirebaseAuth.instance.currentUser?.uid != widget.userId
+              ClinicAuth.instance.currentUser?.uid != widget.userId
           ? null
           : snapshot.data
                 ?.where(
@@ -131,7 +131,7 @@ class _PatientCopyViewState extends State<_PatientCopyView> {
                                   build: (_) async {
                                     if (!mounted ||
                                         !identical(_current, copy) ||
-                                        FirebaseAuth
+                                        ClinicAuth
                                                 .instance
                                                 .currentUser
                                                 ?.uid !=
@@ -147,7 +147,7 @@ class _PatientCopyViewState extends State<_PatientCopyView> {
                                         );
                                     if (!mounted ||
                                         !identical(_current, copy) ||
-                                        FirebaseAuth
+                                        ClinicAuth
                                                 .instance
                                                 .currentUser
                                                 ?.uid !=

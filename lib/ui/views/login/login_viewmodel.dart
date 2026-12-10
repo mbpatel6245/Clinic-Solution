@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
@@ -53,23 +53,23 @@ class LoginViewModel with ChangeNotifier {
             .doc(user.uid)
             .get();
         if (!profile.exists) {
-          await FirebaseAuth.instance.signOut();
-          throw FirebaseAuthException(
+          await ClinicAuth.instance.signOut();
+          throw AuthException(
             code: 'profile-missing',
             message:
                 'Your sign-in account exists, but its clinic profile is missing. Contact the Product Owner to restore access.',
           );
         }
         if ((profile.data()?['status'] ?? 'approved') != 'approved') {
-          await FirebaseAuth.instance.signOut();
-          throw FirebaseAuthException(
+          await ClinicAuth.instance.signOut();
+          throw AuthException(
             code: 'approval-pending',
             message: 'Your account is waiting for platform owner approval.',
           );
         }
         if (staffPortal && !acceptsStaffProfile(profile.data()!)) {
-          await FirebaseAuth.instance.signOut();
-          throw FirebaseAuthException(
+          await ClinicAuth.instance.signOut();
+          throw AuthException(
             code: 'wrong-portal',
             message:
                 'Use the clinic login for this account. Staff access is assigned by your clinic administrator.',
@@ -96,12 +96,12 @@ class LoginViewModel with ChangeNotifier {
       }
     } catch (e, stacktrace) {
       debugPrint(stacktrace.toString());
-      await FirebaseAuth.instance.signOut();
+      await ClinicAuth.instance.signOut();
       await _secureDataViewModel.clearData();
       if (_disposed || navigatorKey.currentContext?.mounted != true) return;
 
       final message =
-          e is FirebaseAuthException &&
+          e is AuthException &&
               [
                 'approval-pending',
                 'profile-missing',

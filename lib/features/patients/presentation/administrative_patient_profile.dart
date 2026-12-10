@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/auth/app_role.dart';
@@ -28,7 +28,7 @@ class AdministrativePatientProfile extends StatefulWidget {
 class _AdministrativePatientProfileState
     extends State<AdministrativePatientProfile> {
   late final String _clinic = context.read<SessionController>().activeClinicId;
-  late final String? _userId = FirebaseAuth.instance.currentUser?.uid;
+  late final String? _userId = ClinicAuth.instance.currentUser?.uid;
   late final _profile = context.read<FirebaseFireStore>().streamPatientProfile(
     widget.patient.id,
   );
@@ -39,7 +39,7 @@ class _AdministrativePatientProfileState
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     if (session.activeClinicId != _clinic ||
-        FirebaseAuth.instance.currentUser?.uid != _userId ||
+        ClinicAuth.instance.currentUser?.uid != _userId ||
         !session.can(AppFeature.patients)) {
       return const SizedBox.shrink();
     }
@@ -65,7 +65,7 @@ class _AdministrativePatientProfileState
             authorizationChanges: session,
             isAuthorized: () =>
                 session.activeClinicId == _clinic &&
-                FirebaseAuth.instance.currentUser?.uid == _userId &&
+                ClinicAuth.instance.currentUser?.uid == _userId &&
                 session.can(AppFeature.patients),
             hasError: profile.hasError || visits.hasError,
             onEdit: (phone, address, reason) =>

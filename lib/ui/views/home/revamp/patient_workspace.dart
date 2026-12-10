@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../../../../core/design/uvilo_theme.dart';
 import '../../../../features/clinical/presentation/clinical_record_overview.dart';
 import '../../../../features/patients/presentation/administrative_patient_profile.dart';
@@ -37,7 +37,7 @@ class PatientWorkspace extends StatefulWidget {
 class _PatientWorkspaceState extends State<PatientWorkspace> {
   late final String? _userId = Firebase.apps.isEmpty
       ? null
-      : FirebaseAuth.instance.currentUser?.uid;
+      : ClinicAuth.instance.currentUser?.uid;
   late final String _clinic = context.read<SessionController>().activeClinicId;
   late final Stream<List<PrescriptionModel>> _history = context
       .read<FirebaseFireStore>()
@@ -49,7 +49,7 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
     final l = RevampLabels.of(context);
     if (session.activeClinicId != _clinic ||
         (_userId != null &&
-            FirebaseAuth.instance.currentUser?.uid != _userId) ||
+            ClinicAuth.instance.currentUser?.uid != _userId) ||
         !session.can(AppFeature.patients)) {
       return Scaffold(
         appBar: AppBar(),

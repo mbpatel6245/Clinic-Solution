@@ -1,9 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../l10n/app_languages.dart';
 
 class AuthService {
-  AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
-  final FirebaseAuth _auth;
+  AuthService({ClinicAuth? auth}) : _auth = auth ?? ClinicAuth.instance;
+  final ClinicAuth _auth;
   User? get currentUser => _auth.currentUser;
 
   // Firebase owns authentication email delivery and its localized templates.
@@ -14,7 +14,7 @@ class AuthService {
     await _auth.setLanguageCode(AppLanguages.normalize(locale));
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
-    } on FirebaseAuthException catch (error) {
+    } on AuthException catch (error) {
       // Keep the same response for addresses that are not registered.
       if (error.code != 'user-not-found') rethrow;
     }

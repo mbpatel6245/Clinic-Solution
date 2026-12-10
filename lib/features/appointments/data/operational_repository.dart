@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:clinic_solution/core/store/store.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
 import '../../../data/datasources/clinical_models.dart';
@@ -99,18 +99,18 @@ class FirebaseOperationalRepository implements OperationalRepository {
   FirebaseOperationalRepository(
     this.clinicId, {
     ClinicStore? firestore,
-    FirebaseAuth? auth,
+    ClinicAuth? auth,
     http.Client? client,
     String? projectId,
   }) : _db = firestore ?? ClinicStore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
-       _userId = (auth ?? FirebaseAuth.instance).currentUser?.uid,
+       _auth = auth ?? ClinicAuth.instance,
+       _userId = (auth ?? ClinicAuth.instance).currentUser?.uid,
        _client = client ?? http.Client(),
        _project = projectId ?? Firebase.app().options.projectId;
   final String clinicId, _project;
   final String? _userId;
   final ClinicStore _db;
-  final FirebaseAuth _auth;
+  final ClinicAuth _auth;
   final http.Client _client;
   void close() => _client.close();
   Future<Map<String, dynamic>> _call(
@@ -165,7 +165,7 @@ class FirebaseOperationalRepository implements OperationalRepository {
       return Map<String, dynamic>.from(result);
     } on OperationalFailure {
       rethrow;
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       if (['network-request-failed', 'too-many-requests'].contains(e.code)) {
         throw const OperationalFailure('unavailable', unknown: true);
       }
