@@ -42,6 +42,7 @@ dependencies:
   go_router: ^17.3.0
   http: ^1.2.2
   pdf: 3.13.1
+  barcode: 2.2.9
   printing: 5.15.1
 
   cloud_firestore: ^6.8.0

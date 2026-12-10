@@ -1,6 +1,7 @@
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
+import '../../../../features/public_site/presentation/clinic_page_publisher.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -232,6 +233,22 @@ class ClinicSetupScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (session.roles.any(
+                  (r) => const {
+                    AppRole.platformOwner,
+                    AppRole.clinicAdmin,
+                    AppRole.branchManager,
+                  }.contains(r),
+                )) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  ClinicPagePublisherSection(
+                    key: ValueKey('public-${selectedClinic.id}'),
+                    clinicId: selectedClinic.id,
+                    defaultCode: selectedClinic.code.isEmpty
+                        ? selectedClinic.name
+                        : selectedClinic.code,
+                  ),
+                ],
               ],
             ],
           ),

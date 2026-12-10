@@ -269,6 +269,28 @@ class PrescriptionDocument {
     return bytes!.buffer.asUint8List();
   }
 
+  /// Shaped text as PDF images, so every Indic script prints correctly
+  /// (the PDF engine cannot shape conjuncts itself).
+  static Future<List<pw.Widget>> shapedText(
+    String value, {
+    required double width,
+    required double size,
+    required String language,
+    bool heading = false,
+  }) async {
+    await _loadFonts(language);
+    final blocks = await _paragraphs(value, width, size, language, heading);
+    return [
+      for (final block in blocks)
+        pw.Image(
+          pw.MemoryImage(block.$1),
+          width: width,
+          height: block.$2,
+          fit: pw.BoxFit.fill,
+        ),
+    ];
+  }
+
   static Future<List<(Uint8List, double)>> _paragraphs(
     String text,
     double width,
