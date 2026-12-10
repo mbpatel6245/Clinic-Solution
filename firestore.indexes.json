@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "topic", "order": "ASCENDING"},
+        {"fieldPath": "sent_at", "order": "DESCENDING"}
+      ]
+    },
+    {
       "collectionGroup": "clinical_artifacts",
       "queryScope": "COLLECTION",
       "fields": [

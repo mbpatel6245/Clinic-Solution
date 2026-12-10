@@ -1,5 +1,6 @@
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
+import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -958,6 +959,9 @@ class PatientPortalScreen extends StatelessWidget {
                                     subtitle: Text(
                                       '${DateFormat.yMMMd().add_jm().format(visit.scheduledAt)} • ${visit.status}',
                                     ),
+                                    trailing: PortalVisitChangeButton(
+                                      visit: visit,
+                                    ),
                                   ),
                                 )
                                 .toList(),
@@ -965,6 +969,17 @@ class PatientPortalScreen extends StatelessWidget {
                   );
                 },
               ),
+              if (session.activeClinicId.isNotEmpty && userId.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                PatientPortalClinicSections(
+                  key: ValueKey('${session.activeClinicId}/$userId'),
+                  clinicId: session.activeClinicId,
+                  clinicName:
+                      clinicNames[session.activeClinicId] ??
+                      context.tr('admin', 'clinic'),
+                  patientId: userId,
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               PatientClinicalCopies(key: ValueKey(userId), userId: userId),
               const SizedBox(height: AppSpacing.lg),
