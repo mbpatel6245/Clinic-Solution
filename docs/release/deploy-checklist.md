@@ -21,6 +21,8 @@ New callable functions (region `asia-south1`):
 | `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
 | `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
 | `accountSecurityCommand` | "Sign out on all devices" (needs a sign-in within the last 10 minutes) |
+| `paymentCommand` | Razorpay payment links for invoices; start or cancel the clinic plan |
+| `razorpayWebhook` (HTTP) | Records verified Razorpay payments and plan changes |
 
 `submitPublicBooking` now also accepts a `clinicId` for published clinics.
 
@@ -43,5 +45,38 @@ Public clinic pages live at `https://clinic.orbyteza.com/#/c/<page-address>`
 and the directory at `/#/find`. When the Uvilo domain is ready, build the web
 app with `--dart-define=PUBLIC_SITE_URL=https://<new-domain>` so QR posters
 point there, and reprint posters.
+
+## 4. Razorpay payments
+
+Payments stay off until you finish these steps. Use **test mode** keys first.
+
+1. Razorpay Dashboard → Account & Settings → API Keys: create a key pair.
+2. Save the secrets in Firebase:
+   ```
+   firebase functions:secrets:set RAZORPAY_KEY_ID
+   firebase functions:secrets:set RAZORPAY_KEY_SECRET
+   firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET
+   ```
+   (the webhook secret is any long random string you also type in step 3).
+3. Razorpay Dashboard → Webhooks → Add: URL
+   `https://asia-south1-clinical-solution-5dc1d.cloudfunctions.net/razorpayWebhook`,
+   the same secret, and the events `payment_link.paid`,
+   `payment_link.cancelled`, `payment_link.expired`, and every
+   `subscription.*` event.
+4. Create the plans in Razorpay (Subscriptions → Plans) and describe them in
+   Firestore document `platform_settings/billing` (signed in as platform owner):
+   ```
+   plans: {
+     clinic: { name: "Clinic", razorpay_plan_id: "plan_...", amount_paise: 99900,
+               interval: "monthly", active: true, features: { ai_drafts: false } },
+     clinic_ai: { ... features: { ai_drafts: true } }
+   }
+   ```
+5. Turn payments on: add `CLINIC_PAYMENTS_ENABLED=true` to `functions/.env`
+   and deploy the functions again.
+
+Patients pay on Razorpay's hosted page (UPI, cards, net banking), so the same
+flow works on web, Android, iOS, Windows, macOS and Linux. Invoice totals and
+paid amounts are changed only by the verified webhook.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

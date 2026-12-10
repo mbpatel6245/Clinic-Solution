@@ -33,12 +33,12 @@ const text = (value: unknown, min: number, max: number, label: string): string =
   if (v.length < min || v.length > max) throw new HttpsError("invalid-argument", `${label} must be ${min}-${max} characters`);
   return v;
 };
-const roles = (user: DocumentData, clinicId: string): string[] =>
+export const roles = (user: DocumentData, clinicId: string): string[] =>
   (user.clinic_role_lists?.[clinicId] ?? [user.clinic_roles?.[clinicId] ?? user.role]).map(norm);
 const displayName = (user: DocumentData) =>
   String(user.display_name ?? user.name ?? [user.first_name, user.last_name].filter(Boolean).join(" ") ?? "").slice(0, 160);
 
-function actorFor(uid: string, user: DocumentData | undefined, clinic: DocumentData | undefined, clinicId: string): Actor {
+export function actorFor(uid: string, user: DocumentData | undefined, clinic: DocumentData | undefined, clinicId: string): Actor {
   if (!user || !clinic || clinic.active === false) throw new HttpsError("permission-denied", "Clinic access is unavailable");
   const owner = ["platformowner", "superadmin", "owner"].includes(norm(user.role));
   const ids: string[] = user.clinic_ids ?? [];

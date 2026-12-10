@@ -447,6 +447,30 @@ service cloud.firestore {
           isPharmacy(clinicId) || isAccounts(clinicId));
         allow delete: if (moduleAvailable('billing') || moduleAvailable('pharmacy')) &&
           isClinicAdmin(clinicId);
+        // Online payments are recorded only by the verified Razorpay webhook.
+        match /payments/{paymentId} {
+          allow read: if isClinicAdmin(clinicId) || isReception(clinicId) ||
+            isPharmacy(clinicId) || isAccounts(clinicId);
+          allow write: if false;
+        }
+      }
+      // Patients see their own invoices; payment links come from paymentCommand.
+      match /invoices/{invoiceId} {
+        allow read: if ownPortal(resource.data.patient_id);
+      }
+      match /payment_links/{linkId} {
+        allow read: if isClinicAdmin(clinicId) || isReception(clinicId) ||
+          isAccounts(clinicId) || ownPortal(resource.data.patient_id);
+        allow write: if false;
+      }
+      // Clinic plan and plan payments: written only by Razorpay webhooks.
+      match /billing/{docId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId);
+        allow write: if false;
+      }
+      match /billing_payments/{paymentId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId);
+        allow write: if false;
       }
 
       match /finance_entries/{entryId} {
