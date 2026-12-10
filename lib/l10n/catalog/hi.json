@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "अनुरोध स्वीकृत और क्लिनिक सक्रिय हो गया।",
   "team.resendInvitationEmail": "आमंत्रण ईमेल फिर भेजें",
   "team.rolesSelectOneOrMore": "भूमिकाएँ (एक या अधिक चुनें)",
-  "team.save": "सहेजें"
+  "team.save": "सहेजें",
+  "admin.deletedModuleRecords": "{count} क्लिनिक मॉड्यूल रिकॉर्ड हटाए गए।"
 }

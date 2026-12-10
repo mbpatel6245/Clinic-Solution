@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "கோரிக்கை அங்கீகரிக்கப்பட்டு கிளினிக் இயக்கப்பட்டது.",
   "team.resendInvitationEmail": "அழைப்பு மின்னஞ்சலை மீண்டும் அனுப்பு",
   "team.rolesSelectOneOrMore": "பங்குகள் (ஒன்று அல்லது அதற்கு மேல் தேர்ந்தெடுக்கவும்)",
-  "team.save": "சேமி"
+  "team.save": "சேமி",
+  "admin.deletedModuleRecords": "{count} கிளினிக் தொகுதிப் பதிவுகள் நீக்கப்பட்டன."
 }

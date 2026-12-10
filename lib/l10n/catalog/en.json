@@ -742,5 +742,6 @@
   "stock.patientCustomerOptional": "Patient / customer (optional)",
   "stock.quantity": "Quantity",
   "stock.cancel": "Cancel",
-  "stock.completeSale": "Complete sale"
+  "stock.completeSale": "Complete sale",
+  "admin.deletedModuleRecords": "Deleted {count} clinic module records."
 }

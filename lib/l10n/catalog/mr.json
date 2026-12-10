@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "विनंती मंजूर झाली आणि क्लिनिक सक्रिय झाले.",
   "team.resendInvitationEmail": "आमंत्रण ईमेल पुन्हा पाठवा",
   "team.rolesSelectOneOrMore": "भूमिका (एक किंवा अधिक निवडा)",
-  "team.save": "जतन करा"
+  "team.save": "जतन करा",
+  "admin.deletedModuleRecords": "{count} क्लिनिक मॉड्यूल नोंदी हटवल्या."
 }

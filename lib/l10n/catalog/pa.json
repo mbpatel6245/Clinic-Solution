@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "ਬੇਨਤੀ ਮਨਜ਼ੂਰ ਹੋ ਗਈ ਅਤੇ ਕਲੀਨਿਕ ਸਰਗਰਮ ਹੋ ਗਿਆ।",
   "team.resendInvitationEmail": "ਸੱਦਾ ਈਮੇਲ ਮੁੜ ਭੇਜੋ",
   "team.rolesSelectOneOrMore": "ਭੂਮਿਕਾਵਾਂ (ਇੱਕ ਜਾਂ ਵੱਧ ਚੁਣੋ)",
-  "team.save": "ਸੰਭਾਲੋ"
+  "team.save": "ਸੰਭਾਲੋ",
+  "admin.deletedModuleRecords": "{count} ਕਲੀਨਿਕ ਮੋਡੀਊਲ ਰਿਕਾਰਡ ਮਿਟਾਏ ਗਏ।"
 }

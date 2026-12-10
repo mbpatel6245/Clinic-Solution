@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "അഭ്യർത്ഥന അംഗീകരിക്കുകയും ക്ലിനിക് സജീവമാക്കുകയും ചെയ്തു.",
   "team.resendInvitationEmail": "ക്ഷണ ഇമെയിൽ വീണ്ടും അയയ്ക്കുക",
   "team.rolesSelectOneOrMore": "റോളുകൾ (ഒന്നോ അതിലധികമോ തിരഞ്ഞെടുക്കുക)",
-  "team.save": "സംരക്ഷിക്കുക"
+  "team.save": "സംരക്ഷിക്കുക",
+  "admin.deletedModuleRecords": "{count} ക്ലിനിക് മൊഡ്യൂൾ രേഖകൾ ഇല്ലാതാക്കി."
 }

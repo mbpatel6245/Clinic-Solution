@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "అభ్యర్థన ఆమోదించబడింది మరియు క్లినిక్ సక్రియమైంది.",
   "team.resendInvitationEmail": "ఆహ్వాన ఇమెయిల్ మళ్లీ పంపండి",
   "team.rolesSelectOneOrMore": "పాత్రలు (ఒకటి లేదా ఎక్కువ ఎంచుకోండి)",
-  "team.save": "సేవ్ చేయి"
+  "team.save": "సేవ్ చేయి",
+  "admin.deletedModuleRecords": "{count} క్లినిక్ మాడ్యూల్ రికార్డులు తొలగించబడ్డాయి."
 }

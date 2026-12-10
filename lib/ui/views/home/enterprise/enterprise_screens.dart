@@ -1251,7 +1251,12 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
         _module,
       );
       if (context.mounted) {
-        _notice(context, 'Deleted $count clinic module records.');
+        _notice(
+          context,
+          context
+              .tr('admin', 'deletedModuleRecords')
+              .replaceAll('{count}', '$count'),
+        );
       }
     } on StoreException catch (error) {
       if (context.mounted) {

@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "অনুরোধ অনুমোদিত এবং ক্লিনিক সক্রিয় হয়েছে।",
   "team.resendInvitationEmail": "আমন্ত্রণ ইমেল আবার পাঠান",
   "team.rolesSelectOneOrMore": "ভূমিকা (এক বা একাধিক বাছুন)",
-  "team.save": "সংরক্ষণ"
+  "team.save": "সংরক্ষণ",
+  "admin.deletedModuleRecords": "{count}টি ক্লিনিক মডিউল রেকর্ড মোছা হয়েছে।"
 }

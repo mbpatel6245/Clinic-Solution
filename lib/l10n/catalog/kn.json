@@ -742,5 +742,6 @@
   "team.requestApprovedAndClinicActivated": "ವಿನಂತಿ ಅನುಮೋದಿಸಲಾಗಿದೆ ಮತ್ತು ಕ್ಲಿನಿಕ್ ಸಕ್ರಿಯಗೊಂಡಿದೆ.",
   "team.resendInvitationEmail": "ಆಹ್ವಾನ ಇಮೇಲ್ ಮರುಕಳುಹಿಸಿ",
   "team.rolesSelectOneOrMore": "ಪಾತ್ರಗಳು (ಒಂದು ಅಥವಾ ಹೆಚ್ಚು ಆಯ್ಕೆಮಾಡಿ)",
-  "team.save": "ಉಳಿಸಿ"
+  "team.save": "ಉಳಿಸಿ",
+  "admin.deletedModuleRecords": "{count} ಕ್ಲಿನಿಕ್ ಮಾಡ್ಯೂಲ್ ದಾಖಲೆಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ."
 }
