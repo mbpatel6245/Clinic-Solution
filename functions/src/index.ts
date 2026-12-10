@@ -40,6 +40,7 @@ export {operationalCommand, operationalPractitioners} from "./operational_schedu
 export {clinicalCommand} from "./clinical_lifecycle.js";
 export {clinicalArtifactCommand} from "./clinical_artifacts.js";
 export {submitPublicBooking} from "./public_booking.js";
+export {patientPortalCommand} from "./patient_portal.js";
 
 initializeApp();
 const db = getFirestore();

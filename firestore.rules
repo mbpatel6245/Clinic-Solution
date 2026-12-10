@@ -563,6 +563,36 @@ service cloud.firestore {
           request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
         allow update, delete: if false;
       }
+
+      // Patient portal: written only by the patientPortalCommand function.
+      function ownPortal(patientId) {
+        return signedIn() && globalRole() == 'patient' &&
+          patientId == request.auth.uid && belongsTo(clinicId);
+      }
+      function portalStaff() {
+        return isClinicAdmin(clinicId) || isClinical(clinicId) || isReception(clinicId);
+      }
+      match /patient_conversations/{patientId} {
+        allow read: if ownPortal(patientId) || portalStaff();
+        allow write: if false;
+        match /messages/{messageId} {
+          allow read: if ownPortal(patientId) || isClinicAdmin(clinicId) ||
+            isClinical(clinicId) ||
+            (isReception(clinicId) && resource.data.topic != 'clinical');
+          allow write: if false;
+        }
+      }
+      match /patient_requests/{requestId} {
+        allow read: if ownPortal(resource.data.patient_id) ||
+          isClinicAdmin(clinicId) || isClinical(clinicId) ||
+          (isReception(clinicId) && resource.data.scope == 'logistics');
+        allow write: if false;
+      }
+      match /patient_consents/{patientId} {
+        allow read: if ownPortal(patientId) || portalStaff();
+        allow write: if false;
+      }
+      match /portal_receipts/{receiptId} { allow read, write: if false; }
     }
 
     // Collection-group queries cannot rely on a fixed clinic ancestor.
