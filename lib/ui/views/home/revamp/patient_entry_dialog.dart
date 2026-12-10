@@ -1,9 +1,9 @@
+import 'package:clinic_solution/core/platform/app_backend.dart';
 import '../../../../features/patients/data/registration_draft_store.dart';
 import '../../../../features/patients/presentation/registration_review.dart';
 import '../../../../features/patients/presentation/patient_labels.dart';
 import '../../../../shared/presentation/guarded_dialog_content.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -48,7 +48,7 @@ Future<PatientEntryResult?> showPatientEntry(
             session.can(AppFeature.patients),
         draftScope: mode == PatientEntryMode.registration && userId != null
             ? RegistrationDraftStore.scope(
-                Firebase.app().options.projectId,
+                AppBackend.projectId,
                 userId,
                 clinic,
               )

@@ -1,5 +1,5 @@
+import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'dart:typed_data';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../../../../core/design/uvilo_theme.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +46,7 @@ class _PrescriptionPreviewScreenState extends State<PrescriptionPreviewScreen> {
           context.read<SessionController>().can(
             AppFeature.createPrescription,
           )) &&
-      (Firebase.apps.isEmpty ||
+      (!AppBackend.isConfigured ||
           (_userId != null &&
               ClinicAuth.instance.currentUser?.uid == _userId));
   late Future<(ClinicProfile, PrescriptionPrintSettings)> _context;
@@ -54,7 +54,7 @@ class _PrescriptionPreviewScreenState extends State<PrescriptionPreviewScreen> {
   void initState() {
     super.initState();
     _clinicId = context.read<SessionController>().activeClinicId;
-    if (Firebase.apps.isNotEmpty) {
+    if (AppBackend.isConfigured) {
       _userId = ClinicAuth.instance.currentUser?.uid;
     }
     _reload();

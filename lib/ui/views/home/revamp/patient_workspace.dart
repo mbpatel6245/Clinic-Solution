@@ -1,5 +1,5 @@
+import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../../../../core/design/uvilo_theme.dart';
 import '../../../../features/clinical/presentation/clinical_record_overview.dart';
@@ -35,7 +35,7 @@ class PatientWorkspace extends StatefulWidget {
 }
 
 class _PatientWorkspaceState extends State<PatientWorkspace> {
-  late final String? _userId = Firebase.apps.isEmpty
+  late final String? _userId = !AppBackend.isConfigured
       ? null
       : ClinicAuth.instance.currentUser?.uid;
   late final String _clinic = context.read<SessionController>().activeClinicId;

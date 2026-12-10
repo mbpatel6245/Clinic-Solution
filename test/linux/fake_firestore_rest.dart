@@ -41,8 +41,9 @@ class FakeFirestoreRest {
     }
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     if (path.endsWith(':commit')) return _commit(body);
-    if (path.endsWith(':beginTransaction'))
+    if (path.endsWith(':beginTransaction')) {
       return _json({'transaction': 'dHg='});
+    }
     if (path.endsWith(':rollback')) return _json({});
     if (path.endsWith(':runQuery')) {
       return _query(path.substring(0, path.length - ':runQuery'.length), body);
