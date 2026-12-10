@@ -15,6 +15,7 @@ import '../data/datasources/workflow_models.dart';
 import '../data/datasources/prescription_print_settings.dart';
 import '../data/datasources/patient_intake.dart';
 import 'auth_services.dart';
+import 'pending_write_tracker.dart';
 import '../features/clinical/data/patient_prescription_stream.dart';
 
 class FirebaseFireStore with ChangeNotifier {
@@ -80,6 +81,7 @@ class FirebaseFireStore with ChangeNotifier {
     } on TimeoutException {
       // Firestore keeps the original operation queued in its persistent cache.
       // Observe late failures without keeping an offline form/dialog blocked.
+      PendingWriteTracker.instance.track(operation);
       unawaited(
         operation.catchError((Object error, StackTrace stackTrace) {
           debugPrint('Queued Firestore write failed: $error');
@@ -231,42 +233,81 @@ class FirebaseFireStore with ChangeNotifier {
   Future<void> removeInventoryItem(String id) =>
       _queueWrite(_collection(pathStock).doc(id).delete());
 
+  /// Records a pharmacy sale. Online, a transaction re-checks stock on the
+  /// server. Offline, the sale is checked against the cached stock level and
+  /// queued as one atomic batch, flagged for reconciliation once it syncs.
   Future<void> sellInventoryItem(
     InventoryItem item, {
     required double quantity,
     required String patientName,
   }) async {
+    if (quantity <= 0) throw StateError('Insufficient available stock.');
     final stockReference = _collection(pathStock).doc(item.id);
-    await _db.runTransaction((transaction) async {
-      final snapshot = await transaction.get(stockReference);
-      final remaining =
-          double.tryParse('${snapshot.data()?['remaining_quantity']}') ?? 0;
-      if (quantity <= 0 || quantity > remaining) {
-        throw StateError('Insufficient available stock.');
-      }
-      transaction.update(stockReference, {
-        'remaining_quantity': FieldValue.increment(-quantity),
-        'updated_at': FieldValue.serverTimestamp(),
+    final invoiceReference = _collection(pathInvoices).doc();
+    Map<String, dynamic> invoice({required bool offline}) => {
+      ...ClinicInvoice(
+        patientName: patientName.trim().isEmpty
+            ? 'Walk-in customer'
+            : patientName,
+        lines: [
+          InvoiceLine(
+            type: 'pharmacy',
+            description: '${item.name} × $quantity',
+            amount: item.mrp * quantity,
+          ),
+        ],
+        issuedAt: DateTime.now(),
+        amountPaid: item.mrp * quantity,
+        status: InvoiceStatus.paid,
+      ).toMap(),
+      if (offline) 'recorded_offline': true,
+    };
+    final stockUpdate = {
+      'remaining_quantity': FieldValue.increment(-quantity),
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+
+    DocumentSnapshot<Map<String, dynamic>>? serverSnapshot;
+    try {
+      serverSnapshot = await stockReference
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 4));
+    } on TimeoutException {
+      serverSnapshot = null;
+    } on FirebaseException catch (error) {
+      if (error.code != 'unavailable') rethrow;
+      serverSnapshot = null;
+    }
+
+    if (serverSnapshot != null) {
+      await _db.runTransaction((transaction) async {
+        final snapshot = await transaction.get(stockReference);
+        final remaining =
+            double.tryParse('${snapshot.data()?['remaining_quantity']}') ?? 0;
+        if (quantity > remaining) {
+          throw StateError('Insufficient available stock.');
+        }
+        transaction.update(stockReference, stockUpdate);
+        transaction.set(invoiceReference, invoice(offline: false));
       });
-      transaction.set(
-        _collection(pathInvoices).doc(),
-        ClinicInvoice(
-          patientName: patientName.trim().isEmpty
-              ? 'Walk-in customer'
-              : patientName,
-          lines: [
-            InvoiceLine(
-              type: 'pharmacy',
-              description: '${item.name} × $quantity',
-              amount: item.mrp * quantity,
-            ),
-          ],
-          issuedAt: DateTime.now(),
-          amountPaid: item.mrp * quantity,
-          status: InvoiceStatus.paid,
-        ).toMap(),
-      );
-    });
+      return;
+    }
+
+    // Offline: the server could not be reached before any write started, so
+    // no transaction is in flight and the queued batch cannot double-count.
+    final cached = await stockReference.get(
+      const GetOptions(source: Source.cache),
+    );
+    final remaining =
+        double.tryParse('${cached.data()?['remaining_quantity']}') ??
+        item.remainingQuantity;
+    if (quantity > remaining) {
+      throw StateError('Insufficient available stock.');
+    }
+    final batch = _db.batch()
+      ..update(stockReference, stockUpdate)
+      ..set(invoiceReference, invoice(offline: true));
+    await _queueWrite(batch.commit());
   }
 
   Stream<List<PrescriptionModel>> streamPrescriptions() {

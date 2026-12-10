@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import 'pending_write_tracker.dart';
+
 enum ClinicSyncState { checking, synced, pending, offline }
 
 class SyncStatusService extends ChangeNotifier {
@@ -12,9 +14,12 @@ class SyncStatusService extends ChangeNotifier {
     FirebaseAuth? auth,
     this.offlineDelay = const Duration(seconds: 3),
     Future<void> Function(String uid)? serverProbe,
+    PendingWriteTracker? pendingWrites,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
-       _serverProbe = serverProbe {
+       _serverProbe = serverProbe,
+       _pendingWrites = pendingWrites ?? PendingWriteTracker.instance {
+    _pendingWrites.addListener(_onQueuedWritesChanged);
     _authSubscription = _auth.authStateChanges().listen(_watchUser);
     _watchUser(_auth.currentUser);
   }
@@ -23,6 +28,7 @@ class SyncStatusService extends ChangeNotifier {
   final FirebaseAuth _auth;
   final Duration offlineDelay;
   final Future<void> Function(String uid)? _serverProbe;
+  final PendingWriteTracker _pendingWrites;
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _subscription;
   Timer? _offlineTimer;
@@ -38,6 +44,19 @@ class SyncStatusService extends ChangeNotifier {
   ClinicSyncState get state => _state;
   DateTime? get lastSyncedAt => _lastSyncedAt;
   bool get isOffline => _state == ClinicSyncState.offline;
+
+  void _onQueuedWritesChanged() {
+    if (_disposed || _state == ClinicSyncState.checking) return;
+    if (_pendingWrites.hasPending) {
+      if (_state == ClinicSyncState.synced) _setState(ClinicSyncState.pending);
+    } else if (_state == ClinicSyncState.pending && !_hasPendingWrites) {
+      _lastSyncedAt = DateTime.now();
+      _setState(ClinicSyncState.synced);
+    }
+  }
+
+  /// Pending when this user's profile or any queued clinic write is unsent.
+  bool get _anyPending => _hasPendingWrites || _pendingWrites.hasPending;
 
   void _setState(ClinicSyncState value) {
     if (_disposed || value == _state) return;
@@ -68,7 +87,7 @@ class SyncStatusService extends ChangeNotifier {
             _hasPendingWrites = snapshot.metadata.hasPendingWrites;
             if (snapshot.metadata.isFromCache) {
               // Cache is a source of data, not proof that the device is offline.
-              if (_hasPendingWrites && _state != ClinicSyncState.offline) {
+              if (_anyPending && _state != ClinicSyncState.offline) {
                 _setState(ClinicSyncState.pending);
               }
               _scheduleServerCheck(generation, user.uid);
@@ -77,9 +96,9 @@ class SyncStatusService extends ChangeNotifier {
               _offlineTimer?.cancel();
               _offlineTimer = null;
               _probeRevision++;
-              if (!_hasPendingWrites) _lastSyncedAt = DateTime.now();
+              if (!_anyPending) _lastSyncedAt = DateTime.now();
               _setState(
-                _hasPendingWrites
+                _anyPending
                     ? ClinicSyncState.pending
                     : ClinicSyncState.synced,
               );
@@ -119,9 +138,9 @@ class SyncStatusService extends ChangeNotifier {
             .timeout(const Duration(seconds: 5));
       }
       if (current()) {
-        if (!_hasPendingWrites) _lastSyncedAt = DateTime.now();
+        if (!_anyPending) _lastSyncedAt = DateTime.now();
         _setState(
-          _hasPendingWrites ? ClinicSyncState.pending : ClinicSyncState.synced,
+          _anyPending ? ClinicSyncState.pending : ClinicSyncState.synced,
         );
       }
     } on TimeoutException {
@@ -155,6 +174,7 @@ class SyncStatusService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_generation;
+    _pendingWrites.removeListener(_onQueuedWritesChanged);
     _offlineTimer?.cancel();
     _authSubscription?.cancel();
     _subscription?.cancel();

@@ -1,6 +1,7 @@
 // Test doubles model Firestore metadata without contacting the live backend.
 // ignore_for_file: subtype_of_sealed_class
 import 'dart:async';
+import 'package:clinic_solution/services/pending_write_tracker.dart';
 import 'package:clinic_solution/services/sync_status_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -73,13 +74,17 @@ class TestFirestore extends Fake implements FirebaseFirestore {
 void main() {
   late TestAuth auth;
   late TestFirestore firestore;
-  SyncStatusService create(Future<void> Function(String) probe) {
+  SyncStatusService create(
+    Future<void> Function(String) probe, {
+    PendingWriteTracker? pendingWrites,
+  }) {
     auth = TestAuth();
     firestore = TestFirestore();
     final service = SyncStatusService(
       auth: auth,
       firestore: firestore,
       serverProbe: probe,
+      pendingWrites: pendingWrites ?? PendingWriteTracker(),
     );
     addTearDown(() async {
       service.dispose();
@@ -186,4 +191,38 @@ void main() {
       expect(service.lastSyncedAt, isNull);
     },
   );
+
+  testWidgets('queued writes in any collection show as pending until sent', (
+    tester,
+  ) async {
+    final tracker = PendingWriteTracker();
+    final service = create((_) async {}, pendingWrites: tracker);
+    firestore.document.events.add(TestSnapshot());
+    expect(service.state, ClinicSyncState.synced);
+
+    final sale = Completer<void>();
+    tracker.track(sale.future);
+    expect(service.state, ClinicSyncState.pending);
+
+    sale.complete();
+    await tester.pump();
+    expect(tracker.count, 0);
+    expect(service.state, ClinicSyncState.synced);
+    expect(service.lastSyncedAt, isNotNull);
+  });
+
+  testWidgets('a failed queued write still clears the pending count', (
+    tester,
+  ) async {
+    final tracker = PendingWriteTracker();
+    final service = create((_) async {}, pendingWrites: tracker);
+    firestore.document.events.add(TestSnapshot());
+    final write = Completer<void>();
+    tracker.track(write.future);
+    expect(service.state, ClinicSyncState.pending);
+    write.completeError(StateError('permission-denied'));
+    await tester.pump();
+    expect(tracker.count, 0);
+    expect(service.state, ClinicSyncState.synced);
+  });
 }
