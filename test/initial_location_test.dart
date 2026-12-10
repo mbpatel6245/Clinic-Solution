@@ -52,4 +52,15 @@ void main() {
       );
     }
   });
+  test('Firebase email links open the in-app action page', () {
+    expect(
+      initialClinicLocation(
+        web: true,
+        uri: Uri.parse(
+          'https://clinic.orbyteza.com/?mode=resetPassword&oobCode=abc123&apiKey=k&lang=hi',
+        ),
+      ),
+      '/auth-action?oobCode=abc123',
+    );
+  });
 }

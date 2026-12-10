@@ -1,3 +1,4 @@
+import '../../features/account/presentation/email_action_screen.dart';
 import '../../features/public_site/presentation/public_clinic_screens.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -33,6 +34,7 @@ final GoRouter router = GoRouter(
     // Public clinic pages and the directory are open to everyone.
     final isPublicRoute =
         state.matchedLocation == '/find' ||
+        state.matchedLocation == '/auth-action' ||
         state.matchedLocation.startsWith('/c/');
     if (isPublicRoute) return null;
 
@@ -68,6 +70,13 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/${Constants.navHome}',
       pageBuilder: (context, state) => _page(state, HomeScreen()),
+    ),
+    GoRoute(
+      path: '/auth-action',
+      pageBuilder: (context, state) => _page(
+        state,
+        EmailActionScreen(code: state.uri.queryParameters['oobCode'] ?? ''),
+      ),
     ),
     GoRoute(
       path: '/find',

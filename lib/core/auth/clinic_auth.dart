@@ -44,6 +44,17 @@ abstract class User {
   Future<void> delete();
 }
 
+/// What an emailed action link (password reset, email verification or
+/// email change undo) will do, read before acting on it.
+enum EmailActionKind { resetPassword, verifyEmail, recoverEmail, other }
+
+@immutable
+class EmailActionInfo {
+  const EmailActionInfo(this.kind, this.email);
+  final EmailActionKind kind;
+  final String email;
+}
+
 @immutable
 class UserCredential {
   const UserCredential(this.user);
@@ -85,4 +96,17 @@ abstract class ClinicAuth {
   Future<void> setLanguageCode(String? languageCode);
 
   Future<void> signOut();
+
+  /// Reads an emailed action code without using it. Throws [AuthException]
+  /// with `expired-action-code` or `invalid-action-code` when it cannot be used.
+  Future<EmailActionInfo> checkActionCode(String code);
+
+  /// Finishes a password reset from an emailed link.
+  Future<void> confirmPasswordReset({
+    required String code,
+    required String newPassword,
+  });
+
+  /// Applies a verify-email or recover-email link.
+  Future<void> applyActionCode(String code);
 }

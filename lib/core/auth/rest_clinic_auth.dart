@@ -211,6 +211,34 @@ class RestClinicAuth extends ClinicAuth {
   }
 
   @override
+  Future<EmailActionInfo> checkActionCode(String code) async {
+    // resetPassword with only an oobCode reads a reset code without using it.
+    final reset = await _identity('accounts:resetPassword', {'oobCode': code});
+    return EmailActionInfo(switch ('${reset['requestType'] ?? ''}') {
+      'PASSWORD_RESET' => EmailActionKind.resetPassword,
+      'VERIFY_EMAIL' => EmailActionKind.verifyEmail,
+      'RECOVER_EMAIL' => EmailActionKind.recoverEmail,
+      _ => EmailActionKind.other,
+    }, '${reset['email'] ?? ''}');
+  }
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String code,
+    required String newPassword,
+  }) async {
+    await _identity('accounts:resetPassword', {
+      'oobCode': code,
+      'newPassword': newPassword,
+    });
+  }
+
+  @override
+  Future<void> applyActionCode(String code) async {
+    await _identity('accounts:update', {'oobCode': code});
+  }
+
+  @override
   Future<void> setLanguageCode(String? languageCode) async {
     _languageCode = languageCode;
   }
@@ -239,6 +267,8 @@ class RestClinicAuth extends ClinicAuth {
       'TOKEN_EXPIRED' || 'INVALID_ID_TOKEN' => 'user-token-expired',
       'INVALID_REFRESH_TOKEN' => 'user-token-expired',
       'MISSING_PASSWORD' => 'missing-password',
+      'EXPIRED_OOB_CODE' => 'expired-action-code',
+      'INVALID_OOB_CODE' => 'invalid-action-code',
       _ => 'internal-error',
     };
   }

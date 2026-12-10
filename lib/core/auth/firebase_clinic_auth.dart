@@ -53,6 +53,29 @@ class FirebaseClinicAuth extends ClinicAuth {
 
   @override
   Future<void> signOut() => _guard(native.signOut);
+
+  @override
+  Future<EmailActionInfo> checkActionCode(String code) => _guard(() async {
+    final info = await native.checkActionCode(code);
+    return EmailActionInfo(switch (info.operation) {
+      fa.ActionCodeInfoOperation.passwordReset => EmailActionKind.resetPassword,
+      fa.ActionCodeInfoOperation.verifyEmail => EmailActionKind.verifyEmail,
+      fa.ActionCodeInfoOperation.recoverEmail => EmailActionKind.recoverEmail,
+      _ => EmailActionKind.other,
+    }, '${info.data['email'] ?? ''}');
+  });
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String code,
+    required String newPassword,
+  }) => _guard(
+    () => native.confirmPasswordReset(code: code, newPassword: newPassword),
+  );
+
+  @override
+  Future<void> applyActionCode(String code) =>
+      _guard(() => native.applyActionCode(code));
 }
 
 Future<T> _guard<T>(Future<T> Function() action) async {
