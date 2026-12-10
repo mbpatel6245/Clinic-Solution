@@ -689,6 +689,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: Text(context.tr('home', 'changePassword')),
                 ),
               ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, false);
+                    context.push('/account-security');
+                  },
+                  icon: const Icon(Icons.security_outlined),
+                  label: Text(context.tr('account', 'securityTitle')),
+                ),
+              ),
             ],
           ),
         ),

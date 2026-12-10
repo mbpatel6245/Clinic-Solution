@@ -20,6 +20,7 @@ New callable functions (region `asia-south1`):
 | `publicClinicCommand` | Check, publish and hide a clinic's public page |
 | `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
 | `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
+| `accountSecurityCommand` | "Sign out on all devices" (needs a sign-in within the last 10 minutes) |
 
 `submitPublicBooking` now also accepts a `clinicId` for published clinics.
 

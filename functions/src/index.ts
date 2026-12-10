@@ -43,6 +43,7 @@ export {submitPublicBooking} from "./public_booking.js";
 export {patientPortalCommand} from "./patient_portal.js";
 export {publicClinicCommand} from "./public_clinics.js";
 export {invitationCommand} from "./invitations.js";
+export {accountSecurityCommand} from "./account_security.js";
 
 initializeApp();
 const db = getFirestore();

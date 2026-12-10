@@ -1,4 +1,8 @@
 import '../../features/account/presentation/invitation_screen.dart';
+import '../../features/account/presentation/account_security_screen.dart';
+import '../../services/local/secure_data_viewmodel.dart';
+import '../../services/session_controller.dart';
+import 'package:provider/provider.dart';
 import '../../features/account/presentation/email_action_screen.dart';
 import '../../features/public_site/presentation/public_clinic_screens.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
@@ -83,6 +87,25 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/invite',
       pageBuilder: (context, state) => _page(state, const InvitationScreen()),
+    ),
+    GoRoute(
+      path: '/account-security',
+      pageBuilder: (context, state) => _page(
+        state,
+        AccountSecurityScreen(
+          onSignedOut: (context) async {
+            await context.read<SessionController>().clear();
+            final secure = SecureDataViewModel();
+            try {
+              await secure.clearData();
+            } finally {
+              secure.dispose();
+            }
+            await ClinicAuth.instance.signOut();
+            if (context.mounted) context.go('/${Constants.navLogin}');
+          },
+        ),
+      ),
     ),
     GoRoute(
       path: '/find',
