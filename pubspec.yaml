@@ -57,6 +57,7 @@ dependencies:
   path_provider_android: 2.2.23
   cryptography: ^2.9.0
   firebase_app_check: ^0.4.9
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
