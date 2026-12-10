@@ -16,6 +16,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/prescription_document.dart';
 import '../../../../services/session_controller.dart';
+import '../../../../l10n/app_languages.dart';
 
 Future<void> showPrescriptionPreview(
   BuildContext context,
@@ -251,10 +252,12 @@ class _PrescriptionPreviewViewState extends State<PrescriptionPreviewView> {
                   Text(l.text('reviewPrint')),
                   DropdownButton<String>(
                     value: _language,
-                    items: const [
-                      DropdownMenuItem(value: 'en', child: Text('English')),
-                      DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
-                      DropdownMenuItem(value: 'gu', child: Text('ગુજરાતી')),
+                    items: [
+                      for (final language in AppLanguages.all)
+                        DropdownMenuItem(
+                          value: language.code,
+                          child: Text(language.nativeName),
+                        ),
                     ],
                     onChanged: (value) => setState(() {
                       _language = value!;

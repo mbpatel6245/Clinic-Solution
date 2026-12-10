@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/locale_key.dart';
 import '../../../core/utils/locale_provider.dart';
+import '../../../l10n/app_languages.dart';
 import '../../../services/local/secure_data_viewmodel.dart';
 import '../../themes/text_styles.dart';
 import '../../widgets/auth_layout.dart';
@@ -189,43 +190,24 @@ class LoginScreen extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 20,
+        runSpacing: 8,
         children: [
-          GestureDetector(
-            onTap: () {
-              localeProvider.setLocale(const Locale('en', ''));
-            },
-            child: CommonText(
-              text: 'English',
-              style: AppTextStyles.getRegularTextStyle(
-                localeProvider.locale,
-              ).copyWith(decoration: TextDecoration.underline),
+          for (final language in AppLanguages.all)
+            GestureDetector(
+              onTap: () => localeProvider.setLocale(Locale(language.code)),
+              child: Semantics(
+                button: true,
+                selected: localeProvider.locale.languageCode == language.code,
+                label: language.englishName,
+                child: CommonText(
+                  text: language.nativeName,
+                  style: AppTextStyles.getRegularTextStyle(
+                    Locale(language.code),
+                  ).copyWith(decoration: TextDecoration.underline),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 20),
-          GestureDetector(
-            onTap: () {
-              localeProvider.setLocale(const Locale('hi', ''));
-            },
-            child: CommonText(
-              text: 'हिंदी',
-              style: AppTextStyles.getRegularTextStyle(
-                localeProvider.locale,
-              ).copyWith(decoration: TextDecoration.underline),
-            ),
-          ),
-          const SizedBox(width: 20),
-          GestureDetector(
-            onTap: () {
-              localeProvider.setLocale(const Locale('gu', ''));
-            },
-            child: CommonText(
-              text: 'ગુજરાતી',
-              style: AppTextStyles.getRegularTextStyle(
-                localeProvider.locale,
-              ).copyWith(decoration: TextDecoration.underline),
-            ),
-          ),
-          // Add more buttons for other languages if needed
         ],
       ),
     );

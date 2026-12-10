@@ -11,6 +11,7 @@ import '../domain/clinical_artifact.dart';
 import 'clinical_artifact_document.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_components.dart';
+import '../../../l10n/app_languages.dart';
 
 abstract final class ClinicalArtifactPdf {
   static List<(String, String)> sections(
@@ -175,10 +176,12 @@ class _ClinicalArtifactPrintScreenState
               padding: const EdgeInsets.all(12),
               child: DropdownButton<String>(
                 value: _language,
-                items: const [
-                  DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
-                  DropdownMenuItem(value: 'gu', child: Text('ગુજરાતી')),
+                items: [
+                  for (final language in AppLanguages.all)
+                    DropdownMenuItem(
+                      value: language.code,
+                      child: Text(language.nativeName),
+                    ),
                 ],
                 onChanged: (value) => setState(() {
                   _language = value!;

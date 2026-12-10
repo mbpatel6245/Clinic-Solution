@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_languages.dart';
 
 class AuthService {
   AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
@@ -10,9 +11,7 @@ class AuthService {
     String email, {
     String locale = 'en',
   }) async {
-    await _auth.setLanguageCode(
-      ['en', 'hi', 'gu'].contains(locale) ? locale : 'en',
-    );
+    await _auth.setLanguageCode(AppLanguages.normalize(locale));
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (error) {
@@ -22,9 +21,7 @@ class AuthService {
   }
 
   Future<void> sendEmailVerification({String locale = 'en'}) async {
-    await _auth.setLanguageCode(
-      ['en', 'hi', 'gu'].contains(locale) ? locale : 'en',
-    );
+    await _auth.setLanguageCode(AppLanguages.normalize(locale));
     final user = _auth.currentUser;
     if (user != null && !user.emailVerified) await user.sendEmailVerification();
   }

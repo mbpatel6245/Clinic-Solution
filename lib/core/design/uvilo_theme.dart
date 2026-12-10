@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_languages.dart';
 
 /// Figma tokens: opt-in until a feature completes its visual migration.
 abstract final class UviloTheme {
@@ -15,11 +16,7 @@ abstract final class UviloTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Inter',
-      fontFamilyFallback: const [
-        'Noto Sans',
-        'Noto Sans Devanagari',
-        'Noto Sans Gujarati',
-      ],
+      fontFamilyFallback: ['Noto Sans', ...AppLanguages.fallbackFamilies],
       colorScheme: ColorScheme.fromSeed(seedColor: primary).copyWith(
         primary: primary,
         onPrimary: Colors.white,

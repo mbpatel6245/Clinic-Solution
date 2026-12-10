@@ -34,6 +34,7 @@ import 'revamp/workspace_navigation.dart';
 import 'revamp/clinical_workspaces.dart';
 import 'revamp/patient_workspace.dart';
 import '../../../data/datasources/patient_intake.dart';
+import '../../../l10n/app_languages.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -557,10 +558,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.translate),
             onSelected: (languageCode) =>
                 context.read<LocaleProvider>().setLocale(Locale(languageCode)),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'en', child: Text('English')),
-              PopupMenuItem(value: 'hi', child: Text('हिन्दी')),
-              PopupMenuItem(value: 'gu', child: Text('ગુજરાતી')),
+            itemBuilder: (context) => [
+              for (final language in AppLanguages.all)
+                PopupMenuItem(
+                  value: language.code,
+                  child: Text(language.nativeName),
+                ),
             ],
           ),
           IconButton(

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../data/datasources/notification_template.dart';
 import '../../../../services/session_controller.dart';
+import '../../../../l10n/app_languages.dart';
 
 class NotificationTemplatesScreen extends StatefulWidget {
   const NotificationTemplatesScreen({super.key});
@@ -74,10 +75,12 @@ class _NotificationTemplatesScreenState
                     decoration: const InputDecoration(
                       labelText: 'Message language',
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'en', child: Text('English')),
-                      DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
-                      DropdownMenuItem(value: 'gu', child: Text('ગુજરાતી')),
+                    items: [
+                      for (final language in AppLanguages.all)
+                        DropdownMenuItem(
+                          value: language.code,
+                          child: Text(language.nativeName),
+                        ),
                     ],
                     onChanged: (value) => setState(() => _locale = value!),
                   ),

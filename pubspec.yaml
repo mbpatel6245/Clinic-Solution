@@ -84,6 +84,8 @@ flutter:
     - assets/figma/phase2/
     - assets/figma/phase3/
     - assets/brand/uvilo-mark.svg
+    # Indic script fonts load on first use (see lib/l10n/app_languages.dart).
+    - assets/fonts/indic/
     - functions/src/template_catalog.json
   #assets:
   #  - web/index.html

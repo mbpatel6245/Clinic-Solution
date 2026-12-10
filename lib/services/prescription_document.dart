@@ -7,21 +7,34 @@ import '../core/design/clinic_brand.dart';
 import '../data/datasources/clinical_models.dart';
 import '../data/datasources/enterprise_models.dart';
 import '../data/datasources/prescription_print_settings.dart';
+import '../l10n/app_languages.dart';
+import '../l10n/catalog/label_catalog.dart';
 
 /// Flutter shapes each paragraph, including Indic conjuncts, before embedding
 /// high-resolution PNGs. This avoids PDF codepoint-to-glyph shaping defects.
 /// Clinical text is intentionally not searchable/copyable in this first export.
 /// No external font, analytics, storage or translation service is called.
 class PrescriptionDocument {
-  static Future<void>? _fonts;
-  static Future<void> _loadFonts() => _fonts ??= Future.wait([
-    for (final (name, path) in [
+  static final _fonts = <String, Future<void>>{};
+
+  /// Print families are separate from the UI families so a PDF never depends
+  /// on what the screen has loaded. Latin is always loaded for numbers and
+  /// mixed-script names.
+  static String _family(String language) =>
+      'Rx ${AppLanguages.of(language).fontFamily}';
+  static Future<void> _loadFonts(String language) => Future.wait([
+    for (final (family, path) in [
       ('Rx Latin', 'assets/fonts/NotoSansRegular.ttf'),
-      ('Rx Hindi', 'assets/fonts/NotoSansDevanagari.ttf'),
-      ('Rx Gujarati', 'assets/fonts/NotoSansGujarati.ttf'),
+      if (language != 'en')
+        (_family(language), AppLanguages.scriptAsset(language)),
     ])
-      (FontLoader(name)..addFont(rootBundle.load(path))).load(),
+      _fonts[family] ??= (FontLoader(
+        family,
+      )..addFont(rootBundle.load(path))).load(),
   ]).then((_) {});
+
+  static String label(String language, String key) =>
+      LabelCatalog.text('rx', key, language);
 
   /// Explicit patient-facing whitelist. Private clinician notes and identifiers
   /// such as ABHA, account UID, email and internal record IDs never enter output.
@@ -30,7 +43,7 @@ class PrescriptionDocument {
     PrescriptionPrintSettings settings,
     String language,
   ) {
-    String label(String key) => labels[language]?[key] ?? labels['en']![key]!;
+    String label(String key) => PrescriptionDocument.label(language, key);
     return [
       if (record.clinicalState == 'signed' && record.clinicalVersion > 0)
         (label('signedVersion'), '${record.clinicalVersion}'),
@@ -74,8 +87,8 @@ class PrescriptionDocument {
       );
       settings = PrescriptionPrintSettings.fromMap(frozen);
     }
-    await _loadFonts();
-    final locale = labels.containsKey(language) ? language : 'en';
+    final locale = AppLanguages.normalize(language);
+    await _loadFonts(locale);
     final content = documentSections ?? sections(record, settings, locale);
     // Refuse excessive data; never silently drop a medicine or clinical text.
     final totalCharacters =
@@ -130,10 +143,10 @@ class PrescriptionDocument {
         if (settings.clinicianName.isNotEmpty) settings.clinicianName,
         if (settings.qualifications.isNotEmpty) settings.qualifications,
         if (settings.registration.isNotEmpty)
-          '${labels[locale]!['registration']}: ${settings.registration}',
+          '${label(locale, 'registration')}: ${settings.registration}',
         if (clinic.phone.isNotEmpty) clinic.phone,
         if (clinic.address.isNotEmpty) clinic.address,
-        '${labels[locale]!['patient']}: ${record.patient.fullName} | ${record.visitDate == null && record.createdAt == null ? '-' : DateFormat.yMMMd(locale).format(record.visitDate ?? record.createdAt!)}',
+        '${label(locale, 'patient')}: ${record.patient.fullName} | ${record.visitDate == null && record.createdAt == null ? '-' : DateFormat.yMMMd(locale).format(record.visitDate ?? record.createdAt!)}',
       ].join('\n'),
       size: 11,
     );
@@ -144,22 +157,22 @@ class PrescriptionDocument {
     }
     final patient = await text(
       [
-        '${labels[locale]!['patient']}: ${record.patient.fullName}',
+        '${label(locale, 'patient')}: ${record.patient.fullName}',
         [
           if (record.patient.age != null)
-            '${record.patient.age} ${ageUnits[locale]?[record.patient.ageUnit] ?? record.patient.ageUnit}',
+            '${record.patient.age} ${(LabelCatalog.has('rx', 'age.${record.patient.ageUnit}') ? label(locale, 'age.${record.patient.ageUnit}') : record.patient.ageUnit)}',
           if (record.patient.gender.isNotEmpty) record.patient.gender,
           if (settings.showPhone && record.patient.phone.isNotEmpty)
             record.patient.phone,
         ].join(' | '),
-        '${labels[locale]!['date']}: ${record.visitDate == null && record.createdAt == null ? '—' : DateFormat.yMMMd(locale).format(record.visitDate ?? record.createdAt!)}',
+        '${label(locale, 'date')}: ${record.visitDate == null && record.createdAt == null ? '—' : DateFormat.yMMMd(locale).format(record.visitDate ?? record.createdAt!)}',
         if (record.patient.allergies.isNotEmpty)
-          '${labels[locale]!['allergies']}: ${record.patient.allergies.join(', ')}',
+          '${label(locale, 'allergies')}: ${record.patient.allergies.join(', ')}',
       ].where((v) => v.isNotEmpty).join('\n'),
     );
     final body = <pw.Widget>[
       ...await text(
-        documentTitle ?? labels[locale]!['title']!,
+        documentTitle ?? label(locale, 'title'),
         size: 17,
         heading: true,
       ),
@@ -266,11 +279,7 @@ class PrescriptionDocument {
     final builder =
         ui.ParagraphBuilder(
             ui.ParagraphStyle(
-              fontFamily: switch (language) {
-                'hi' => 'Rx Hindi',
-                'gu' => 'Rx Gujarati',
-                _ => 'Rx Latin',
-              },
+              fontFamily: language == 'en' ? 'Rx Latin' : _family(language),
               fontSize: size,
               height: 1.45,
               textDirection: ui.TextDirection.ltr,
@@ -278,12 +287,8 @@ class PrescriptionDocument {
           )
           ..pushStyle(
             ui.TextStyle(
-              fontFamily: switch (language) {
-                'hi' => 'Rx Hindi',
-                'gu' => 'Rx Gujarati',
-                _ => 'Rx Latin',
-              },
-              fontFamilyFallback: ['Rx Latin', 'Rx Hindi', 'Rx Gujarati'],
+              fontFamily: language == 'en' ? 'Rx Latin' : _family(language),
+              fontFamilyFallback: ['Rx Latin', _family(language)],
               color: heading
                   ? const ui.Color(0xff087f83)
                   : const ui.Color(0xff17383d),
@@ -334,72 +339,4 @@ class PrescriptionDocument {
     paragraph.dispose();
     return result;
   }
-
-  static const labels = {
-    'en': {
-      'title': 'Prescription',
-      'patient': 'Patient',
-      'date': 'Visit date',
-      'allergies': 'Allergies',
-      'registration': 'Registration',
-      'signedVersion': 'Signed clinical version',
-      'complaints': 'Presenting complaints',
-      'diagnoses': 'Diagnosis',
-      'vitals': 'Vitals',
-      'medicines': 'Medicines',
-      'tests': 'Investigations',
-      'advice': 'Advice',
-      'followUp': 'Follow-up',
-    },
-    'hi': {
-      'title': 'प्रिस्क्रिप्शन',
-      'patient': 'मरीज़',
-      'date': 'मुलाकात की तारीख',
-      'allergies': 'एलर्जी',
-      'registration': 'पंजीकरण',
-      'signedVersion': 'हस्ताक्षरित क्लिनिकल संस्करण',
-      'complaints': 'मुख्य शिकायतें',
-      'diagnoses': 'निदान',
-      'vitals': 'शारीरिक माप',
-      'medicines': 'दवाइयाँ',
-      'tests': 'जाँच',
-      'advice': 'सलाह',
-      'followUp': 'अगली मुलाकात',
-    },
-    'gu': {
-      'title': 'પ્રિસ્ક્રિપ્શન',
-      'patient': 'દર્દી',
-      'date': 'મુલાકાતની તારીખ',
-      'allergies': 'એલર્જી',
-      'registration': 'નોંધણી',
-      'signedVersion': 'સહી કરેલ ક્લિનિકલ આવૃત્તિ',
-      'complaints': 'મુખ્ય ફરિયાદો',
-      'diagnoses': 'નિદાન',
-      'vitals': 'શારીરિક માપ',
-      'medicines': 'દવાઓ',
-      'tests': 'તપાસ',
-      'advice': 'સલાહ',
-      'followUp': 'આગામી મુલાકાત',
-    },
-  };
-  static const ageUnits = {
-    'en': {
-      'years': 'years',
-      'months': 'months',
-      'weeks': 'weeks',
-      'days': 'days',
-    },
-    'hi': {
-      'years': 'वर्ष',
-      'months': 'महीने',
-      'weeks': 'सप्ताह',
-      'days': 'दिन',
-    },
-    'gu': {
-      'years': 'વર્ષ',
-      'months': 'મહિના',
-      'weeks': 'અઠવાડિયા',
-      'days': 'દિવસ',
-    },
-  };
 }
