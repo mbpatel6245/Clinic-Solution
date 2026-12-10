@@ -267,6 +267,7 @@ service cloud.firestore {
     // Outbox entries may contain single-use reset links. They are server-only.
     match /notification_outbox/{jobId} { allow read, write: if false; }
     match /notification_rate_limits/{limitId} { allow read, write: if false; }
+    match /public_booking_limits/{limitId} { allow read, write: if false; }
 
     match /clinic_name_keys/{keyId} {
       allow read, create, update, delete: if isPlatformOwner();
@@ -386,11 +387,11 @@ service cloud.firestore {
       match /appointments/{appointmentId} {
         allow create: if !operationalV2(clinicId) && (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           validAppointment() && (
-          (belongsTo(clinicId) &&
-            request.resource.data.created_by == request.auth.uid) ||
-          (!signedIn() && clinicId == 'default-clinic' &&
-            request.resource.data.created_by == '')
+          belongsTo(clinicId) &&
+            request.resource.data.created_by == request.auth.uid
         );
+        // Signed-out visitors book through the submitPublicBooking function,
+        // which validates, rate limits and App Check verifies each request.
         allow read: if (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           (isClinicAdmin(clinicId) || isClinical(clinicId) ||
           isReception(clinicId) ||

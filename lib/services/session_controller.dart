@@ -18,6 +18,12 @@ class SessionController extends ChangeNotifier {
   static const _roleKey = 'SESSION_ROLE';
   static const _nameKey = 'SESSION_NAME';
   static const _clinicKey = 'SESSION_CLINIC';
+  static const _legacyKeys = [_roleKey, _nameKey, _clinicKey];
+
+  /// Cached workspace hints are stored per account so a shared device never
+  /// shows one user's role, name or clinic to the next person who signs in.
+  @visibleForTesting
+  static String scopedKey(String key, String uid) => '$key:$uid';
   static const allClinicsId = '__all__';
 
   final FirebaseAuth _auth;
@@ -99,12 +105,25 @@ class SessionController extends ChangeNotifier {
     _loading = true;
     notifyListeners();
     final preferences = await SharedPreferences.getInstance();
-    _role = AppRole.fromValue(preferences.getString(_roleKey));
+    for (final key in _legacyKeys) {
+      await preferences.remove(key);
+    }
+    final roleKey = user == null ? null : scopedKey(_roleKey, user.uid);
+    final nameKey = user == null ? null : scopedKey(_nameKey, user.uid);
+    final clinicKey = user == null ? null : scopedKey(_clinicKey, user.uid);
+    _role = AppRole.fromValue(
+      roleKey == null ? null : preferences.getString(roleKey),
+    );
     _roles = {_role};
-    _displayName = preferences.getString(_nameKey) ?? user?.displayName ?? '';
-    _activeClinicId = preferences.getString(_clinicKey) ?? 'default-clinic';
+    _displayName =
+        (nameKey == null ? null : preferences.getString(nameKey)) ??
+        user?.displayName ??
+        '';
+    _activeClinicId =
+        (clinicKey == null ? null : preferences.getString(clinicKey)) ??
+        'default-clinic';
 
-    if (user == null) {
+    if (user == null || roleKey == null) {
       _loading = false;
       notifyListeners();
       return;
@@ -112,7 +131,7 @@ class SessionController extends ChangeNotifier {
 
     // Render the last verified clinic workspace immediately on repeat visits;
     // the live profile listener below remains the source of truth.
-    if (preferences.containsKey(_roleKey)) {
+    if (preferences.containsKey(roleKey)) {
       _loading = false;
       notifyListeners();
     }
@@ -174,9 +193,9 @@ class SessionController extends ChangeNotifier {
               }
               _listenToPlatformModules();
               _listenToOwnerClinics();
-              await preferences.setString(_roleKey, _role.storageValue);
-              await preferences.setString(_nameKey, _displayName);
-              await preferences.setString(_clinicKey, _activeClinicId);
+              await preferences.setString(roleKey, _role.storageValue);
+              await preferences.setString(nameKey!, _displayName);
+              await preferences.setString(clinicKey!, _activeClinicId);
               _listenToClinic();
             }
             _loading = false;
@@ -301,9 +320,11 @@ class SessionController extends ChangeNotifier {
 
   Future<void> clear() async {
     final preferences = await SharedPreferences.getInstance();
-    await preferences.remove(_roleKey);
-    await preferences.remove(_nameKey);
-    await preferences.remove(_clinicKey);
+    final uid = _auth.currentUser?.uid;
+    for (final key in _legacyKeys) {
+      await preferences.remove(key);
+      if (uid != null) await preferences.remove(scopedKey(key, uid));
+    }
   }
 
   Future<void> markPasswordChanged() async {

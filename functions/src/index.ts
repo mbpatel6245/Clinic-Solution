@@ -39,6 +39,7 @@ export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
 export {operationalCommand, operationalPractitioners} from "./operational_scheduling.js";
 export {clinicalCommand} from "./clinical_lifecycle.js";
 export {clinicalArtifactCommand} from "./clinical_artifacts.js";
+export {submitPublicBooking} from "./public_booking.js";
 
 initializeApp();
 const db = getFirestore();

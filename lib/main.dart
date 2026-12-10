@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'core/platform/app_check_setup.dart';
 import 'core/platform/firebase_runtime.dart';
 import 'core/design/app_theme.dart';
 import 'core/design/clinic_brand.dart';
@@ -41,6 +42,7 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    await AppCheckSetup.activate();
 
     final firestore = FirebaseFirestore.instance;
     if (kIsWeb) {

@@ -8,6 +8,8 @@ import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../core/constants/locale_key.dart';
+import '../../../../core/platform/app_check_setup.dart';
+import '../../../../core/platform/public_booking_client.dart';
 import '../revamp/appointment_booking.dart';
 
 class PatientAppointmentScreen extends StatefulWidget {
@@ -444,26 +446,34 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       _time.minute,
     );
     try {
-      await context.read<FirebaseFireStore>().saveAppointment(
-        AppointmentModel(
-          id: widget.appointment?.id ?? '',
-          patientId: widget.appointment?.patientId ?? '',
-          patientName: _name.text,
-          phone: _phone.text,
-          email: _email.text,
-          notificationConsent: _notificationConsent,
-          locale: Localizations.localeOf(context).languageCode,
-          scheduledAt: scheduled,
-          reason: _reason.text,
-          notes: _notes.text,
-          status: widget.appointment?.status ?? 'booked',
-          createdBy:
-              widget.appointment?.createdBy ??
-              FirebaseAuth.instance.currentUser?.uid ??
-              '',
-          createdAt: widget.appointment?.createdAt,
-        ),
+      final appointment = AppointmentModel(
+        id: widget.appointment?.id ?? '',
+        patientId: widget.appointment?.patientId ?? '',
+        patientName: _name.text,
+        phone: _phone.text,
+        email: _email.text,
+        notificationConsent: _notificationConsent,
+        locale: Localizations.localeOf(context).languageCode,
+        scheduledAt: scheduled,
+        reason: _reason.text,
+        notes: _notes.text,
+        status: widget.appointment?.status ?? 'booked',
+        createdBy:
+            widget.appointment?.createdBy ??
+            FirebaseAuth.instance.currentUser?.uid ??
+            '',
+        createdAt: widget.appointment?.createdAt,
       );
+      if (FirebaseAuth.instance.currentUser == null) {
+        final client = PublicBookingClient(appCheckToken: AppCheckSetup.token);
+        try {
+          await client.submit(appointment);
+        } finally {
+          client.close();
+        }
+      } else {
+        await context.read<FirebaseFireStore>().saveAppointment(appointment);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
