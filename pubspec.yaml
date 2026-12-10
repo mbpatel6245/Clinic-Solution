@@ -47,7 +47,7 @@ dependencies:
 
   cloud_firestore: ^6.8.0
   firebase_core: ^4.13.0
-  firebase_auth: ^6.5.7
+  firebase_auth: ^6.7.1
 
   shared_preferences: ^2.5.5
   font_awesome_flutter: ^11.0.0
