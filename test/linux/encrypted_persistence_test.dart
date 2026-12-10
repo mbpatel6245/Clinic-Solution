@@ -47,7 +47,10 @@ void main() {
     ];
     final raw = rows.map((r) => r.data.values.join('|')).join('\n');
     expect(raw, isNot(contains('Asha')));
-    expect(raw, isNot(contains('p1')));
+    // Random base64 ciphertext can contain a short string like "p1" by
+    // chance, so check for the whole document path instead.
+    expect(raw, isNot(contains('patients/p1')));
+    expect(raw, isNot(contains('clinics/c1')));
     expect(raw, isNot(contains('fever')));
   });
 
