@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../../payments/presentation/payment_widgets.dart';
 import '../data/patient_portal_repository.dart';
 import 'portal_chat.dart';
 
@@ -565,6 +566,11 @@ class _PatientPortalClinicSectionsState
       ),
       const SizedBox(height: AppSpacing.lg),
       PortalProfileSection(repository: repository, patientId: widget.patientId),
+      const SizedBox(height: AppSpacing.lg),
+      PortalInvoicesSection(
+        clinicId: widget.clinicId,
+        patientId: widget.patientId,
+      ),
     ],
   );
 }

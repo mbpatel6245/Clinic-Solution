@@ -1,3 +1,5 @@
+import '../../../../features/payments/data/payments_repository.dart';
+import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
@@ -247,6 +249,11 @@ class ClinicSetupScreen extends StatelessWidget {
                     defaultCode: selectedClinic.code.isEmpty
                         ? selectedClinic.name
                         : selectedClinic.code,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  ClinicPlanSection(
+                    key: ValueKey('plan-${selectedClinic.id}'),
+                    clinicId: selectedClinic.id,
                   ),
                 ],
               ],
@@ -1647,9 +1654,28 @@ class BillingScreen extends StatelessWidget {
                       subtitle: Text(
                         '${DateFormat.yMMMd().format(invoice.issuedAt)} • ${invoice.status.name} • Paid ${_money(context, invoice.amountPaid)}',
                       ),
-                      trailing: Text(
-                        _money(context, invoice.total),
-                        style: Theme.of(context).textTheme.titleMedium,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _money(context, invoice.total),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (invoice.balance >= 1 && invoice.id.isNotEmpty)
+                            IconButton(
+                              tooltip: context.tr('payments', 'collectOnline'),
+                              icon: const Icon(Icons.qr_code_2),
+                              onPressed: () => showInvoicePaymentSheet(
+                                context,
+                                repository: PaymentsRepository(
+                                  context
+                                      .read<SessionController>()
+                                      .activeClinicId,
+                                ),
+                                invoiceId: invoice.id,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),

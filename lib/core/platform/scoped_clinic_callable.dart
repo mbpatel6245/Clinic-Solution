@@ -8,8 +8,12 @@ class ClinicCallableFailure implements Exception {
     this.code, {
     this.uncertain = false,
     this.details = const {},
+    this.message = '',
   });
   final String code;
+
+  /// The server's short reason, such as `payments-disabled`.
+  final String message;
   final bool uncertain;
   final Map<String, dynamic> details;
 }
@@ -80,6 +84,7 @@ class ScopedClinicCallable {
           details: error['details'] is Map
               ? Map<String, dynamic>.from(error['details'] as Map)
               : const {},
+          message: '${error['message'] ?? ''}',
         );
       }
       if (response.statusCode != 200 || body['result'] is! Map) {
