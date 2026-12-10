@@ -32,6 +32,13 @@ abstract final class AppCheckSetup {
     };
   }
 
+  /// Whether this build on this device can send App Check tokens.
+  static bool get availableHere => supportedOn(
+    web: kIsWeb,
+    platform: defaultTargetPlatform,
+    siteKey: webSiteKey,
+  );
+
   static Future<void> activate() async {
     if (!supportedOn(
       web: kIsWeb,

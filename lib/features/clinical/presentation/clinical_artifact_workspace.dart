@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/auth/app_role.dart';
+import '../../../core/platform/app_backend.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../services/session_controller.dart';
@@ -14,6 +14,7 @@ import '../domain/clinical_draft_repository.dart';
 import 'clinical_artifact_document.dart';
 
 import 'clinical_artifact_editor.dart';
+import 'lab_ai_import.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_artifact_review.dart';
 import 'clinical_components.dart';
@@ -64,7 +65,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
 
   String _scope(ClinicalArtifactKind kind, ClinicalArtifact? initial) =>
       ClinicalDraftIdentity(
-        project: Firebase.app().options.projectId,
+        project: AppBackend.projectId,
         user: _uid!,
         clinic: _clinic,
         patient: _patient!.id,
@@ -87,6 +88,9 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
           changes: _changes,
           sharingEnabled: () => _session.shareClinicalArtifactsWithPatients,
           initial: initial,
+          labAiDraft: kind == ClinicalArtifactKind.labResult
+              ? defaultLabDraftPreparer(_clinic)
+              : null,
         ),
       ),
     );

@@ -2,6 +2,7 @@ import {applicationDefault} from "firebase-admin/app";
 import {getFirestore, FieldValue} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {aiInstructions, createClinicalAiHandler, type AiInput} from "./clinical_ai.js";
+import {planAllows} from "./entitlements.js";
 
 const normalize = (value:unknown) => String(value ?? "").toLowerCase().replace(/[\s_-]+/g, "");
 const env = process.env;
@@ -9,7 +10,8 @@ const handler = createClinicalAiHandler({
   enabled: () => env.CLINIC_AI_ENABLED === "true" && !!env.CLINIC_AI_MODEL && !!env.GCLOUD_PROJECT,
   authorize: async(uid,input) => {
     const db = getFirestore();
-    const [user,clinic,platform] = await db.getAll(db.doc(`users/${uid}`),db.doc(`clinics/${input.clinicId}`),db.doc("platform_settings/modules"));
+    const [user,clinic,platform,billing,subscription] = await db.getAll(db.doc(`users/${uid}`),db.doc(`clinics/${input.clinicId}`),db.doc("platform_settings/modules"),
+      db.doc("platform_settings/billing"),db.doc(`clinics/${input.clinicId}/billing/subscription`));
     const p = user.data() ?? {}, c = clinic.data() ?? {};
     const owner = ["platformowner","superadmin","owner"].includes(normalize(p.role));
     const member = Array.isArray(p.clinic_ids) && p.clinic_ids.includes(input.clinicId);
@@ -21,7 +23,8 @@ const handler = createClinicalAiHandler({
     return user.exists && clinic.exists && p.status === "approved" && c.active !== false &&
       c.ai_enabled === true && (owner || (member && clinician)) &&
       enabledModules.includes(module) &&
-      !(platform.data()?.disabled_modules ?? []).includes(module);
+      !(platform.data()?.disabled_modules ?? []).includes(module) &&
+      planAllows(billing.data(),subscription.data(),"ai_drafts");
   },
   reserve: async(uid,clinicId) => {
     const db = getFirestore();

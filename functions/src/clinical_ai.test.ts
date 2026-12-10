@@ -32,3 +32,12 @@ test("translations that change numeric instructions are rejected",()=>{
   assert.throws(()=>validateAiDraft(source,{draft:"Review in 3 days. 1-0-1"}),{code:"data-loss"});
   assert.equal(validateAiDraft(source,{draft:"5 दिन बाद समीक्षा। 1-0-1"}).reviewRequired,true);
 });
+test("translation accepts the app's languages only", async () => {
+  const {parseAiInput} = await import("./clinical_ai.js");
+  for (const language of ["ta", "as", "pa"]) {
+    assert.equal(parseAiInput({clinicId: "c", task: "translation", text: "Take 1 tablet", language}).language, language);
+  }
+  for (const language of ["ur", "constructor", "toString", undefined]) {
+    assert.throws(() => parseAiInput({clinicId: "c", task: "translation", text: "x", language}), {code: "invalid-argument"});
+  }
+});

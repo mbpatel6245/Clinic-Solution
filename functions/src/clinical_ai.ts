@@ -2,6 +2,11 @@ import {HttpsError} from "firebase-functions/v2/https";
 
 export type AiTask = "lab_text" | "translation" | "consultation_summary";
 export interface AiInput {clinicId: string; task: AiTask; text: string; language?: string}
+/** The app's languages. Urdu is not offered yet. */
+export const LANGUAGES: Record<string, string> = {
+  en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi", bn: "Bengali", ta: "Tamil", te: "Telugu",
+  kn: "Kannada", ml: "Malayalam", pa: "Punjabi (Gurmukhi script)", or: "Odia", as: "Assamese",
+};
 export interface AiDraft {reviewRequired: true; task: AiTask; draft?: string; observations?: Record<string, unknown>[]}
 
 /** Clinical data never belongs in logs, usage documents or error messages. */
@@ -13,8 +18,8 @@ export function parseAiInput(value: unknown): AiInput {
       typeof data.text !== "string" || !data.text.trim() || data.text.length > 20_000) {
     throw new HttpsError("invalid-argument", "Provide a clinic, supported task and up to 20,000 characters.");
   }
-  if (data.task === "translation" && !["en", "hi", "gu"].includes(String(data.language))) {
-    throw new HttpsError("invalid-argument", "Choose English, Hindi or Gujarati.");
+  if (data.task === "translation" && !Object.hasOwn(LANGUAGES, String(data.language))) {
+    throw new HttpsError("invalid-argument", "Choose a supported language.");
   }
   return {clinicId: data.clinicId, task: data.task as AiTask, text: data.text.trim(), language: data.language as string | undefined};
 }
@@ -27,8 +32,9 @@ export function aiInstructions(input: AiInput): string {
     'Extract only explicitly reported numeric lab results. Return {"observations":[{"analyte":string,"value":number,"unit":string,"evidence":string,"lower":number|null,"upper":number|null}]}. ' +
     "Use exact source units and verbatim short evidence containing the result. Omit uncertain, unreadable or qualitative results; never infer reference bounds. Maximum 50 observations.";
   if (input.task === "translation") return common +
-    `Translate patient-facing instructions to ${{en:"English",hi:"Hindi",gu:"Gujarati"}[input.language!]}. ` +
-    'Preserve medicine names, all numbers, dose schedules and units exactly. Return {"draft":string}.';
+    `Translate patient-facing instructions to ${LANGUAGES[input.language!]}. ` +
+    "Preserve medicine names, all numbers, dose schedules and units exactly, and write every number with the digits 0-9. " +
+    'Return {"draft":string}.';
   return common + 'Organize only the supplied clinician notes into a concise consultation summary. ' +
     'Do not add diagnoses, investigations, medicines, doses or clinical recommendations. Return {"draft":string}.';
 }

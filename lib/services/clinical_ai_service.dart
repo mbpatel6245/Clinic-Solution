@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import '../l10n/app_languages.dart';
+
 enum ClinicalAiTask { labText, translation, consultationSummary }
 
 /// Prepared for the existing Firebase project. No client API key is used.
@@ -34,7 +36,7 @@ class ClinicalAiService {
         sourceText.trim().isEmpty ||
         sourceText.length > 20000 ||
         (task == ClinicalAiTask.translation &&
-            !['en', 'hi', 'gu'].contains(language))) {
+            !AppLanguages.supports(language ?? ''))) {
       throw ArgumentError('Invalid draft request.');
     }
     final auth = await idToken(), check = await appCheckToken();

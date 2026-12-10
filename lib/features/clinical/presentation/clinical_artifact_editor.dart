@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../l10n/ui_text.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/workflow_models.dart';
@@ -13,6 +14,7 @@ import 'clinical_artifact_labels.dart';
 import 'clinical_components.dart';
 import 'clinical_draft_actions.dart';
 import 'clinical_artifact_review.dart';
+import 'lab_ai_import.dart';
 
 class ClinicalArtifactEditor extends StatefulWidget {
   const ClinicalArtifactEditor({
@@ -27,7 +29,11 @@ class ClinicalArtifactEditor extends StatefulWidget {
     this.initial,
     this.draftRepositoryFactory,
     this.timezone = 'Asia/Kolkata',
+    this.labAiDraft,
   });
+
+  /// Fills lab rows from pasted report text. Null hides the action.
+  final LabDraftPreparer? labAiDraft;
   final PatientModel patient;
   final ClinicalArtifactKind kind;
   final ClinicalArtifactRepository repository;
@@ -113,6 +119,40 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
     for (final raw in r['observations'] as List? ?? const []) {
       _rows.add(_ResultFields.fromInput(Map<String, dynamic>.from(raw as Map)));
     }
+  }
+
+  /// Adds the clinician's ticked AI rows; empty starter rows are replaced.
+  Future<void> _importFromReport() async {
+    final picked = await showLabAiImport(context, prepare: widget.labAiDraft!);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    String n(double? v) => v == null
+        ? ''
+        : v == v.roundToDouble()
+        ? v.toStringAsFixed(0)
+        : v.toString();
+    setState(() {
+      _rows.removeWhere((row) {
+        final empty = row
+            .capture()
+            .entries
+            .where((e) => e.key != 'key')
+            .every((e) => e.value.trim().isEmpty);
+        if (empty) row.dispose();
+        return empty;
+      });
+      for (final o in picked) {
+        if (_rows.length >= 50) break;
+        final row = _ResultFields(
+          'row-${_rowSequence++}-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        row.analyte.text = o.analyte;
+        row.value.text = n(o.value);
+        row.unit.text = o.unit;
+        row.lower.text = n(o.lower);
+        row.upper.text = n(o.upper);
+        _rows.add(row);
+      }
+    });
   }
 
   Future<void> _loadSources() async {
@@ -528,6 +568,15 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                           ],
                         ),
                       ),
+                    ),
+                  ),
+                if (widget.labAiDraft != null && _rows.length < 50)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _importFromReport,
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: Text(context.tr('aiDraft', 'fillFromReport')),
                     ),
                   ),
                 if (_rows.length < 50)

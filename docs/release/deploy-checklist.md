@@ -79,4 +79,20 @@ Patients pay on Razorpay's hosted page (UPI, cards, net banking), so the same
 flow works on web, Android, iOS, Windows, macOS and Linux. Invoice totals and
 paid amounts are changed only by the verified webhook.
 
+## 5. AI drafts (optional)
+
+AI only prepares drafts that a clinician ticks, reviews and signs.
+
+1. Functions: set `CLINIC_AI_ENABLED=true`, `CLINIC_AI_MODEL=<Vertex model>`
+   (and optionally `CLINIC_AI_LOCATION`) in `functions/.env`, enable the
+   Vertex AI API, and deploy functions.
+2. Per clinic: set `ai_enabled: true` on `clinics/<id>`.
+3. App: build with `--dart-define=CLINIC_AI_ENABLED=true`. The "Fill from
+   report text" button appears in lab results on web (with the App Check site
+   key), Android, iOS and macOS. Windows and Linux have no App Check, so the
+   button stays hidden there.
+4. Plans: AI stays available to every clinic until you add
+   `enforce_plans: true` to `platform_settings/billing`. After that only
+   clinics whose active plan has `features.ai_drafts: true` can use it.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
