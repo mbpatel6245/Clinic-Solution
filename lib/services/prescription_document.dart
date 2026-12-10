@@ -196,7 +196,7 @@ class PrescriptionDocument {
     final pdf = pw.Document(
       title: documentTitle ?? 'Prescription',
       author: clinic.name,
-      creator: 'orByteza Clinic Solution',
+      creator: 'Uvilo by orByteza',
     );
     pdf.addPage(
       pw.MultiPage(

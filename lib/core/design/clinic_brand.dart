@@ -1,13 +1,15 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'app_theme.dart';
 
 abstract final class ClinicBrand {
-  static const name = 'Clinic Solution';
+  static const name = 'Uvilo';
   static const copyright = '© 2026 ORBYTEZA TECH LLP. All rights reserved.';
 }
 
-/// A care cross cradled by a C-shaped orbit. Vector artwork at every size.
+/// The Uvilo mark from the Figma design. [inverse] draws it in white for
+/// dark or brand-coloured backgrounds.
 class ClinicLogo extends StatelessWidget {
   const ClinicLogo({super.key, this.size = 40, this.inverse = false});
   final double size;
@@ -15,14 +17,25 @@ class ClinicLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Clinic Solution logo',
+    label: 'Uvilo logo',
     image: true,
     child: SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: ClinicLogoPainter(inverse: inverse)),
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.06),
+        child: SvgPicture.asset(
+          'assets/brand/uvilo-mark.svg',
+          colorFilter: inverse
+              ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
+              : null,
+        ),
+      ),
     ),
   );
 }
+
+/// The earlier "Clinic Solution" artwork, kept for printed documents that
+/// still draw it.
 
 class ClinicLogoPainter extends CustomPainter {
   const ClinicLogoPainter({this.inverse = false});

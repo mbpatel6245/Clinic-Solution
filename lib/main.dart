@@ -132,7 +132,7 @@ class _BootstrapScreen extends StatelessWidget {
                     SizedBox(height: 20),
                     CircularProgressIndicator(),
                     SizedBox(height: 16),
-                    Text('Starting Clinic Solution…'),
+                    Text('Starting ${ClinicBrand.name}…'),
                   ],
                 )
               : Column(
@@ -164,6 +164,7 @@ class MyApp extends StatelessWidget {
     );
 
     return MaterialApp.router(
+      title: ClinicBrand.name,
       debugShowCheckedModeBanner: false,
       builder: (context, child) =>
           BrandedAppFrame(child: child ?? const SizedBox.shrink()),
