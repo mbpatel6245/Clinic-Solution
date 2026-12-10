@@ -1,3 +1,4 @@
+import '../../../l10n/ui_text.dart';
 import 'package:clinic_solution/core/utils/validator.dart';
 import 'package:clinic_solution/ui/widgets/common_text.dart';
 import 'package:flutter/material.dart';
@@ -149,8 +150,17 @@ class LoginScreen extends StatelessWidget {
                               context.go('/${Constants.navRegister}');
                             },
                             icon: const Icon(Icons.add_business_outlined),
-                            label: const Text('Request clinic access'),
+                            label: Text(
+                              context.tr('account', 'requestClinicAccess'),
+                            ),
                           ),
+                        TextButton.icon(
+                          onPressed: () => context.go('/invite'),
+                          icon: const Icon(Icons.mark_email_unread_outlined),
+                          label: Text(
+                            context.tr('account', 'answerInvitation'),
+                          ),
+                        ),
                         if (staffPortal)
                           Padding(
                             padding: const EdgeInsets.only(top: 16),
@@ -170,6 +180,11 @@ class LoginScreen extends StatelessWidget {
                           label: Text(
                             AppLocalizations.of(context)!.bookAppointment,
                           ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => context.go('/find'),
+                          icon: const Icon(Icons.search),
+                          label: Text(context.tr('public', 'findClinicTitle')),
                         ),
                         const SizedBox(height: 24),
                         languageBar(localeProvider),

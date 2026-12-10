@@ -42,6 +42,7 @@ export {clinicalArtifactCommand} from "./clinical_artifacts.js";
 export {submitPublicBooking} from "./public_booking.js";
 export {patientPortalCommand} from "./patient_portal.js";
 export {publicClinicCommand} from "./public_clinics.js";
+export {invitationCommand} from "./invitations.js";
 
 initializeApp();
 const db = getFirestore();
@@ -739,6 +740,11 @@ export const approveInvitedMember = onDocumentUpdated(
     const clinicId = event.params.clinicId;
     const invitation = after.data() as Record<string, unknown>;
     const email = asString(invitation.email).toLowerCase();
+    if (invitation.invitee_response === "declined") {
+      // The invited person turned the invitation down: never grant access.
+      await after.ref.update({approval_status: "failed", approval_error: "The invited person declined this invitation."});
+      return;
+    }
     try {
       await provisionInvitation(after, clinicId);
       const users = await db.collection("users")

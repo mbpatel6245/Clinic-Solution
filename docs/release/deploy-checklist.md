@@ -18,6 +18,8 @@ New callable functions (region `asia-south1`):
 | --- | --- |
 | `patientPortalCommand` | Patient messages, visit change requests, corrections and consent |
 | `publicClinicCommand` | Check, publish and hide a clinic's public page |
+| `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
+| `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
 
 `submitPublicBooking` now also accepts a `clinicId` for published clinics.
 
