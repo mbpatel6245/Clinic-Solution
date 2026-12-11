@@ -89,7 +89,7 @@ class _NotificationTemplatesScreenState
                   Text(context.tr('admin', 'translationFallbackHint')),
                   const SizedBox(height: 20),
                   for (final item in catalog.data!.where(
-                    (item) => item.id != 'password_reset',
+                    (item) => !_accountEmails.contains(item.id),
                   ))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -278,7 +278,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                   value: _enabled,
                   onChanged:
                       _saving ||
-                          (widget.definition.id == 'password_reset' &&
+                          (_accountEmails.contains(widget.definition.id) &&
                               widget.channel == 'email')
                       ? null
                       : (value) => setState(() => _enabled = value),
@@ -418,3 +418,5 @@ class _TemplateEditorState extends State<_TemplateEditor> {
     ),
   );
 }
+
+const _accountEmails = {'password_reset', 'email_verification'};

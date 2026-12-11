@@ -31,10 +31,25 @@ building before reception staff open patient conversations.
 
 ## 2. Firebase console settings
 
-1. **Email action links.** Authentication → Templates → each template →
-   *Customize action URL* → `https://clinic.orbyteza.com/`. Password reset,
-   email verification and email-change links then open the app's own page in
-   the user's language, with clear expired and invalid states.
+1. **Account emails (password reset, email verification).** Google does not
+   let this project change Firebase's email templates or action URL (the
+   console answers `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`), so Uvilo sends these
+   emails itself through the new functions `requestPasswordReset` and
+   `requestEmailVerification`. Links open `https://clinic.orbyteza.com/`
+   (`CLINIC_APP_URL`) and the app's own page in the person's language.
+   Until mail is switched on, the app falls back to Firebase's email, so
+   nothing breaks. To switch it on:
+   - In MSG91 → Email: verify your sending domain (for example
+     `mail.orbyteza.com`), then create a template from
+     `email-templates/msg91-clinic-notification.html` and note its ID.
+   - In `functions/.env.clinical-solution-5dc1d` set
+     `CLINIC_NOTIFICATIONS_ENABLED=true`, `MSG91_EMAIL_DOMAIN`,
+     `MSG91_EMAIL_FROM` (for example `no-reply@mail.orbyteza.com`),
+     `MSG91_EMAIL_FROM_NAME=Uvilo` and `MSG91_EMAIL_TEMPLATE_ID`.
+   - `firebase functions:secrets:set MSG91_AUTH_KEY`, then deploy functions.
+   Turning notifications on also enables the other notification emails
+   (appointments, invoices, approvals); SMS stays off until DLT approval
+   because no SMS template ID is set.
 2. **Linux desktop key** (only if the web API key is referrer-restricted):
    create a key limited to Identity Toolkit, Secure Token and Cloud Firestore
    APIs and build Linux with `--dart-define=LINUX_FIREBASE_API_KEY=<key>`.

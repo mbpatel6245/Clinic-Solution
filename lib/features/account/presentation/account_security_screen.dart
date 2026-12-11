@@ -6,6 +6,8 @@ import '../../../core/design/app_theme.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 import 'email_action_screen.dart';
 import 'privacy_screen.dart';
+import '../../../core/platform/account_email_requests.dart';
+import '../../../services/auth_services.dart';
 
 typedef AccountSecurityCall =
     Future<Map<String, dynamic>> Function(Map<String, Object?> input);
@@ -28,9 +30,13 @@ class AccountSecurityScreen extends StatefulWidget {
     this.auth,
     this.call,
     this.onSignedOut,
+    this.emails,
   });
   final ClinicAuth? auth;
   final AccountSecurityCall? call;
+
+  /// Who sends the verification email; defaults to Uvilo's server.
+  final AccountEmailRequests? emails;
 
   /// Clears local data after every session was ended. Defaults to signing
   /// out here and opening the sign-in page.
@@ -106,7 +112,12 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   Future<void> _verifyEmail() async {
     setState(() => _busy = true);
     try {
-      await _auth.currentUser!.sendEmailVerification();
+      await AuthService(
+        auth: _auth,
+        emails: widget.emails,
+      ).sendEmailVerification(
+        locale: Localizations.localeOf(context).languageCode,
+      );
       if (mounted) setState(() => _message = _t('securityVerificationSent'));
     } catch (_) {
       if (mounted) setState(() => _message = _t('tryAgain'));

@@ -5,7 +5,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('editor uses the same catalog as the delivery service', () async {
     final catalog = await NotificationTemplateDefinition.load();
-    expect(catalog.length, 17);
+    expect(catalog.length, 18);
+    expect(catalog.map((item) => item.id), contains('email_verification'));
     for (final item in catalog) {
       for (final channel in ['sms', 'email']) {
         final data = item.defaults(channel, 'en');
