@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDmU2_4izpoH6MlqqqoEOVN8RLNmaCS2EE',
-    appId: '1:715512178126:android:cf70974901bb38d482779f',
+    appId: '1:715512178126:android:d5c3e4baacad954482779f',
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     storageBucket: 'clinical-solution-5dc1d.appspot.com',
@@ -60,20 +60,20 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyD8TwWfExEZSAahFwNrQkloaeXwB7VkERY',
-    appId: '1:715512178126:ios:aff8b81cab43a12382779f',
+    appId: '1:715512178126:ios:74604a393c11353482779f',
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     storageBucket: 'clinical-solution-5dc1d.appspot.com',
-    iosBundleId: 'com.mobitab.clinic.clinicSolution',
+    iosBundleId: 'com.orbyteza.uvilo',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyD8TwWfExEZSAahFwNrQkloaeXwB7VkERY',
-    appId: '1:715512178126:ios:aff8b81cab43a12382779f',
+    appId: '1:715512178126:ios:74604a393c11353482779f',
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     storageBucket: 'clinical-solution-5dc1d.appspot.com',
-    iosBundleId: 'com.mobitab.clinic.clinicSolution',
+    iosBundleId: 'com.orbyteza.uvilo',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

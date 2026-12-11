@@ -6,6 +6,28 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function operationalV2(clinicId) {
+      return exists(/databases/$(database)/documents/clinics/$(clinicId)) &&
+        get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('operational_v2', false) == true;
+    }
+
+    // Set by the server when a clinic reaches its plan's monthly record limit.
+    function recordQuotaOpen(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId)).data
+        .get('record_quota_blocked_month', 0) != request.time.year() * 100 + request.time.month();
+    }
+
+    function clinicalV3(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('clinical_v3', false) == true;
+    }
+    function clinicAllowsArtifactSharing(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('share_clinical_artifacts_with_patients',false) == true;
+    }
+
+    function responsibleClinician(clinicId) {
+      return moduleAvailable('clinical') && hasClinicRole(clinicId, ['doctor','Doctor','physician']);
+    }
+
     function profile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -207,6 +229,12 @@ service cloud.firestore {
       allow delete: if isPlatformOwner() && request.auth.uid != userId;
     }
 
+    // Written only by accountSecurityCommand; the platform owner processes them.
+    match /account_deletion_requests/{userId} {
+      allow read: if isPlatformOwner() || (signedIn() && request.auth.uid == userId);
+      allow write: if false;
+    }
+
     match /platform_settings/{settingId} {
       allow read: if signedIn();
       allow create, update: if isPlatformOwner();
@@ -251,6 +279,14 @@ service cloud.firestore {
     // Outbox entries may contain single-use reset links. They are server-only.
     match /notification_outbox/{jobId} { allow read, write: if false; }
     match /notification_rate_limits/{limitId} { allow read, write: if false; }
+    match /public_booking_limits/{limitId} { allow read, write: if false; }
+
+    // Published clinic pages: built only by publicClinicCommand, readable by
+    // anyone once published. Queries must filter on published == true.
+    match /public_clinics/{clinicId} {
+      allow read: if resource.data.published == true;
+      allow write: if false;
+    }
 
     match /clinic_name_keys/{keyId} {
       allow read, create, update, delete: if isPlatformOwner();
@@ -266,7 +302,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'code', 'phone', 'address', 'currency', 'timezone',
             'opening_time', 'closing_time', 'working_days',
-            'share_prescriptions_with_patients', 'updated_at'
+            'share_prescriptions_with_patients', 'share_clinical_artifacts_with_patients', 'updated_at'
           ]));
       allow delete: if isPlatformOwner();
 
@@ -291,34 +327,121 @@ service cloud.firestore {
           (isClinicAdmin(clinicId) || isClinical(clinicId) || isPharmacy(clinicId) ||
           (signedIn() && globalRole() == 'patient' &&
             resource.data.get('shared_with_patient', false) == true &&
-            resource.data.get('patient_user_id', '') == request.auth.uid));
-        allow create, update: if moduleAvailable('clinical') &&
+            resource.data.get('patient_user_id', '') == request.auth.uid &&
+            (resource.data.get('clinical_state','') != 'signed' || (belongsTo(clinicId) && clinicAllowsPrescriptionSharing(clinicId)))));
+        allow create: if !clinicalV3(clinicId) && moduleAvailable('clinical') && recordQuotaOpen(clinicId) &&
+          !request.resource.data.keys().hasAny(['clinical_state','clinical_version','clinical_author_id','signed_at']) &&
           (isClinicAdmin(clinicId) || isClinical(clinicId)) &&
           (request.resource.data.get('shared_with_patient', false) == false ||
             clinicAllowsPrescriptionSharing(clinicId));
-        allow delete: if moduleAvailable('clinical') && isClinicAdmin(clinicId);
+        allow update: if moduleAvailable('clinical') && (
+          (!clinicalV3(clinicId) && resource.data.get('clinical_state','') != 'signed' &&
+            !request.resource.data.keys().hasAny(['clinical_state','clinical_version','clinical_author_id','signed_at']) &&
+            (isClinicAdmin(clinicId) || isClinical(clinicId)) &&
+            (request.resource.data.get('shared_with_patient', false) == false || clinicAllowsPrescriptionSharing(clinicId))) ||
+          (resource.data.get('clinical_state','') == 'signed' &&
+            (isPharmacy(clinicId) || responsibleClinician(clinicId)) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at']) &&
+            request.resource.data.status in ['pending','dispensed','completed'])
+          || (resource.data.get('clinical_state','') == 'signed' && isClinicAdmin(clinicId) && !clinicAllowsPrescriptionSharing(clinicId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared_with_patient','updated_at']) && request.resource.data.shared_with_patient == false)
+        );
+        allow delete: if !clinicalV3(clinicId) && resource.data.get('clinical_state','') != 'signed' && moduleAvailable('clinical') && isClinicAdmin(clinicId);
       }
 
+      match /clinical_encounters/{encounterId} {
+        allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+        allow write: if false;
+        match /versions/{version} {
+          allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+          allow write: if false;
+        }
+      }
+      match /clinical_encounter_private/{encounterId} {
+        allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+        allow write: if false;
+        match /versions/{version} {
+          allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+          allow write: if false;
+        }
+      }
+      match /clinical_receipts/{receiptId} {
+        allow read: if responsibleClinician(clinicId) && resource.data.actor_id == request.auth.uid;
+        allow write: if false;
+      }
+      match /clinical_releases/{releaseId} {
+        allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+        allow write: if false;
+      }
+      match /clinical_release_revocations/{revocationId} {
+        allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+        allow write: if false;
+      }
+      match /clinical_artifacts/{artifactId} {
+        function owner() { return responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid; }
+        allow read: if owner();
+        allow write: if false;
+        match /versions/{version} {
+          allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+          allow write: if false;
+        }
+        match /release_history/{eventId} {
+          allow read: if responsibleClinician(clinicId) && resource.data.author_id == request.auth.uid;
+          allow write: if false;
+        }
+      }
+      match /clinical_artifact_copies/{artifactId} {
+        allow read: if (isClinicAdmin(clinicId) && !clinicAllowsArtifactSharing(clinicId)) || (moduleAvailable('clinical') && (
+          (responsibleClinician(clinicId) && get(/databases/$(database)/documents/clinics/$(clinicId)/clinical_artifacts/$(artifactId)).data.author_id == request.auth.uid) ||
+          (belongsTo(clinicId) && globalRole() == 'patient' && clinicAllowsArtifactSharing(clinicId) && resource.data.shared == true && resource.data.patient_user_id == request.auth.uid)));
+        allow create, delete: if false;
+        allow update: if isClinicAdmin(clinicId) && !clinicAllowsArtifactSharing(clinicId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared','updated_at']) && request.resource.data.shared == false;
+      }
+      match /clinical_artifact_receipts/{receiptId} {
+        allow read: if responsibleClinician(clinicId) && resource.data.actor_id == request.auth.uid;
+        allow write: if false;
+      }
+      match /clinical_order_keys/{keyId} { allow read, write: if false; }
+
       match /appointments/{appointmentId} {
-        allow create: if (moduleAvailable('appointments') || moduleAvailable('reception')) &&
+        allow create: if !operationalV2(clinicId) && (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           validAppointment() && (
-          (belongsTo(clinicId) &&
-            request.resource.data.created_by == request.auth.uid) ||
-          (!signedIn() && clinicId == 'default-clinic' &&
-            request.resource.data.created_by == '')
+          belongsTo(clinicId) &&
+            request.resource.data.created_by == request.auth.uid
         );
+        // Signed-out visitors book through the submitPublicBooking function,
+        // which validates, rate limits and App Check verifies each request.
         allow read: if (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           (isClinicAdmin(clinicId) || isClinical(clinicId) ||
           isReception(clinicId) ||
           (signedIn() && resource.data.created_by == request.auth.uid));
-        allow update: if (moduleAvailable('appointments') || moduleAvailable('reception')) &&
+        allow update: if (!operationalV2(clinicId) ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at']) &&
+            request.resource.data.status in ['cancelled','completed','no_show'] &&
+            (request.resource.data.status != 'no_show' ||
+              (resource.data.status in ['booked','pending'] && resource.data.get('arrival_at', null) == null &&
+                resource.data.scheduled_at <= request.time)))) &&
+          (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           (isClinicAdmin(clinicId) || isClinical(clinicId) ||
           isReception(clinicId) ||
           (signedIn() && resource.data.created_by == request.auth.uid &&
             request.resource.data.created_by == request.auth.uid &&
             request.resource.data.status in ['booked', 'cancelled']));
-        allow delete: if (moduleAvailable('appointments') || moduleAvailable('reception')) &&
+        allow delete: if !operationalV2(clinicId) && (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           isClinicAdmin(clinicId);
+      }
+
+      match /practitioner_availability/{dayId} {
+        allow read: if moduleAvailable('appointments') &&
+          (isClinicAdmin(clinicId) || isClinical(clinicId) || isReception(clinicId));
+        allow write: if false;
+      }
+      match /operational_receipts/{receiptId} {
+        allow get: if belongsTo(clinicId) && resource.data.actor_id == request.auth.uid;
+        allow list, write: if false;
+      }
+      match /operational_day_guards/{dayId} {
+        allow read, write: if false;
       }
 
       match /stocks/{stockId} {
@@ -336,6 +459,30 @@ service cloud.firestore {
           isPharmacy(clinicId) || isAccounts(clinicId));
         allow delete: if (moduleAvailable('billing') || moduleAvailable('pharmacy')) &&
           isClinicAdmin(clinicId);
+        // Online payments are recorded only by the verified Razorpay webhook.
+        match /payments/{paymentId} {
+          allow read: if isClinicAdmin(clinicId) || isReception(clinicId) ||
+            isPharmacy(clinicId) || isAccounts(clinicId);
+          allow write: if false;
+        }
+      }
+      // Patients see their own invoices; payment links come from paymentCommand.
+      match /invoices/{invoiceId} {
+        allow read: if ownPortal(resource.data.patient_id);
+      }
+      match /payment_links/{linkId} {
+        allow read: if isClinicAdmin(clinicId) || isReception(clinicId) ||
+          isAccounts(clinicId) || ownPortal(resource.data.patient_id);
+        allow write: if false;
+      }
+      // Clinic plan and plan payments: written only by Razorpay webhooks.
+      match /billing/{docId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId);
+        allow write: if false;
+      }
+      match /billing_payments/{paymentId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId);
+        allow write: if false;
       }
 
       match /finance_entries/{entryId} {
@@ -375,9 +522,123 @@ service cloud.firestore {
       }
 
       match /laboratory/{recordId} {
-        allow read, create, update: if moduleAvailable('laboratory') &&
+        allow read: if moduleAvailable('laboratory') &&
           (isClinicAdmin(clinicId) || isClinical(clinicId));
-        allow delete: if moduleAvailable('laboratory') && isClinicAdmin(clinicId);
+        allow create: if moduleAvailable('laboratory') && (isClinicAdmin(clinicId) || isClinical(clinicId)) &&
+          !request.resource.data.keys().hasAny(['clinical_artifact_id','clinical_artifact_version','superseded']);
+        allow update: if moduleAvailable('laboratory') && (isClinicAdmin(clinicId) || isClinical(clinicId)) &&
+          !resource.data.keys().hasAny(['clinical_artifact_id']) && !request.resource.data.keys().hasAny(['clinical_artifact_id','clinical_artifact_version','superseded']);
+        allow delete: if moduleAvailable('laboratory') && isClinicAdmin(clinicId) && !resource.data.keys().hasAny(['clinical_artifact_id']);
+      }
+
+      match /prescription_templates/{templateId} {
+        allow read: if moduleAvailable('clinical') &&
+          (isClinicAdmin(clinicId) || hasClinicRole(clinicId, ['doctor', 'Doctor', 'physician']));
+        allow create, update: if moduleAvailable('clinical') &&
+          (isClinicAdmin(clinicId) || hasClinicRole(clinicId, ['doctor', 'Doctor', 'physician'])) &&
+          request.resource.data.keys().hasOnly(['name','diagnoses','complaints','investigation','advice','medicines','updated_at']) &&
+          request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120 &&
+          request.resource.data.medicines is list && request.resource.data.medicines.size() <= 50;
+        allow delete: if isClinicAdmin(clinicId);
+      }
+      match /settings/prescription_print {
+        allow read: if moduleAvailable('clinical') && (isClinicAdmin(clinicId) || isClinical(clinicId) || isPharmacy(clinicId));
+        allow create, update: if moduleAvailable('clinical') && isClinicAdmin(clinicId) &&
+          request.resource.data.keys().hasOnly(['layout','clinician_name','qualifications','registration','footer_note','show_diagnoses','show_vitals','show_phone','font_size','margin_mm']) &&
+          request.resource.data.layout in ['classic','minimal','bordered'] &&
+          request.resource.data.clinician_name is string && request.resource.data.clinician_name.size() <= 160 &&
+          request.resource.data.qualifications is string && request.resource.data.qualifications.size() <= 160 &&
+          request.resource.data.registration is string && request.resource.data.registration.size() <= 160 &&
+          request.resource.data.footer_note is string && request.resource.data.footer_note.size() <= 400 &&
+          request.resource.data.show_diagnoses is bool && request.resource.data.show_vitals is bool && request.resource.data.show_phone is bool &&
+          request.resource.data.font_size is number && request.resource.data.font_size >= 11 && request.resource.data.font_size <= 14 &&
+          request.resource.data.margin_mm is number && request.resource.data.margin_mm >= 12 && request.resource.data.margin_mm <= 25;
+        allow delete: if false;
+      }
+      match /clinical_notes/{prescriptionId} {
+        allow read: if moduleAvailable('clinical') && (isClinicAdmin(clinicId) || hasClinicRole(clinicId,['doctor','Doctor','physician'])) &&
+          (!exists(/databases/$(database)/documents/clinics/$(clinicId)/prescriptions/$(prescriptionId)) ||
+            get(/databases/$(database)/documents/clinics/$(clinicId)/prescriptions/$(prescriptionId)).data.get('clinical_state','') != 'signed' || resource.data.author_id == request.auth.uid);
+        allow create, update: if !clinicalV3(clinicId) &&
+          (!exists(/databases/$(database)/documents/clinics/$(clinicId)/prescriptions/$(prescriptionId)) ||
+            get(/databases/$(database)/documents/clinics/$(clinicId)/prescriptions/$(prescriptionId)).data.get('clinical_state','') != 'signed') &&
+          moduleAvailable('clinical') && (isClinicAdmin(clinicId) || hasClinicRole(clinicId,['doctor','Doctor','physician'])) &&
+          request.resource.data.keys().hasOnly(['patient_id','body','author_id','updated_at']) &&
+          request.resource.data.author_id == request.auth.uid && request.resource.data.body is string && request.resource.data.body.size() <= 20000;
+        allow delete: if !clinicalV3(clinicId) &&
+          (!exists(/databases/$(database)/documents/clinics/$(clinicId)/prescriptions/$(prescriptionId)) ||
+            get(/databases/$(database)/documents/clinics/$(clinicId)/prescriptions/$(prescriptionId)).data.get('clinical_state','') != 'signed') && isClinicAdmin(clinicId);
+      }
+      match /treatment_plans/{planId} {
+        allow read: if moduleAvailable('clinical') &&
+          (isClinicAdmin(clinicId) || hasClinicRole(clinicId, ['doctor', 'Doctor', 'physician']));
+        allow create, update: if moduleAvailable('clinical') &&
+          (isClinicAdmin(clinicId) || hasClinicRole(clinicId, ['doctor', 'Doctor', 'physician'])) &&
+          request.resource.data.patient_id is string && request.resource.data.patient_id.size() > 0 &&
+          request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+          request.resource.data.sittings is list && request.resource.data.sittings.size() <= 100 &&
+          request.resource.data.get('status','active') in ['active','completed','cancelled'];
+        allow delete: if isClinicAdmin(clinicId);
+        match /sitting_logs/{logId} {
+          function canTreat() { return moduleAvailable('clinical') && (isClinicAdmin(clinicId) || hasClinicRole(clinicId,['doctor','Doctor','physician'])); }
+          allow read: if canTreat();
+          allow create: if canTreat() &&
+            request.resource.data.keys().hasOnly(['sitting_index','work_done','notes','performed_at','author_id','recorded_at']) &&
+            request.resource.data.sitting_index is int && request.resource.data.sitting_index >= 0 && request.resource.data.sitting_index < 100 &&
+            logId == string(request.resource.data.sitting_index) &&
+            request.resource.data.work_done is string && request.resource.data.work_done.size() > 0 && request.resource.data.work_done.size() <= 4000 &&
+            request.resource.data.notes is string && request.resource.data.notes.size() <= 10000 &&
+            request.resource.data.performed_at is timestamp && request.resource.data.recorded_at == request.time &&
+            request.resource.data.author_id == request.auth.uid &&
+            get(/databases/$(database)/documents/clinics/$(clinicId)/treatment_plans/$(planId)).data.get('status','active') == 'active' &&
+            get(/databases/$(database)/documents/clinics/$(clinicId)/treatment_plans/$(planId)).data.sittings[request.resource.data.sitting_index].completed == false &&
+            getAfter(/databases/$(database)/documents/clinics/$(clinicId)/treatment_plans/$(planId)).data.sittings[request.resource.data.sitting_index].completed == true;
+          allow update, delete: if false;
+        }
+      }
+      match /staff_messages/{messageId} {
+        function staffMember() { return isClinicAdmin(clinicId) || hasClinicRole(clinicId,
+          ['doctor','Doctor','physician','reception','receptionist','vaccinator','nurse','pharmacy_operator','pharmacist','accountant','accounts']); }
+        allow read: if staffMember();
+        allow create: if staffMember() && request.resource.data.keys().hasOnly(['text','sender_name','sender_id','sent_at']) &&
+          request.resource.data.sender_id == request.auth.uid && request.resource.data.sent_at == request.time &&
+          request.resource.data.sender_name is string && request.resource.data.sender_name.size() <= 160 &&
+          request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+        allow update, delete: if false;
+      }
+
+      // Patient portal: written only by the patientPortalCommand function.
+      function ownPortal(patientId) {
+        return signedIn() && globalRole() == 'patient' &&
+          patientId == request.auth.uid && belongsTo(clinicId);
+      }
+      function portalStaff() {
+        return isClinicAdmin(clinicId) || isClinical(clinicId) || isReception(clinicId);
+      }
+      match /patient_conversations/{patientId} {
+        allow read: if ownPortal(patientId) || portalStaff();
+        allow write: if false;
+        match /messages/{messageId} {
+          allow read: if ownPortal(patientId) || isClinicAdmin(clinicId) ||
+            isClinical(clinicId) ||
+            (isReception(clinicId) && resource.data.topic != 'clinical');
+          allow write: if false;
+        }
+      }
+      match /patient_requests/{requestId} {
+        allow read: if ownPortal(resource.data.patient_id) ||
+          isClinicAdmin(clinicId) || isClinical(clinicId) ||
+          (isReception(clinicId) && resource.data.scope == 'logistics');
+        allow write: if false;
+      }
+      match /patient_consents/{patientId} {
+        allow read: if ownPortal(patientId) || portalStaff();
+        allow write: if false;
+      }
+      match /portal_receipts/{receiptId} { allow read, write: if false; }
+      match /usage/{month} {
+        allow read: if isClinicAdmin(clinicId);
+        allow write: if false;
       }
     }
 

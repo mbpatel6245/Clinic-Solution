@@ -1,0 +1,135 @@
+# Deploy checklist for the security/step1-hardening branch
+
+Run these from a machine signed in to the `clinical-solution-5dc1d` Firebase
+project, after the pull request is merged. Nothing here was deployed from the
+development environment.
+
+## 1. Security rules, indexes and functions
+
+```
+firebase deploy --only firestore:rules,firestore:indexes
+npm ci --prefix functions
+firebase deploy --only functions
+```
+
+New callable functions (region `asia-south1`):
+
+| Function | What it does |
+| --- | --- |
+| `patientPortalCommand` | Patient messages, visit change requests, corrections and consent |
+| `publicClinicCommand` | Check, publish and hide a clinic's public page |
+| `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
+| `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
+| `accountSecurityCommand` | "Sign out on all devices" and "Delete my account" requests (both need a sign-in within the last 10 minutes) |
+| `paymentCommand` | Razorpay payment links for invoices; start or cancel the clinic plan |
+| `razorpayWebhook` (HTTP) | Records verified Razorpay payments and plan changes |
+
+`submitPublicBooking` now also accepts a `clinicId` for published clinics.
+
+Wait for the new composite index on `messages (topic, sent_at)` to finish
+building before reception staff open patient conversations.
+
+## 2. Firebase console settings
+
+1. **Email action links.** Authentication → Templates → each template →
+   *Customize action URL* → `https://clinic.orbyteza.com/`. Password reset,
+   email verification and email-change links then open the app's own page in
+   the user's language, with clear expired and invalid states.
+2. **Linux desktop key** (only if the web API key is referrer-restricted):
+   create a key limited to Identity Toolkit, Secure Token and Cloud Firestore
+   APIs and build Linux with `--dart-define=LINUX_FIREBASE_API_KEY=<key>`.
+
+## 3. Public pages
+
+Public clinic pages live at `https://clinic.orbyteza.com/#/c/<page-address>`
+and the directory at `/#/find`. When the Uvilo domain is ready, build the web
+app with `--dart-define=PUBLIC_SITE_URL=https://<new-domain>` so QR posters
+point there, and reprint posters.
+
+## 4. Razorpay payments
+
+Payments stay off until you finish these steps. Use **test mode** keys first.
+
+1. Razorpay Dashboard → Account & Settings → API Keys: create a key pair.
+2. Save the secrets in Firebase:
+   ```
+   firebase functions:secrets:set RAZORPAY_KEY_ID
+   firebase functions:secrets:set RAZORPAY_KEY_SECRET
+   firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET
+   ```
+   (the webhook secret is any long random string you also type in step 3).
+3. Razorpay Dashboard → Webhooks → Add: URL
+   `https://asia-south1-clinical-solution-5dc1d.cloudfunctions.net/razorpayWebhook`,
+   the same secret, and the events `payment_link.paid`,
+   `payment_link.cancelled`, `payment_link.expired`, and every
+   `subscription.*` event.
+4. Create four plans in Razorpay (Subscriptions → Plans), matching the
+   Figma pricing page (prices before GST):
+   Solo ₹1,499 monthly, Solo ₹14,990 yearly, Clinic ₹3,499 monthly,
+   Clinic ₹34,990 yearly. Then copy `docs/release/billing-plans.json` into
+   Firestore document `platform_settings/billing` (signed in as platform
+   owner) and fill each `razorpay_plan_id`. Network is "Talk to sales", so it
+   has no self-serve plan. Free (₹0) needs no Razorpay plan: every clinic
+   without a paid plan is on it.
+   When you are ready to apply the limits, set `enforce_plans: true`. Then
+   Free allows 100 visit records a month (counted in
+   `clinics/<id>/usage/<yyyymm>`), 1 doctor and 2 staff; Solo 1 doctor and 5
+   staff; Clinic 5 doctors and 10 staff. Clinic admins are not counted. A
+   member approval over the limit fails with a "plan-limit" message, and a
+   paid plan lifts the monthly record limit as soon as Razorpay confirms it.
+   Deploy functions and rules together (new function `countClinicalRecord`).
+5. Turn payments on: add `CLINIC_PAYMENTS_ENABLED=true` to `functions/.env`
+   and deploy the functions again.
+
+Patients pay on Razorpay's hosted page (UPI, cards, net banking), so the same
+flow works on web, Android, iOS, Windows, macOS and Linux. Invoice totals and
+paid amounts are changed only by the verified webhook.
+
+## 5. AI drafts (optional)
+
+AI only prepares drafts that a clinician ticks, reviews and signs.
+
+1. Functions: set `CLINIC_AI_ENABLED=true`, `CLINIC_AI_MODEL=<Vertex model>`
+   (and optionally `CLINIC_AI_LOCATION`) in `functions/.env`, enable the
+   Vertex AI API, and deploy functions.
+2. Per clinic: set `ai_enabled: true` on `clinics/<id>`.
+3. App: build with `--dart-define=CLINIC_AI_ENABLED=true`. The "Fill from
+   report text" button appears in lab results on web (with the App Check site
+   key), Android, iOS and macOS. Windows and Linux have no App Check, so the
+   button stays hidden there.
+4. Plans: AI stays available to every clinic until you add
+   `enforce_plans: true` to `platform_settings/billing`. After that only
+   clinics whose active plan has `features.ai_drafts: true` can use it.
+
+## 6. Store listing, privacy and account deletion
+
+1. **Legal pages.** The app has public pages for the privacy policy
+   (`/#/privacy`), terms of service (`/#/terms`) and cancellation and refunds
+   (`/#/refunds`) on `https://clinic.orbyteza.com`, written for Uvilo by
+   ORBYTEZA TECH LLP. Have your legal adviser review the text in
+   `lib/features/account/presentation/privacy_screen.dart`. The grievance
+   contact is `inquiry@orbyteza.com`; build with
+   `--dart-define=PRIVACY_CONTACT_EMAIL=<address>` to change it. Use these
+   addresses in the Play Store and App Store listings and in Razorpay's
+   website details (Razorpay asks for terms, privacy, refunds and contact).
+2. **Account deletion.** People ask from Sign-in and security → Delete my
+   account. Requests land in Firestore `account_deletion_requests` (readable
+   by the platform owner). Within 30 days: delete the Firebase Auth user and
+   the `users/<uid>` profile, keep clinical records the clinic must retain,
+   and set the request's `status` to `done`. Give the store listing the same
+   privacy page as the "delete account" web link.
+3. **App ids.** All apps now use `com.orbyteza.uvilo` (Android package, iOS
+   and macOS bundle id, Linux application id); the Windows and Linux programs
+   are `uvilo.exe` and `uvilo`. The Firebase apps are registered and
+   their config files are in the repo (Android
+   `1:715512178126:android:d5c3e4baacad954482779f`, Apple
+   `1:715512178126:ios:74604a393c11353482779f`). Add the upload key's SHA-1
+   and SHA-256 to the Android app in Firebase console if not done yet.
+   Existing test
+   installs must be uninstalled once, because the package changed.
+4. **Android upload key.** Create an upload keystore once, keep it safe, and
+   add GitHub secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Testers must reinstall once
+   when the signing key changes.
+
+See also `docs/security/step1-hardening.md` for the earlier security steps.

@@ -8,7 +8,7 @@
 PRODUCT_NAME = clinic_solution
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.mobitab.clinic.clinicSolution
+PRODUCT_BUNDLE_IDENTIFIER = com.orbyteza.uvilo
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = © 2026 ORBYTEZA TECH LLP. All rights reserved.

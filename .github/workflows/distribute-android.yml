@@ -15,7 +15,7 @@ permissions:
 
 env:
   FLUTTER_VERSION: 3.47.0
-  FIREBASE_APP_ID: 1:715512178126:android:cf70974901bb38d482779f
+  FIREBASE_APP_ID: 1:715512178126:android:d5c3e4baacad954482779f
 
 jobs:
   build-and-distribute:
@@ -45,6 +45,29 @@ jobs:
 
       - name: Run tests
         run: flutter test
+
+      - name: Use the release signing key when it is configured
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: building with the debug key."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          chmod 600 android/key.properties
 
       - name: Build release APK
         run: flutter build apk --release --build-number "${{ github.run_number }}"

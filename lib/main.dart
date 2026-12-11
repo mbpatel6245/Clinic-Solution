@@ -6,7 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'core/platform/app_check_setup.dart';
+import 'core/platform/app_backend.dart';
 import 'core/platform/firebase_runtime.dart';
+import 'core/platform/linux_backend.dart';
+import 'core/auth/clinic_auth.dart' show ClinicAuth;
+import 'core/auth/firebase_clinic_auth.dart';
+import 'core/store/firestore_store.dart';
+import 'core/store/store.dart' show ClinicStore;
 import 'core/design/app_theme.dart';
 import 'core/design/clinic_brand.dart';
 import 'core/utils/locale_provider.dart';
@@ -35,14 +42,20 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
 
   Future<void> _initializeServices() async {
     if (!FirebaseRuntime.isSupported) {
+      // Linux: no Firebase plugins, so use the REST connection instead.
+      await LinuxBackend.start();
       return;
     }
 
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    AppBackend.configure(projectId: Firebase.app().options.projectId);
+    await AppCheckSetup.activate();
 
     final firestore = FirebaseFirestore.instance;
+    ClinicStore.instance = FirestoreClinicStore(firestore);
+    ClinicAuth.instance = FirebaseClinicAuth();
     if (kIsWeb) {
       try {
         firestore.settings = const Settings(
@@ -82,10 +95,6 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
           return _BootstrapScreen(error: snapshot.error, onRetry: _retry);
         }
 
-        if (!FirebaseRuntime.isSupported) {
-          return const _UnsupportedLinuxApp();
-        }
-
         return MultiProvider(
           providers: [
             ChangeNotifierProvider(create: (_) => LocaleProvider()),
@@ -123,7 +132,7 @@ class _BootstrapScreen extends StatelessWidget {
                     SizedBox(height: 20),
                     CircularProgressIndicator(),
                     SizedBox(height: 16),
-                    Text('Starting Clinic Solution…'),
+                    Text('Starting ${ClinicBrand.name}…'),
                   ],
                 )
               : Column(
@@ -145,35 +154,6 @@ class _BootstrapScreen extends StatelessWidget {
   }
 }
 
-class _UnsupportedLinuxApp extends StatelessWidget {
-  const _UnsupportedLinuxApp();
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) =>
-          BrandedAppFrame(child: child ?? const SizedBox.shrink()),
-      theme: AppTheme.light,
-      home: Scaffold(
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Clinic Solution is installed successfully. Firebase services '
-              'do not currently provide an official Linux Flutter SDK, so '
-              'online authentication and synchronization are unavailable on '
-              'Linux. Use the web application for the complete connected '
-              'experience.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -184,6 +164,7 @@ class MyApp extends StatelessWidget {
     );
 
     return MaterialApp.router(
+      title: ClinicBrand.name,
       debugShowCheckedModeBanner: false,
       builder: (context, child) =>
           BrandedAppFrame(child: child ?? const SizedBox.shrink()),

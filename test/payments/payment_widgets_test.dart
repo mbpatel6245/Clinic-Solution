@@ -1,0 +1,255 @@
+import 'dart:async';
+
+import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
+import 'package:clinic_solution/data/datasources/enterprise_models.dart';
+import 'package:clinic_solution/features/payments/data/payments_repository.dart';
+import 'package:clinic_solution/features/payments/presentation/payment_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Streams come from controllers so tests never touch a real store.
+class _Repo extends PaymentsRepository {
+  _Repo(PaymentCommand command) : super('c1', command: command);
+  final linkState = StreamController<PaymentLink?>.broadcast();
+  final sub = StreamController<ClinicSubscription?>.broadcast();
+  final planList = StreamController<List<BillingPlan>>.broadcast();
+  @override
+  Stream<PaymentLink?> link(String linkId) => linkState.stream;
+  @override
+  Stream<ClinicSubscription?> subscription() => sub.stream;
+  @override
+  Stream<List<BillingPlan>> plans() => planList.stream;
+}
+
+Widget _wrap(Widget child) => MaterialApp(
+  home: Scaffold(body: SingleChildScrollView(child: child)),
+);
+
+void main() {
+  test('only https payment pages are opened', () async {
+    final opened = <Uri>[];
+    Future<bool> opener(Uri u) async {
+      opened.add(u);
+      return true;
+    }
+
+    expect(await openPaymentPage('javascript:alert(1)', opener: opener), false);
+    expect(await openPaymentPage('http://rzp.io/x', opener: opener), false);
+    expect(await openPaymentPage('https://rzp.io/x', opener: opener), true);
+    expect(opened, [Uri.parse('https://rzp.io/x')]);
+  });
+
+  test('server reasons become friendly label keys', () async {
+    final repo = PaymentsRepository(
+      'c1',
+      command: (_) async => throw const ClinicCallableFailure(
+        'failed-precondition',
+        message: 'payments-disabled',
+      ),
+    );
+    await expectLater(
+      repo.invoiceLink('inv'),
+      throwsA(isA<PaymentFailure>().having((e) => e.key, 'key', 'disabled')),
+    );
+  });
+
+  test('plans skip inactive entries and sort by price', () {
+    final plans = plansFrom({
+      'plans': {
+        'pro': {'name': 'Pro', 'amount_paise': 199900},
+        'old': {'name': 'Old', 'active': false},
+        'clinic': {
+          'name': 'Clinic',
+          'amount_paise': 99900,
+          'features': {'ai_drafts': false},
+        },
+      },
+    });
+    expect(plans.map((p) => p.code), ['clinic', 'pro']);
+  });
+
+  testWidgets('staff sheet shows the QR, then turns to paid', (tester) async {
+    final inputs = <Map<String, Object?>>[];
+    final repo = _Repo((input) async {
+      inputs.add(input);
+      return {
+        'linkId': 'plink_1',
+        'url': 'https://rzp.io/l/1',
+        'amountPaise': 40000,
+      };
+    });
+    await tester.pumpWidget(
+      _wrap(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showInvoicePaymentSheet(
+              context,
+              repository: repo,
+              invoiceId: 'inv1',
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(inputs.single, {'action': 'invoiceLink', 'invoiceId': 'inv1'});
+    expect(find.text('Waiting for payment…'), findsOneWidget);
+    expect(find.textContaining('400'), findsOneWidget);
+    repo.linkState.add(
+      const PaymentLink(
+        id: 'plink_1',
+        url: 'https://rzp.io/l/1',
+        amountPaise: 40000,
+        status: 'paid',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Payment received. Thank you.'), findsOneWidget);
+  });
+
+  testWidgets('admins choose a plan and can cancel an active one', (
+    tester,
+  ) async {
+    final inputs = <Map<String, Object?>>[];
+    final opened = <Uri>[];
+    final repo = _Repo((input) async {
+      inputs.add(input);
+      return {'url': 'https://rzp.io/s/1', 'status': 'cancelRequested'};
+    });
+    await tester.pumpWidget(
+      _wrap(
+        ClinicPlanSection(
+          clinicId: 'c1',
+          repository: repo,
+          opener: (u) async {
+            opened.add(u);
+            return true;
+          },
+        ),
+      ),
+    );
+    repo.sub.add(null);
+    repo.planList.add(const [
+      BillingPlan(
+        code: 'clinic',
+        name: 'Clinic',
+        amountPaise: 99900,
+        interval: 'monthly',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('No plan yet'), findsOneWidget);
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    expect(inputs.last, {'action': 'startSubscription', 'planCode': 'clinic'});
+    expect(opened.single.toString(), 'https://rzp.io/s/1');
+
+    repo.sub.add(
+      ClinicSubscription.fromMap({
+        'status': 'active',
+        'plan_code': 'clinic',
+        'plan_name': 'Clinic',
+        'current_end': 1893456000,
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Current plan'), findsOneWidget);
+    await tester.tap(find.text('Cancel plan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancel plan'));
+    await tester.pumpAndSettle();
+    expect(inputs.last, {'action': 'cancelSubscription'});
+  });
+
+  testWidgets('clinics without a paid plan are on Free with its limits', (
+    tester,
+  ) async {
+    final repo = _Repo((input) async => {});
+    await tester.pumpWidget(
+      _wrap(ClinicPlanSection(clinicId: 'c1', repository: repo)),
+    );
+    repo.sub.add(null);
+    repo.planList.add(
+      plansFrom({
+        'plans': {
+          'free': {
+            'name': 'Free',
+            'amount_paise': 0,
+            'limits': {
+              'clinical_records_per_month': 100,
+              'doctors': 1,
+              'staff': 2,
+            },
+          },
+          'solo_monthly': {
+            'name': 'Solo',
+            'amount_paise': 149900,
+            'interval': 'monthly',
+            'features': {'ai_drafts': true},
+          },
+        },
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('On the Free plan'), findsOneWidget);
+    expect(
+      find.textContaining('100 records a month · Doctors: 1 · Staff accounts: 2'),
+      findsOneWidget,
+    );
+    expect(find.text('Current plan'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Choose'), findsOneWidget);
+
+    repo.sub.add(
+      ClinicSubscription.fromMap({
+        'status': 'active',
+        'plan_code': 'solo_monthly',
+        'plan_name': 'Solo',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Current plan'), findsOneWidget, reason: 'Solo only');
+  });
+
+  testWidgets('patients pay the balance of their own bills', (tester) async {
+    final opened = <Uri>[];
+    final repo = _Repo(
+      (input) async => {
+        'linkId': 'plink_2',
+        'url': 'https://rzp.io/l/2',
+        'amountPaise': 25000,
+      },
+    );
+    await tester.pumpWidget(
+      _wrap(
+        PortalInvoicesSection(
+          clinicId: 'c1',
+          patientId: 'pat',
+          repository: repo,
+          opener: (u) async {
+            opened.add(u);
+            return true;
+          },
+          invoices: Stream.value([
+            ClinicInvoice(
+              id: 'inv1',
+              patientId: 'pat',
+              patientName: 'A',
+              issuedAt: DateTime(2026, 12, 1),
+              amountPaid: 250,
+              lines: const [
+                InvoiceLine(type: 'doctor', description: 'Visit', amount: 500),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Balance due'), findsOneWidget);
+    await tester.tap(find.text('Pay now'));
+    await tester.pumpAndSettle();
+    expect(opened.single.toString(), 'https://rzp.io/l/2');
+  });
+}

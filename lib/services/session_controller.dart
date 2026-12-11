@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/store/store.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,19 +9,25 @@ import '../core/auth/app_role.dart';
 import '../data/datasources/enterprise_models.dart';
 
 class SessionController extends ChangeNotifier {
-  SessionController({FirebaseAuth? auth, FirebaseFirestore? firestore})
-    : _auth = auth ?? FirebaseAuth.instance,
-      _firestore = firestore ?? FirebaseFirestore.instance {
+  SessionController({ClinicAuth? auth, ClinicStore? firestore})
+    : _auth = auth ?? ClinicAuth.instance,
+      _firestore = firestore ?? ClinicStore.instance {
     _authSubscription = _auth.authStateChanges().listen(_loadUser);
   }
 
   static const _roleKey = 'SESSION_ROLE';
   static const _nameKey = 'SESSION_NAME';
   static const _clinicKey = 'SESSION_CLINIC';
+  static const _legacyKeys = [_roleKey, _nameKey, _clinicKey];
+
+  /// Cached workspace hints are stored per account so a shared device never
+  /// shows one user's role, name or clinic to the next person who signs in.
+  @visibleForTesting
+  static String scopedKey(String key, String uid) => '$key:$uid';
   static const allClinicsId = '__all__';
 
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
+  final ClinicAuth _auth;
+  final ClinicStore _firestore;
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _profileSubscription;
@@ -37,6 +43,7 @@ class SessionController extends ChangeNotifier {
   String _displayName = '';
   String _activeClinicId = 'default-clinic';
   String _clinicName = 'Clinic';
+  String _clinicTimezone = 'Asia/Kolkata';
   Set<ClinicModule> _enabledModules = ClinicProfile.defaultModules;
   Set<ClinicModule> _clinicEnabledModules = ClinicProfile.defaultModules;
   Set<ClinicModule> _platformEnabledModules = ClinicModule.values.toSet();
@@ -45,12 +52,16 @@ class SessionController extends ChangeNotifier {
   bool _loading = true;
   bool _mustChangePassword = false;
   bool _sharePrescriptionsWithPatients = false;
+  bool _clinicalV3 = false;
+  bool _clinicalArtifactsV1 = false;
+  bool _shareClinicalArtifactsWithPatients = false;
 
   AppRole get role => _role;
   Set<AppRole> get roles => Set.unmodifiable(_roles);
   String get displayName => _displayName;
   String get activeClinicId => _activeClinicId;
   String get clinicName => _clinicName;
+  String get clinicTimezone => _clinicTimezone;
   Set<ClinicModule> get enabledModules => Set.unmodifiable(_enabledModules);
   Set<ClinicModule> get platformEnabledModules =>
       Set.unmodifiable(_platformEnabledModules);
@@ -63,6 +74,10 @@ class SessionController extends ChangeNotifier {
   bool get isLoading => _loading;
   bool get mustChangePassword => _mustChangePassword;
   bool get sharePrescriptionsWithPatients => _sharePrescriptionsWithPatients;
+  bool get clinicalV3 => _clinicalV3;
+  bool get clinicalArtifactsV1 => _clinicalArtifactsV1;
+  bool get shareClinicalArtifactsWithPatients =>
+      _shareClinicalArtifactsWithPatients;
   bool can(AppFeature feature) {
     if (_role == AppRole.patient && _activeClinicId.isEmpty) {
       return feature == AppFeature.dashboard;
@@ -90,12 +105,25 @@ class SessionController extends ChangeNotifier {
     _loading = true;
     notifyListeners();
     final preferences = await SharedPreferences.getInstance();
-    _role = AppRole.fromValue(preferences.getString(_roleKey));
+    for (final key in _legacyKeys) {
+      await preferences.remove(key);
+    }
+    final roleKey = user == null ? null : scopedKey(_roleKey, user.uid);
+    final nameKey = user == null ? null : scopedKey(_nameKey, user.uid);
+    final clinicKey = user == null ? null : scopedKey(_clinicKey, user.uid);
+    _role = AppRole.fromValue(
+      roleKey == null ? null : preferences.getString(roleKey),
+    );
     _roles = {_role};
-    _displayName = preferences.getString(_nameKey) ?? user?.displayName ?? '';
-    _activeClinicId = preferences.getString(_clinicKey) ?? 'default-clinic';
+    _displayName =
+        (nameKey == null ? null : preferences.getString(nameKey)) ??
+        user?.displayName ??
+        '';
+    _activeClinicId =
+        (clinicKey == null ? null : preferences.getString(clinicKey)) ??
+        'default-clinic';
 
-    if (user == null) {
+    if (user == null || roleKey == null) {
       _loading = false;
       notifyListeners();
       return;
@@ -103,7 +131,7 @@ class SessionController extends ChangeNotifier {
 
     // Render the last verified clinic workspace immediately on repeat visits;
     // the live profile listener below remains the source of truth.
-    if (preferences.containsKey(_roleKey)) {
+    if (preferences.containsKey(roleKey)) {
       _loading = false;
       notifyListeners();
     }
@@ -165,9 +193,9 @@ class SessionController extends ChangeNotifier {
               }
               _listenToPlatformModules();
               _listenToOwnerClinics();
-              await preferences.setString(_roleKey, _role.storageValue);
-              await preferences.setString(_nameKey, _displayName);
-              await preferences.setString(_clinicKey, _activeClinicId);
+              await preferences.setString(roleKey, _role.storageValue);
+              await preferences.setString(nameKey!, _displayName);
+              await preferences.setString(clinicKey!, _activeClinicId);
               _listenToClinic();
             }
             _loading = false;
@@ -193,6 +221,9 @@ class SessionController extends ChangeNotifier {
     if (_activeClinicId == allClinicsId) {
       _clinicName = 'All clinics';
       _sharePrescriptionsWithPatients = false;
+      _clinicalV3 = false;
+      _clinicalArtifactsV1 = false;
+      _shareClinicalArtifactsWithPatients = false;
       _clinicEnabledModules = ClinicModule.values.toSet();
       _refreshEffectiveModules();
       notifyListeners();
@@ -206,11 +237,20 @@ class SessionController extends ChangeNotifier {
           final data = snapshot.data();
           if (data == null) {
             _clinicName = 'Clinic';
+            _clinicTimezone = 'Asia/Kolkata';
             _clinicEnabledModules = ClinicProfile.defaultModules;
             _sharePrescriptionsWithPatients = false;
+            _clinicalV3 = false;
+            _clinicalArtifactsV1 = false;
+            _shareClinicalArtifactsWithPatients = false;
           } else {
             final clinic = ClinicProfile.fromMap(data, snapshot.id);
+            _clinicalV3 = clinic.clinicalV3;
+            _clinicalArtifactsV1 = clinic.clinicalArtifactsV1;
+            _shareClinicalArtifactsWithPatients =
+                clinic.shareClinicalArtifactsWithPatients;
             _clinicName = clinic.name;
+            _clinicTimezone = clinic.timezone;
             _clinicNames = {..._clinicNames, snapshot.id: clinic.name};
             _clinicEnabledModules = clinic.enabledModules;
             _sharePrescriptionsWithPatients =
@@ -280,9 +320,11 @@ class SessionController extends ChangeNotifier {
 
   Future<void> clear() async {
     final preferences = await SharedPreferences.getInstance();
-    await preferences.remove(_roleKey);
-    await preferences.remove(_nameKey);
-    await preferences.remove(_clinicKey);
+    final uid = _auth.currentUser?.uid;
+    for (final key in _legacyKeys) {
+      await preferences.remove(key);
+      if (uid != null) await preferences.remove(scopedKey(key, uid));
+    }
   }
 
   Future<void> markPasswordChanged() async {

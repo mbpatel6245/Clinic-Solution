@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/store/store.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/auth/app_role.dart';
@@ -11,11 +11,19 @@ import '../data/datasources/stock_model.dart';
 import '../data/datasources/clinical_models.dart';
 import '../data/datasources/enterprise_models.dart';
 import '../data/datasources/user_model.dart';
+import '../data/datasources/workflow_models.dart';
+import '../data/datasources/prescription_print_settings.dart';
+import '../data/datasources/patient_intake.dart';
 import 'auth_services.dart';
+import 'pending_write_tracker.dart';
+import '../features/clinical/data/patient_prescription_stream.dart';
 
 class FirebaseFireStore with ChangeNotifier {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final AuthService _authService = AuthService();
+  FirebaseFireStore({ClinicStore? firestore, AuthService? authService})
+    : _db = firestore ?? ClinicStore.instance,
+      _authService = authService ?? AuthService();
+  final ClinicStore _db;
+  final AuthService _authService;
   bool _isLoading = true;
 
   static const String pathUser = "users";
@@ -73,6 +81,7 @@ class FirebaseFireStore with ChangeNotifier {
     } on TimeoutException {
       // Firestore keeps the original operation queued in its persistent cache.
       // Observe late failures without keeping an offline form/dialog blocked.
+      PendingWriteTracker.instance.track(operation);
       unawaited(
         operation.catchError((Object error, StackTrace stackTrace) {
           debugPrint('Queued Firestore write failed: $error');
@@ -119,15 +128,15 @@ class FirebaseFireStore with ChangeNotifier {
       // A delivery failure must not delete a successfully registered account.
       try {
         await _authService.sendEmailVerification(locale: locale);
-      } on FirebaseAuthException {
+      } on AuthException {
         debugPrint(
           'Verification email could not be sent; account was retained.',
         );
       }
-      await FirebaseAuth.instance.signOut();
+      await ClinicAuth.instance.signOut();
     } catch (_) {
       await user.delete();
-      await FirebaseAuth.instance.signOut();
+      await ClinicAuth.instance.signOut();
       rethrow;
     }
   }
@@ -147,12 +156,7 @@ class FirebaseFireStore with ChangeNotifier {
     Function errorCallback,
   ) async {
     try {
-      final docRef = _collection(pathStock).withConverter(
-        fromFirestore: StockModel.fromFirestore,
-        toFirestore: (StockModel stockModel, options) =>
-            stockModel.toFirestore(),
-      );
-      await docRef.add(stock);
+      await _collection(pathStock).doc().set(stock.toFirestore());
       successCallback();
     } catch (e) {
       debugPrint('Error adding stock: $e');
@@ -224,42 +228,81 @@ class FirebaseFireStore with ChangeNotifier {
   Future<void> removeInventoryItem(String id) =>
       _queueWrite(_collection(pathStock).doc(id).delete());
 
+  /// Records a pharmacy sale. Online, a transaction re-checks stock on the
+  /// server. Offline, the sale is checked against the cached stock level and
+  /// queued as one atomic batch, flagged for reconciliation once it syncs.
   Future<void> sellInventoryItem(
     InventoryItem item, {
     required double quantity,
     required String patientName,
   }) async {
+    if (quantity <= 0) throw StateError('Insufficient available stock.');
     final stockReference = _collection(pathStock).doc(item.id);
-    await _db.runTransaction((transaction) async {
-      final snapshot = await transaction.get(stockReference);
-      final remaining =
-          double.tryParse('${snapshot.data()?['remaining_quantity']}') ?? 0;
-      if (quantity <= 0 || quantity > remaining) {
-        throw StateError('Insufficient available stock.');
-      }
-      transaction.update(stockReference, {
-        'remaining_quantity': FieldValue.increment(-quantity),
-        'updated_at': FieldValue.serverTimestamp(),
+    final invoiceReference = _collection(pathInvoices).doc();
+    Map<String, dynamic> invoice({required bool offline}) => {
+      ...ClinicInvoice(
+        patientName: patientName.trim().isEmpty
+            ? 'Walk-in customer'
+            : patientName,
+        lines: [
+          InvoiceLine(
+            type: 'pharmacy',
+            description: '${item.name} × $quantity',
+            amount: item.mrp * quantity,
+          ),
+        ],
+        issuedAt: DateTime.now(),
+        amountPaid: item.mrp * quantity,
+        status: InvoiceStatus.paid,
+      ).toMap(),
+      if (offline) 'recorded_offline': true,
+    };
+    final stockUpdate = {
+      'remaining_quantity': FieldValue.increment(-quantity),
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+
+    DocumentSnapshot<Map<String, dynamic>>? serverSnapshot;
+    try {
+      serverSnapshot = await stockReference
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 4));
+    } on TimeoutException {
+      serverSnapshot = null;
+    } on StoreException catch (error) {
+      if (error.code != 'unavailable') rethrow;
+      serverSnapshot = null;
+    }
+
+    if (serverSnapshot != null) {
+      await _db.runTransaction((transaction) async {
+        final snapshot = await transaction.get(stockReference);
+        final remaining =
+            double.tryParse('${snapshot.data()?['remaining_quantity']}') ?? 0;
+        if (quantity > remaining) {
+          throw StateError('Insufficient available stock.');
+        }
+        transaction.update(stockReference, stockUpdate);
+        transaction.set(invoiceReference, invoice(offline: false));
       });
-      transaction.set(
-        _collection(pathInvoices).doc(),
-        ClinicInvoice(
-          patientName: patientName.trim().isEmpty
-              ? 'Walk-in customer'
-              : patientName,
-          lines: [
-            InvoiceLine(
-              type: 'pharmacy',
-              description: '${item.name} × $quantity',
-              amount: item.mrp * quantity,
-            ),
-          ],
-          issuedAt: DateTime.now(),
-          amountPaid: item.mrp * quantity,
-          status: InvoiceStatus.paid,
-        ).toMap(),
-      );
-    });
+      return;
+    }
+
+    // Offline: the server could not be reached before any write started, so
+    // no transaction is in flight and the queued batch cannot double-count.
+    final cached = await stockReference.get(
+      const GetOptions(source: Source.cache),
+    );
+    final remaining =
+        double.tryParse('${cached.data()?['remaining_quantity']}') ??
+        item.remainingQuantity;
+    if (quantity > remaining) {
+      throw StateError('Insufficient available stock.');
+    }
+    final batch = _db.batch()
+      ..update(stockReference, stockUpdate)
+      ..set(invoiceReference, invoice(offline: true));
+    await _queueWrite(batch.commit());
   }
 
   Stream<List<PrescriptionModel>> streamPrescriptions() {
@@ -286,7 +329,395 @@ class FirebaseFireStore with ChangeNotifier {
     });
   }
 
-  Future<String> savePrescription(PrescriptionModel prescription) async {
+  Stream<List<PrescriptionTemplate>> streamPrescriptionTemplates() =>
+      _collection('prescription_templates')
+          .orderBy('name')
+          .snapshots()
+          .map(
+            (s) => s.docs
+                .map((d) => PrescriptionTemplate.fromMap(d.data(), d.id))
+                .toList(),
+          );
+  Future<void> savePrescriptionTemplate(PrescriptionTemplate value) =>
+      _queueWrite(
+        (value.id.isEmpty
+                ? _collection('prescription_templates').doc()
+                : _collection('prescription_templates').doc(value.id))
+            .set(value.toMap()),
+      );
+  Stream<List<TreatmentPlan>> streamTreatmentPlans() =>
+      _collection('treatment_plans').snapshots().map(
+        (s) =>
+            s.docs.map((d) => TreatmentPlan.fromMap(d.data(), d.id)).toList(),
+      );
+  Future<void> saveTreatmentPlan(TreatmentPlan value) => _queueWrite(
+    (value.id.isEmpty
+            ? _collection('treatment_plans').doc()
+            : _collection('treatment_plans').doc(value.id))
+        .set(value.toMap()),
+  );
+
+  Future<PrescriptionPrintSettings> getPrescriptionPrintSettings() async =>
+      PrescriptionPrintSettings.fromMap(
+        (await _collection(
+              'settings',
+            ).doc('prescription_print').get()).data() ??
+            {},
+      );
+
+  Future<void> savePrescriptionPrintSettings(PrescriptionPrintSettings value) =>
+      _collection('settings').doc('prescription_print').set(value.toMap());
+
+  Stream<List<TreatmentSittingLog>> streamTreatmentSittingLogs(String planId) =>
+      _collection('treatment_plans')
+          .doc(planId)
+          .collection('sitting_logs')
+          .orderBy('performed_at')
+          .snapshots()
+          .map(
+            (s) => s.docs
+                .map((d) => TreatmentSittingLog.fromMap(d.data(), d.id))
+                .toList(),
+          );
+
+  /// Re-reads the current plan inside a transaction. Simultaneous completion
+  /// of different sittings cannot overwrite each other's progress or notes.
+  Future<void> logTreatmentSitting({
+    required String planId,
+    required int sittingIndex,
+    required String workDone,
+    required String notes,
+    required DateTime performedAt,
+  }) async {
+    final uid = _authService.currentUser?.uid;
+    if (uid == null ||
+        workDone.trim().isEmpty ||
+        workDone.length > 4000 ||
+        notes.length > 10000) {
+      throw ArgumentError('Invalid sitting log.');
+    }
+    final planRef = _collection('treatment_plans').doc(planId);
+    final logRef = planRef.collection('sitting_logs').doc('$sittingIndex');
+    await _db.runTransaction((tx) async {
+      final snapshot = await tx.get(planRef), existing = await tx.get(logRef);
+      if (!snapshot.exists || existing.exists) {
+        throw StateError('Sitting was already logged or plan is unavailable.');
+      }
+      final plan = TreatmentPlan.fromMap(snapshot.data()!, snapshot.id);
+      if (plan.status != TreatmentPlanStatus.active ||
+          sittingIndex < 0 ||
+          sittingIndex >= plan.sittings.length ||
+          plan.sittings[sittingIndex].completed) {
+        throw StateError('Sitting is unavailable.');
+      }
+      final sittings = [...plan.sittings];
+      sittings[sittingIndex] = sittings[sittingIndex].withCompleted(true);
+      tx.update(planRef, {
+        'sittings': sittings.map((s) => s.toMap()).toList(),
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+      tx.set(logRef, {
+        'sitting_index': sittingIndex,
+        'work_done': workDone.trim(),
+        'notes': notes.trim(),
+        'performed_at': Timestamp.fromDate(performedAt),
+        'author_id': uid,
+        'recorded_at': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> changeTreatmentPlanStatus(
+    String planId,
+    TreatmentPlanStatus status,
+  ) async {
+    final ref = _collection('treatment_plans').doc(planId);
+    await _db.runTransaction((tx) async {
+      final snapshot = await tx.get(ref);
+      if (!snapshot.exists) throw StateError('Plan unavailable.');
+      tx.update(ref, {
+        'status': status.name,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Stream<List<LabObservation>> streamLabObservations() =>
+      _collection('laboratory')
+          .where('record_type', isEqualTo: 'observation')
+          .snapshots()
+          .map(
+            (s) =>
+                s.docs
+                    .where((d) => d.data()['superseded'] != true)
+                    .map((d) => LabObservation.fromMap(d.data(), d.id))
+                    .toList()
+                  ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt)),
+          );
+  Future<void> saveLabObservation(LabObservation value) => _queueWrite(
+    (value.id.isEmpty
+            ? _collection('laboratory').doc()
+            : _collection('laboratory').doc(value.id))
+        .set({...value.toMap(), 'record_type': 'observation'}),
+  );
+  Stream<List<StaffMessage>> streamStaffMessages() =>
+      _collection('staff_messages')
+          .orderBy('sent_at', descending: true)
+          .limit(50)
+          .snapshots()
+          .map(
+            (s) => s.docs
+                .map((d) => StaffMessage.fromMap(d.data(), d.id))
+                .toList(),
+          );
+  Future<void> sendStaffMessage(String text, String senderName) => _queueWrite(
+    _collection('staff_messages').doc().set({
+      'text': text.trim(),
+      'sender_name': senderName,
+      'sender_id': ClinicAuth.instance.currentUser!.uid,
+      'sent_at': FieldValue.serverTimestamp(),
+    }),
+  );
+
+  /// Register a profile without creating a visit, invoice or queue entry.
+  Future<void> savePatientProfile(PatientModel patient) => _queueWrite(
+    (patient.id.isEmpty
+            ? _collection(pathPatients).doc()
+            : _collection(pathPatients).doc(patient.id))
+        .set(patient.toMap(), SetOptions(merge: true)),
+  );
+
+  String createPatientId() => _collection(pathPatients).doc().id;
+  Stream<PatientModel?> streamPatientProfile(String id) =>
+      _collection(pathPatients)
+          .doc(id)
+          .snapshots()
+          .map(
+            (doc) =>
+                doc.exists ? PatientModel.fromMap(doc.data()!, doc.id) : null,
+          );
+
+  Future<void> reviewPatientContactEdit({
+    required String clinicId,
+    required PatientModel patient,
+    required String phone,
+    required String address,
+    required String reason,
+  }) async {
+    final userId = _authService.currentUser?.uid;
+    if (userId == null ||
+        clinicId != _activeClinicId ||
+        patient.id.isEmpty ||
+        reason.trim().length < 5 ||
+        reason.length > 500 ||
+        address.length > 2000 ||
+        (phone.isNotEmpty && !RegExp(r'^\+[1-9]\d{5,14}$').hasMatch(phone))) {
+      throw const PatientEntryException('saveError');
+    }
+    final clinic = _db.collection('clinics').doc(clinicId);
+    final reference = clinic.collection(pathPatients).doc(patient.id);
+    final audit = clinic.collection(pathAuditLogs).doc();
+    await _db.runTransaction((tx) async {
+      if (_activeClinicId != clinicId ||
+          _authService.currentUser?.uid != userId) {
+        throw const PatientEntryException('clinicChanged');
+      }
+      final snapshot = await tx.get(reference);
+      if (_activeClinicId != clinicId ||
+          _authService.currentUser?.uid != userId) {
+        throw const PatientEntryException('clinicChanged');
+      }
+      final data = snapshot.data();
+      if (data == null ||
+          (data['phone'] ?? data['mobile'] ?? '') != patient.phone ||
+          (data['address'] ?? '') != patient.address) {
+        throw const PatientEntryException('saveError');
+      }
+      if (phone == patient.phone && address == patient.address) return;
+      tx.update(reference, {
+        'phone': phone,
+        'address': address,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+      tx.set(audit, {
+        'action': 'patient_contact_review',
+        'patient_id': patient.id,
+        'actor_id': userId,
+        'reason': reason.trim(),
+        'before': {'phone': patient.phone, 'address': patient.address},
+        'after': {'phone': phone, 'address': address},
+        'created_at': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  String createAppointmentId() => _collection(pathAppointments).doc().id;
+
+  /// All entry points share this save path. IDs are allocated once by the
+  /// dialog and reused after failures; existing patient profiles are never
+  /// rewritten by queueing or booking. A new profile and visit commit together.
+  Future<PatientEntryResult> submitPatientEntry(
+    PatientEntrySubmission entry, {
+    required String clinicId,
+  }) async {
+    final actorId = _authService.currentUser?.uid;
+    void checkScope() {
+      if (_activeClinicId != clinicId ||
+          _authService.currentUser?.uid != actorId) {
+        throw const PatientEntryException('clinicChanged');
+      }
+    }
+
+    checkScope();
+    if (entry.patient.id.isEmpty) {
+      throw const PatientEntryException('saveError');
+    }
+    final clinicRef = _db.collection('clinics').doc(clinicId);
+    final patientRef = clinicRef.collection(pathPatients).doc(entry.patient.id);
+    final hasVisit = entry.action != PatientEntryAction.openRecord;
+    var visitId = entry.appointmentId;
+    AppointmentModel? queueCandidate;
+    if (hasVisit) {
+      if (visitId.isEmpty || entry.scheduledAt == null) {
+        throw const PatientEntryException('saveError');
+      }
+      final clinicSnapshot = await clinicRef.get(
+        const GetOptions(source: Source.server),
+      );
+      final clinic = ClinicProfile.fromMap(
+        clinicSnapshot.data() ?? {},
+        clinicId,
+      );
+      checkScope();
+      if (entry.action == PatientEntryAction.booked) {
+        final instant = entry.scheduledAt!;
+        final date = ClinicSchedule.day(clinic, instant);
+        if (!ClinicSchedule.slots(
+          clinic,
+          date,
+          now: DateTime.now(),
+        ).any((slot) => slot.isAtSameMomentAs(instant))) {
+          throw const PatientEntryException('slotUnavailable');
+        }
+        final existing = await clinicRef
+            .collection(pathAppointments)
+            .where('scheduled_at', isEqualTo: Timestamp.fromDate(instant))
+            .get(const GetOptions(source: Source.server));
+        if (existing.docs.any(
+          (d) =>
+              d.id != visitId &&
+              ClinicSchedule.occupiesSlot(
+                AppointmentModel.fromMap(d.data(), d.id),
+              ),
+        )) {
+          throw const PatientEntryException('slotUnavailable');
+        }
+      } else if (!entry.isNew) {
+        final existing = await clinicRef
+            .collection(pathAppointments)
+            .where('patient_id', isEqualTo: entry.patient.id)
+            .get(const GetOptions(source: Source.server));
+        final today = ClinicSchedule.day(clinic, DateTime.now());
+        final candidates =
+            existing.docs
+                .map((d) => AppointmentModel.fromMap(d.data(), d.id))
+                .where(
+                  (a) =>
+                      {'booked', 'confirmed', 'pending'}.contains(a.status) &&
+                      ClinicSchedule.sameDay(clinic, a.scheduledAt, today),
+                )
+                .toList()
+              ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+        if (candidates.isNotEmpty) {
+          queueCandidate = candidates.first;
+          visitId = queueCandidate.id;
+        }
+      }
+    }
+    checkScope();
+    final visitRef = hasVisit
+        ? clinicRef.collection(pathAppointments).doc(visitId)
+        : null;
+    return _db.runTransaction<PatientEntryResult>((tx) async {
+      checkScope();
+      final profile = await tx.get(patientRef);
+      final visit = visitRef == null ? null : await tx.get(visitRef);
+      if (!entry.isNew && !profile.exists) {
+        throw const PatientEntryException('patientMissing');
+      }
+      final patient = profile.exists
+          ? PatientModel.fromMap(profile.data()!, profile.id)
+          : entry.patient;
+      if (visit?.exists == true) {
+        final saved = AppointmentModel.fromMap(visit!.data()!, visit.id);
+        if (saved.patientId != patient.id) {
+          throw const PatientEntryException('saveError');
+        }
+        if (queueCandidate != null &&
+            entry.action == PatientEntryAction.queue) {
+          if (!{'booked', 'confirmed', 'pending'}.contains(saved.status)) {
+            throw const PatientEntryException('saveError');
+          }
+          if (saved.status != 'confirmed') {
+            tx.update(visitRef!, {
+              'status': 'confirmed',
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+          }
+          return PatientEntryResult(
+            patient,
+            entry.action,
+            appointment: saved.copyWith(status: 'confirmed'),
+          );
+        }
+        if (!saved.scheduledAt.isAtSameMomentAs(entry.scheduledAt!)) {
+          throw const PatientEntryException('saveError');
+        }
+        return PatientEntryResult(patient, entry.action, appointment: saved);
+      }
+      checkScope();
+      if (!profile.exists) {
+        tx.set(patientRef, {
+          ...patient.toMap(),
+          if (entry.careConsentRecorded)
+            'care_consent': {
+              'recorded': true,
+              'recorded_by': _authService.currentUser?.uid ?? '',
+              'recorded_at': FieldValue.serverTimestamp(),
+            },
+        });
+      }
+      if (visitRef == null) return PatientEntryResult(patient, entry.action);
+      final appointment = AppointmentModel(
+        id: visitId,
+        patientId: patient.id,
+        patient: patient,
+        patientName: patient.fullName,
+        phone: patient.phone,
+        email: patient.email ?? '',
+        locale: patient.locale ?? 'en',
+        notificationConsent:
+            entry.sendConfirmation && patient.notificationConsent == true,
+        scheduledAt: entry.scheduledAt!,
+        status: entry.action == PatientEntryAction.queue
+            ? 'confirmed'
+            : 'booked',
+        createdBy: _authService.currentUser?.uid ?? '',
+      );
+      tx.set(visitRef, appointment.toMap());
+      return PatientEntryResult(
+        patient,
+        entry.action,
+        appointment: appointment,
+      );
+    });
+  }
+
+  Future<String> savePrescription(
+    PrescriptionModel prescription, {
+    String? privateNotes,
+    bool completeQueueVisit = false,
+  }) async {
     final patientReference = prescription.patient.id.isEmpty
         ? _collection(pathPatients).doc()
         : _collection(pathPatients).doc(prescription.patient.id);
@@ -296,7 +727,12 @@ class FirebaseFireStore with ChangeNotifier {
     final batch = _db.batch();
     batch.set(
       patientReference,
-      prescription.patient.toMap(),
+      prescription.patient.toMap()..removeWhere(
+        (key, value) =>
+            key == 'created_at' &&
+            prescription.patient.id.isNotEmpty &&
+            prescription.patient.createdAt == null,
+      ),
       SetOptions(merge: true),
     );
     batch.set(
@@ -304,9 +740,34 @@ class FirebaseFireStore with ChangeNotifier {
       prescription.toMap(patientReference.id),
       SetOptions(merge: true),
     );
+    if (privateNotes != null) {
+      batch.set(_collection('clinical_notes').doc(prescriptionReference.id), {
+        'patient_id': patientReference.id,
+        'body': privateNotes.trim(),
+        'author_id': ClinicAuth.instance.currentUser?.uid ?? '',
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    }
+    if (completeQueueVisit && prescription.appointmentId.isNotEmpty) {
+      batch.update(
+        _collection(pathAppointments).doc(prescription.appointmentId),
+        {
+          'status': 'completed',
+          'completed_at': FieldValue.serverTimestamp(),
+          'prescription_id': prescriptionReference.id,
+          'updated_at': FieldValue.serverTimestamp(),
+        },
+      );
+    }
     await _queueWrite(batch.commit());
     return prescriptionReference.id;
   }
+
+  Future<String> getPrivateVisitNotes(String prescriptionId) async =>
+      (await _collection(
+        'clinical_notes',
+      ).doc(prescriptionId).get()).data()?['body']?.toString() ??
+      '';
 
   String createPrescriptionId() => _collection(pathPrescriptions).doc().id;
 
@@ -352,25 +813,57 @@ class FirebaseFireStore with ChangeNotifier {
         });
   }
 
-  Stream<List<PrescriptionModel>> streamPatientPrescriptions(String userId) =>
-      _db
-          .collectionGroup(pathPrescriptions)
+  Stream<List<PrescriptionModel>> streamPatientPrescriptions(String userId) {
+    final auth = ClinicAuth.instance;
+    if (userId.isEmpty || auth.currentUser?.uid != userId) {
+      return Stream.value(const []);
+    }
+    return patientPrescriptionStream(
+      userId: userId,
+      identities: auth.authStateChanges().map((user) => user?.uid),
+      access: _db.collection(pathUser).doc(userId).snapshots().map((profile) {
+        final data = profile.data() ?? {};
+        final clinics = (data['clinic_ids'] as Iterable? ?? const [])
+            .map((v) => v.toString())
+            .toSet();
+        return PatientClinicAccess(
+          clinics.isEmpty ? {'default-clinic'} : clinics,
+          approved:
+              profile.exists &&
+              (data['status'] ?? 'approved') == 'approved' &&
+              data['role'] == 'patient',
+        );
+      }),
+      sharing: (clinic) => _db
+          .collection('clinics')
+          .doc(clinic)
+          .snapshots()
+          .map(
+            (snapshot) =>
+                snapshot.exists &&
+                snapshot.data()?['active'] != false &&
+                snapshot.data()?['share_prescriptions_with_patients'] == true,
+          ),
+      records: (clinic) => _db
+          .collection('clinics')
+          .doc(clinic)
+          .collection(pathPrescriptions)
           .where('patient_user_id', isEqualTo: userId)
           .where('shared_with_patient', isEqualTo: true)
           .orderBy('visit_date', descending: true)
           .snapshots()
-          .map((snapshot) {
-            final items = snapshot.docs
+          .map(
+            (snapshot) => snapshot.docs
                 .map(
                   (doc) => PrescriptionModel.fromMap({
                     ...doc.data(),
-                    '_clinic_id': doc.reference.parent.parent?.id ?? '',
+                    '_clinic_id': clinic,
                   }, doc.id),
                 )
-                .toList();
-            items.sort((a, b) => b.visitTimestamp.compareTo(a.visitTimestamp));
-            return items;
-          });
+                .toList(),
+          ),
+    );
+  }
 
   Stream<List<ClinicProfile>> streamPublicClinics() => _db
       .collection('clinics')
@@ -383,7 +876,7 @@ class FirebaseFireStore with ChangeNotifier {
       );
 
   Future<void> selectPatientClinic(String clinicId) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = ClinicAuth.instance.currentUser;
     if (user == null) return;
     await _queueWrite(
       _db.collection(pathUser).doc(user.uid).update({
@@ -396,7 +889,7 @@ class FirebaseFireStore with ChangeNotifier {
 
   Future<void> saveAppointment(AppointmentModel appointment) async {
     final data = appointment.toMap();
-    final currentUser = FirebaseAuth.instance.currentUser;
+    final currentUser = ClinicAuth.instance.currentUser;
     if (currentUser != null && appointment.createdBy == currentUser.uid) {
       final profile = await _db.collection(pathUser).doc(currentUser.uid).get();
       if (AppRole.fromValue(profile.data()?['role']?.toString()) ==
@@ -512,6 +1005,74 @@ class FirebaseFireStore with ChangeNotifier {
         'updated_at': FieldValue.serverTimestamp(),
       }),
     );
+  }
+
+  Future<void> recordAppointmentArrival(String id) async {
+    final clinicId = _activeClinicId, actor = _authService.currentUser?.uid;
+    if (actor == null) throw const PatientEntryException('clinicChanged');
+    final reference = _collection(pathAppointments).doc(id);
+    final audit = _collection(pathAuditLogs).doc();
+    await _db.runTransaction((tx) async {
+      final snapshot = await tx.get(reference);
+      if (_activeClinicId != clinicId ||
+          _authService.currentUser?.uid != actor) {
+        throw const PatientEntryException('clinicChanged');
+      }
+      final data = snapshot.data();
+      if (data == null ||
+          !['booked', 'pending', 'confirmed'].contains(data['status'])) {
+        throw const PatientEntryException('saveError');
+      }
+      if (data['arrival_at'] != null) return;
+      tx.update(reference, {
+        'status': 'confirmed',
+        'arrival_at': FieldValue.serverTimestamp(),
+        'arrival_by': actor,
+        'identity_checked': true,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+      tx.set(audit, {
+        'action': 'appointment_arrival',
+        'appointment_id': id,
+        'actor_id': actor,
+        'created_at': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> recordAppointmentNoShow(String id, String reason) async {
+    final clinicId = _activeClinicId, actor = _authService.currentUser?.uid;
+    if (actor == null || reason.trim().length < 5 || reason.length > 500) {
+      throw const PatientEntryException('saveError');
+    }
+    final reference = _collection(pathAppointments).doc(id),
+        audit = _collection(pathAuditLogs).doc();
+    await _db.runTransaction((tx) async {
+      final snapshot = await tx.get(reference);
+      if (_activeClinicId != clinicId ||
+          _authService.currentUser?.uid != actor) {
+        throw const PatientEntryException('clinicChanged');
+      }
+      final data = snapshot.data(), at = snapshot.data()?['scheduled_at'];
+      if (data == null ||
+          data['arrival_at'] != null ||
+          !['booked', 'pending'].contains(data['status']) ||
+          at is! Timestamp ||
+          at.toDate().isAfter(DateTime.now())) {
+        throw const PatientEntryException('saveError');
+      }
+      tx.update(reference, {
+        'status': 'no_show',
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+      tx.set(audit, {
+        'action': 'appointment_no_show_review',
+        'appointment_id': id,
+        'actor_id': actor,
+        'reason': reason.trim(),
+        'created_at': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   Future<void> removeAppointment(String id) =>
@@ -710,7 +1271,7 @@ class FirebaseFireStore with ChangeNotifier {
             'approval_error': FieldValue.delete(),
             'approval_requested_at': FieldValue.serverTimestamp(),
             'approval_requested_by':
-                FirebaseAuth.instance.currentUser?.uid ?? '',
+                ClinicAuth.instance.currentUser?.uid ?? '',
           }),
     );
   }
@@ -743,7 +1304,7 @@ class FirebaseFireStore with ChangeNotifier {
             'notification_status': 'queued',
             'notification_error': FieldValue.delete(),
             'resend_requested_at': FieldValue.serverTimestamp(),
-            'resend_requested_by': FirebaseAuth.instance.currentUser?.uid ?? '',
+            'resend_requested_by': ClinicAuth.instance.currentUser?.uid ?? '',
           }),
     );
   }
@@ -821,7 +1382,7 @@ class FirebaseFireStore with ChangeNotifier {
         'roles': selectedRoles.map((item) => item.storageValue).toList(),
         'status': 'pending',
         'notification_status': 'queued',
-        'invited_by': FirebaseAuth.instance.currentUser?.uid ?? '',
+        'invited_by': ClinicAuth.instance.currentUser?.uid ?? '',
         'created_at': FieldValue.serverTimestamp(),
       }),
     );
@@ -853,15 +1414,27 @@ class FirebaseFireStore with ChangeNotifier {
   }
 
   Future<void> saveClinic(ClinicProfile clinic) async {
-    final previous = await _db.collection('clinics').doc(clinic.id).get();
+    final previous = await _db
+        .collection('clinics')
+        .doc(clinic.id)
+        .get(const GetOptions(source: Source.server));
     final previouslyShared =
         previous.data()?['share_prescriptions_with_patients'] == true;
     await _ensureUniqueClinicName(clinic.name, excludeClinicId: clinic.id);
+    // Clean up an interrupted withdrawal before enabling sharing again. The
+    // rules only permit this administrative cleanup while sharing is disabled.
+    if (clinic.shareClinicalArtifactsWithPatients &&
+        previous.data()?['share_clinical_artifacts_with_patients'] != true) {
+      await _withdrawArtifactCopies(clinic.id);
+    }
     await _saveClinicWithUniqueName(clinic);
     if (previouslyShared && !clinic.sharePrescriptionsWithPatients) {
       await _revokePatientPrescriptionSharing(clinic.id);
     }
-    final user = FirebaseAuth.instance.currentUser;
+    if (!clinic.shareClinicalArtifactsWithPatients) {
+      await _withdrawArtifactCopies(clinic.id);
+    }
+    final user = ClinicAuth.instance.currentUser;
     if (user != null) {
       await _queueWrite(
         _db.collection(pathUser).doc(user.uid).set({
@@ -871,6 +1444,25 @@ class FirebaseFireStore with ChangeNotifier {
       );
     }
     await _writeAuditToClinic(clinic.id, 'clinic.updated', clinic.id);
+  }
+
+  Future<void> _withdrawArtifactCopies(String clinicId) async {
+    final copies = await _db
+        .collection('clinics')
+        .doc(clinicId)
+        .collection('clinical_artifact_copies')
+        .where('shared', isEqualTo: true)
+        .get(const GetOptions(source: Source.server));
+    for (var offset = 0; offset < copies.docs.length; offset += 400) {
+      final batch = _db.batch();
+      for (final doc in copies.docs.skip(offset).take(400)) {
+        batch.update(doc.reference, {
+          'shared': false,
+          'updated_at': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit().timeout(const Duration(seconds: 30));
+    }
   }
 
   Future<void> _revokePatientPrescriptionSharing(String clinicId) async {
@@ -1006,7 +1598,7 @@ class FirebaseFireStore with ChangeNotifier {
       document.set({
         'action': action,
         'record_id': recordId,
-        'actor_id': FirebaseAuth.instance.currentUser?.uid ?? '',
+        'actor_id': ClinicAuth.instance.currentUser?.uid ?? '',
         'created_at': FieldValue.serverTimestamp(),
       }),
     );
@@ -1158,7 +1750,7 @@ class FirebaseFireStore with ChangeNotifier {
           'clinic_role_lists.$clinicId': [role.storageValue],
           'active_clinic_id': clinicId,
           'status': 'approved',
-          'approved_by': FirebaseAuth.instance.currentUser?.uid ?? '',
+          'approved_by': ClinicAuth.instance.currentUser?.uid ?? '',
           'approved_at': FieldValue.serverTimestamp(),
           'updated_at': FieldValue.serverTimestamp(),
         }),

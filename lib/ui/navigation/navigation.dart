@@ -1,4 +1,12 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import '../../features/account/presentation/invitation_screen.dart';
+import '../../features/account/presentation/account_security_screen.dart';
+import '../../features/account/presentation/privacy_screen.dart';
+import '../../services/local/secure_data_viewmodel.dart';
+import '../../services/session_controller.dart';
+import 'package:provider/provider.dart';
+import '../../features/account/presentation/email_action_screen.dart';
+import '../../features/public_site/presentation/public_clinic_screens.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -21,25 +29,42 @@ final GoRouter router = GoRouter(
   initialLocation: initialClinicLocation(web: kIsWeb, uri: Uri.base),
   overridePlatformDefaultLocation: kIsWeb,
   redirect: (context, state) {
-    final isLoggedIn = FirebaseAuth.instance.currentUser != null;
+    final isLoggedIn = ClinicAuth.instance.currentUser != null;
     final isAuthenticationRoute = <String>{
       '/${Constants.navLogin}',
+      '/staff',
       '/${Constants.navRegister}',
       '/${Constants.navForgot}',
       '/${Constants.navAppointment}',
     }.contains(state.matchedLocation);
+    // Public clinic pages and the directory are open to everyone.
+    final isPublicRoute =
+        state.matchedLocation == '/find' ||
+        state.matchedLocation == '/auth-action' ||
+        state.matchedLocation == '/invite' ||
+        state.matchedLocation == '/privacy' ||
+        state.matchedLocation == '/terms' ||
+        state.matchedLocation == '/refunds' ||
+        state.matchedLocation.startsWith('/c/');
+    if (isPublicRoute) return null;
 
     if (!isLoggedIn && !isAuthenticationRoute) {
       return '/${Constants.navLogin}';
     }
 
-    if (isLoggedIn && state.matchedLocation == '/${Constants.navLogin}') {
+    if (isLoggedIn &&
+        ['/${Constants.navLogin}', '/staff'].contains(state.matchedLocation)) {
       return '/${Constants.navHome}';
     }
 
     return null;
   },
   routes: <RouteBase>[
+    GoRoute(
+      path: '/staff',
+      pageBuilder: (context, state) =>
+          _page(state, LoginScreen(staffPortal: true)),
+    ),
     GoRoute(
       path: '/${Constants.navLogin}',
       pageBuilder: (context, state) => _page(state, LoginScreen()),
@@ -55,6 +80,59 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/${Constants.navHome}',
       pageBuilder: (context, state) => _page(state, HomeScreen()),
+    ),
+    GoRoute(
+      path: '/auth-action',
+      pageBuilder: (context, state) => _page(
+        state,
+        EmailActionScreen(code: state.uri.queryParameters['oobCode'] ?? ''),
+      ),
+    ),
+    GoRoute(
+      path: '/invite',
+      pageBuilder: (context, state) => _page(state, const InvitationScreen()),
+    ),
+    GoRoute(
+      path: '/privacy',
+      pageBuilder: (context, state) => _page(state, const PrivacyScreen()),
+    ),
+    GoRoute(
+      path: '/terms',
+      pageBuilder: (context, state) => _page(state, const TermsScreen()),
+    ),
+    GoRoute(
+      path: '/refunds',
+      pageBuilder: (context, state) => _page(state, const RefundScreen()),
+    ),
+    GoRoute(
+      path: '/account-security',
+      pageBuilder: (context, state) => _page(
+        state,
+        AccountSecurityScreen(
+          onSignedOut: (context) async {
+            await context.read<SessionController>().clear();
+            final secure = SecureDataViewModel();
+            try {
+              await secure.clearData();
+            } finally {
+              secure.dispose();
+            }
+            await ClinicAuth.instance.signOut();
+            if (context.mounted) context.go('/${Constants.navLogin}');
+          },
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/find',
+      pageBuilder: (context, state) => _page(state, const FindClinicScreen()),
+    ),
+    GoRoute(
+      path: '/c/:code',
+      pageBuilder: (context, state) => _page(
+        state,
+        PublicClinicScreen(code: state.pathParameters['code'] ?? ''),
+      ),
     ),
     GoRoute(
       path: '/${Constants.navAppointment}',

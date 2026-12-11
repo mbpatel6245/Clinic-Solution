@@ -1,8 +1,8 @@
 import 'package:clinic_solution/services/auth_services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class TestAuth extends Fake implements FirebaseAuth {
+class TestAuth extends Fake implements ClinicAuth {
   String? language;
   String? resetEmail;
   String? errorCode;
@@ -13,12 +13,9 @@ class TestAuth extends Fake implements FirebaseAuth {
   }
 
   @override
-  Future<void> sendPasswordResetEmail({
-    required String email,
-    ActionCodeSettings? actionCodeSettings,
-  }) async {
+  Future<void> sendPasswordResetEmail({required String email}) async {
     resetEmail = email;
-    if (errorCode != null) throw FirebaseAuthException(code: errorCode!);
+    if (errorCode != null) throw AuthException(code: errorCode!);
   }
 
   @override
@@ -31,9 +28,7 @@ class TestUser extends Fake implements User {
   @override
   bool get emailVerified => verified;
   @override
-  Future<void> sendEmailVerification([
-    ActionCodeSettings? actionCodeSettings,
-  ]) async {
+  Future<void> sendEmailVerification() async {
     sends++;
   }
 }
@@ -63,7 +58,7 @@ void main() {
       auth.errorCode = 'too-many-requests';
       await expectLater(
         service.sendPasswordResetEmail('person@example.com'),
-        throwsA(isA<FirebaseAuthException>()),
+        throwsA(isA<AuthException>()),
       );
     },
   );

@@ -35,6 +35,18 @@ import {
 import {randomBytes, timingSafeEqual} from "node:crypto";
 import {applyTemplate, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
+export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
+export {operationalCommand, operationalPractitioners} from "./operational_scheduling.js";
+export {clinicalCommand} from "./clinical_lifecycle.js";
+export {clinicalArtifactCommand} from "./clinical_artifacts.js";
+export {submitPublicBooking} from "./public_booking.js";
+export {patientPortalCommand} from "./patient_portal.js";
+export {publicClinicCommand} from "./public_clinics.js";
+export {invitationCommand} from "./invitations.js";
+export {accountSecurityCommand} from "./account_security.js";
+export {paymentCommand, razorpayWebhook} from "./payments.js";
+export {countClinicalRecord} from "./plan_usage.js";
+import {seatLimitError} from "./plan_usage.js";
 
 initializeApp();
 const db = getFirestore();
@@ -732,6 +744,11 @@ export const approveInvitedMember = onDocumentUpdated(
     const clinicId = event.params.clinicId;
     const invitation = after.data() as Record<string, unknown>;
     const email = asString(invitation.email).toLowerCase();
+    if (invitation.invitee_response === "declined") {
+      // The invited person turned the invitation down: never grant access.
+      await after.ref.update({approval_status: "failed", approval_error: "The invited person declined this invitation."});
+      return;
+    }
     try {
       await provisionInvitation(after, clinicId);
       const users = await db.collection("users")
@@ -746,6 +763,12 @@ export const approveInvitedMember = onDocumentUpdated(
         ? invitation.roles.map((value) => asString(value)).filter(Boolean)
         : [role];
       const user = users.docs[0];
+      const alreadyMember = (user.data().clinic_ids ?? []).includes(clinicId);
+      const seatError = alreadyMember ? null : await seatLimitError(db, clinicId, roles);
+      if (seatError) {
+        await after.ref.update({approval_status: "failed", approval_error: seatError});
+        return;
+      }
       const batch = db.batch();
       batch.update(user.ref, {
         clinic_ids: FieldValue.arrayUnion(clinicId),

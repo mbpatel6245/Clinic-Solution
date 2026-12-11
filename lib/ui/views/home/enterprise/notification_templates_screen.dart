@@ -1,10 +1,12 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:clinic_solution/core/store/store.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../data/datasources/notification_template.dart';
 import '../../../../services/session_controller.dart';
+import '../../../../l10n/app_languages.dart';
+import '../../../../l10n/ui_text.dart';
 
 class NotificationTemplatesScreen extends StatefulWidget {
   const NotificationTemplatesScreen({super.key});
@@ -16,7 +18,7 @@ class NotificationTemplatesScreen extends StatefulWidget {
 class _NotificationTemplatesScreenState
     extends State<NotificationTemplatesScreen> {
   final _catalog = NotificationTemplateDefinition.load();
-  final _templates = FirebaseFirestore.instance
+  final _templates = ClinicStore.instance
       .collection('notification_templates')
       .snapshots();
   String _locale = 'en';
@@ -24,18 +26,20 @@ class _NotificationTemplatesScreenState
   @override
   Widget build(BuildContext context) {
     if (context.watch<SessionController>().role != AppRole.platformOwner) {
-      return const Scaffold(
-        body: Center(child: Text('Product Owner access is required.')),
+      return Scaffold(
+        body: Center(
+          child: Text(context.tr('admin', 'productOwnerAccessIsRequired')),
+        ),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('SMS & email templates')),
+      appBar: AppBar(title: Text(context.tr('admin', 'smsEmailTemplates'))),
       body: FutureBuilder<List<NotificationTemplateDefinition>>(
         future: _catalog,
         builder: (context, catalog) {
           if (catalog.hasError) {
-            return const Center(
-              child: Text('Unable to load the template library.'),
+            return Center(
+              child: Text(context.tr('admin', 'unableToLoadTheTemplate')),
             );
           }
           if (!catalog.hasData) {
@@ -45,9 +49,9 @@ class _NotificationTemplatesScreenState
             stream: _templates,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(
+                return Center(
                   child: Text(
-                    'Unable to read templates. Check your connection and owner permissions.',
+                    context.tr('admin', 'unableToReadTemplatesCheck'),
                   ),
                 );
               }
@@ -60,31 +64,29 @@ class _NotificationTemplatesScreenState
               return ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  const Text(
-                    'Message library',
+                  Text(
+                    context.tr('admin', 'messageLibrary'),
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Edit the messages sent by every clinic. Each event has separate SMS and email templates. Saved changes apply to future deliveries.',
-                  ),
+                  Text(context.tr('admin', 'editTheMessagesSentBy')),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _locale,
-                    decoration: const InputDecoration(
-                      labelText: 'Message language',
+                    decoration: InputDecoration(
+                      labelText: context.tr('admin', 'messageLanguage'),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'en', child: Text('English')),
-                      DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
-                      DropdownMenuItem(value: 'gu', child: Text('ગુજરાતી')),
+                    items: [
+                      for (final language in AppLanguages.all)
+                        DropdownMenuItem(
+                          value: language.code,
+                          child: Text(language.nativeName),
+                        ),
                     ],
                     onChanged: (value) => setState(() => _locale = value!),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Hindi and Gujarati use the saved English message until you save a translation. Provider template IDs must match the language and approved content. Password reset and verification emails are delivered by Firebase. Configure their templates in Firebase Authentication. Clinic messages use MSG91 once activated.',
-                  ),
+                  Text(context.tr('admin', 'translationFallbackHint')),
                   const SizedBox(height: 20),
                   for (final item in catalog.data!.where(
                     (item) => item.id != 'password_reset',
@@ -118,7 +120,7 @@ class _NotificationTemplatesScreenState
                                             : Icons.mail_outline,
                                       ),
                                       label: Text(
-                                        '${channel.toUpperCase()} · ${saved['${item.id}_${channel}_$_locale']?['enabled'] == false ? 'Off' : 'Edit'}',
+                                        '${channel.toUpperCase()} · ${saved['${item.id}_${channel}_$_locale']?['enabled'] == false ? context.tr('admin', 'off') : context.tr('admin', 'edit')}',
                                       ),
                                       onPressed: () async {
                                         final key =
@@ -207,8 +209,12 @@ class _TemplateEditorState extends State<_TemplateEditor> {
       _saving = true;
       _error = null;
     });
+    final conflictMessage = context.tr(
+      'admin',
+      'anotherOwnerUpdatedThisTemplate',
+    );
     try {
-      final db = FirebaseFirestore.instance;
+      final db = ClinicStore.instance;
       final ref = db
           .collection('notification_templates')
           .doc('${widget.definition.id}_${widget.channel}_${widget.locale}');
@@ -216,9 +222,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
         final latest = await transaction.get(ref);
         if (latest.exists != (widget.original != null) ||
             latest.data()?['revision'] != widget.original?['revision']) {
-          throw StateError(
-            'Another owner updated this template. Close and reopen it to load their changes.',
-          );
+          throw StateError(conflictMessage);
         }
         final revision =
             ((latest.data()?['revision'] as num?)?.toInt() ?? 0) + 1;
@@ -233,7 +237,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
           'twilio_template_id': _twilio.text.trim(),
           'revision': revision,
           'updated_at': FieldValue.serverTimestamp(),
-          'updated_by': FirebaseAuth.instance.currentUser!.uid,
+          'updated_by': ClinicAuth.instance.currentUser!.uid,
         };
         transaction.set(ref, data);
         transaction.set(ref.collection('history').doc('$revision'), data);
@@ -244,7 +248,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
         setState(
           () => _error = error is StateError
               ? error.message.toString()
-              : 'Could not save. Check your connection and owner access, then try again.',
+              : context.tr('admin', 'couldNotSaveCheckYour'),
         );
       }
     } finally {
@@ -270,7 +274,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Send this notification'),
+                  title: Text(context.tr('admin', 'sendThisNotification')),
                   value: _enabled,
                   onChanged:
                       _saving ||
@@ -283,13 +287,13 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                   TextFormField(
                     controller: _subject,
                     maxLength: 200,
-                    decoration: const InputDecoration(
-                      labelText: 'Email subject',
+                    decoration: InputDecoration(
+                      labelText: context.tr('admin', 'emailSubject'),
                     ),
                     onChanged: (_) => setState(() {}),
                     validator: (value) =>
                         RegExp(r'[\r\n]').hasMatch(value ?? '')
-                        ? 'Use a single-line subject.'
+                        ? context.tr('admin', 'useASingleLineSubject')
                         : widget.definition.validateContent(value ?? ''),
                   ),
                   const SizedBox(height: 12),
@@ -299,7 +303,9 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                   minLines: 5,
                   maxLines: 12,
                   maxLength: widget.channel == 'sms' ? 1600 : 10000,
-                  decoration: const InputDecoration(labelText: 'Message'),
+                  decoration: InputDecoration(
+                    labelText: context.tr('admin', 'message'),
+                  ),
                   onChanged: (_) => setState(() {}),
                   validator: (value) => widget.definition.validateContent(
                     value ?? '',
@@ -307,9 +313,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Insert a placeholder. Names and details are filled automatically.',
-                ),
+                Text(context.tr('admin', 'insertAPlaceholderNamesAnd')),
                 Wrap(
                   spacing: 6,
                   children: [
@@ -336,7 +340,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Preview · sample details',
+                  context.tr('admin', 'previewSampleDetails'),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 8),
@@ -349,17 +353,20 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                 const SizedBox(height: 20),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Provider template mapping'),
+                  title: Text(context.tr('admin', 'providerTemplateMapping')),
                   children: [
-                    const Text(
-                      'MSG91 requires an approved provider template using the message and subject variables. SMS charges may increase for long or Unicode messages.',
+                    Text(
+                      context.tr('admin', 'msg91RequiresAnApprovedProvider'),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _msg91,
                       maxLength: 200,
-                      decoration: const InputDecoration(
-                        labelText: 'MSG91 template ID (blank = global default)',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'admin',
+                          'msg91TemplateIdBlankGlobal',
+                        ),
                       ),
                     ),
                   ],
@@ -393,15 +400,19 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                     _subject.text = defaults['subject'] as String;
                   });
                 },
-          child: const Text('Load default text'),
+          child: Text(context.tr('admin', 'loadDefaultText')),
         ),
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.tr('admin', 'cancel')),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save template'),
+          child: Text(
+            _saving
+                ? context.tr('admin', 'saving')
+                : context.tr('admin', 'saveTemplate'),
+          ),
         ),
       ],
     ),

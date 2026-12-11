@@ -1,0 +1,354 @@
+import {createHash, createHmac, timingSafeEqual} from "node:crypto";
+import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
+import {defineSecret} from "firebase-functions/params";
+import {HttpsError, onCall, onRequest} from "firebase-functions/v2/https";
+import {logger} from "firebase-functions/v2";
+import {actorFor, roles} from "./patient_portal.js";
+
+/**
+ * Razorpay payments, server side only.
+ *
+ * - Invoice payments use Razorpay Payment Links, so every device (web,
+ *   Android, iOS, Windows, macOS, Linux) pays on Razorpay's hosted page and
+ *   no card data touches the app.
+ * - Clinic plans use Razorpay Subscriptions; plans live in
+ *   platform_settings/billing and only the platform owner edits them.
+ * - Money is recorded only from signed webhooks, never from the client.
+ */
+
+const REGION = "asia-south1";
+const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[\s_-]/g, "");
+const ACCOUNTS = ["accountant", "accounts"];
+const LINK_DAYS = 7;
+/** A pending checkout older than this is replaced, so a stale link never charges. */
+const SUBSCRIPTION_CHECKOUT_HOURS = 24;
+
+export interface RazorpayApi {
+  createPaymentLink(body: Record<string, unknown>): Promise<{id: string; short_url: string; status: string}>;
+  cancelPaymentLink(id: string): Promise<void>;
+  createSubscription(body: Record<string, unknown>): Promise<{id: string; short_url: string; status: string}>;
+  cancelSubscription(id: string, atCycleEnd: boolean): Promise<{status: string}>;
+}
+
+export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof fetch = fetch): RazorpayApi {
+  const auth = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const call = async (path: string, body: Record<string, unknown>) => {
+    const response = await fetcher(`https://api.razorpay.com/v1/${path}`, {
+      method: "POST",
+      headers: {"Authorization": auth, "Content-Type": "application/json"},
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+    const json = await response.json().catch(() => ({})) as Record<string, any>;
+    if (!response.ok) {
+      // Razorpay's message can include customer details: log the code only.
+      logger.warn("Razorpay request failed", {path: path.split("/")[0], status: response.status, code: json?.error?.code});
+      throw new HttpsError(response.status >= 500 ? "unavailable" : "failed-precondition", "payment-provider-rejected");
+    }
+    return json;
+  };
+  return {
+    createPaymentLink: async (body) => await call("payment_links", body) as never,
+    cancelPaymentLink: async (id) => {
+      await call(`payment_links/${encodeURIComponent(id)}/cancel`, {});
+    },
+    createSubscription: async (body) => await call("subscriptions", body) as never,
+    cancelSubscription: async (id, atCycleEnd) =>
+      await call(`subscriptions/${encodeURIComponent(id)}/cancel`, {cancel_at_cycle_end: atCycleEnd ? 1 : 0}) as never,
+  };
+}
+
+const id = (value: unknown, label: string): string => {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
+    throw new HttpsError("invalid-argument", `Invalid ${label}`);
+  }
+  return value;
+};
+
+/** Invoice total in paise from the stored lines, never from the client. */
+export function invoicePaise(invoice: DocumentData): {total: number; paid: number; balance: number} {
+  const lines = Array.isArray(invoice.lines) ? invoice.lines : [];
+  const rupees = (v: unknown) => {
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const total = Math.round(lines.reduce((sum: number, line: any) => sum + rupees(line?.amount), 0) * 100);
+  const paid = Math.round(rupees(invoice.amount_paid) * 100);
+  return {total, paid, balance: Math.max(0, total - paid)};
+}
+
+export type BillingPlan = {
+  name: string; razorpay_plan_id: string; amount_paise: number; interval: string;
+  active?: boolean; total_count?: number; features?: Record<string, boolean>;
+};
+
+export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now: () => Date = () => new Date()) {
+  return async (request: {auth?: {uid: string} | null; data: Record<string, unknown>}) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
+    const uid = request.auth.uid, input = request.data ?? {};
+    const clinicId = id(input.clinicId, "clinic");
+    const action = String(input.action ?? "");
+    const clinicRef = db.doc(`clinics/${clinicId}`);
+    const [userDoc, clinicDoc] = await db.getAll(db.doc(`users/${uid}`), clinicRef);
+    const actor = actorFor(uid, userDoc.data(), clinicDoc.data(), clinicId);
+    const accounts = !actor.patient && roles(userDoc.data()!, clinicId).some((r) => ACCOUNTS.includes(norm(r)));
+    const clinicName = String(clinicDoc.data()?.name ?? "Clinic").slice(0, 80);
+    const audit = (what: string, extra: Record<string, unknown>) =>
+      clinicRef.collection("audit_logs").add({action: what, actor_id: uid, ...extra, created_at: FieldValue.serverTimestamp()});
+
+    if (action === "invoiceLink") {
+      const invoiceId = id(input.invoiceId, "invoice");
+      const invoiceDoc = await clinicRef.collection("invoices").doc(invoiceId).get();
+      const invoice = invoiceDoc.data();
+      const ownInvoice = actor.patient && invoice?.patient_id === uid;
+      if (!invoice || !(actor.admin || actor.reception || accounts || ownInvoice)) {
+        throw new HttpsError("not-found", "Invoice not found");
+      }
+      const {balance, paid} = invoicePaise(invoice);
+      if (balance < 100) throw new HttpsError("failed-precondition", "nothing-to-pay");
+      const nowMs = now().getTime();
+      const links = await clinicRef.collection("payment_links").where("invoice_id", "==", invoiceId).get();
+      const reusable = links.docs.map((d) => d.data()).find((l) =>
+        l.status === "created" && l.amount_paise === balance && l.paid_before_paise === paid &&
+        Number(l.expire_by) * 1000 > nowMs + 30 * 60 * 1000);
+      if (reusable) return {linkId: reusable.link_id, url: reusable.short_url, amountPaise: balance, reused: true};
+      const expireBy = Math.floor(nowMs / 1000) + LINK_DAYS * 86400;
+      const reference = createHash("sha256").update(`${clinicId}/${invoiceId}/${paid}/${nowMs}`).digest("hex").slice(0, 32);
+      const link = await api().createPaymentLink({
+        amount: balance, currency: "INR", accept_partial: false, reference_id: reference,
+        description: `${clinicName} invoice`.slice(0, 200), expire_by: expireBy,
+        // The clinic shares the link or QR itself: no patient details leave Firestore.
+        notify: {sms: false, email: false}, reminder_enable: false,
+        notes: {clinic_id: clinicId, invoice_id: invoiceId, kind: "invoice"},
+      });
+      await clinicRef.collection("payment_links").doc(id(link.id, "link")).set({
+        link_id: link.id, invoice_id: invoiceId, patient_id: String(invoice.patient_id ?? ""),
+        amount_paise: balance, paid_before_paise: paid, currency: "INR", status: link.status || "created",
+        short_url: link.short_url, reference_id: reference, expire_by: expireBy,
+        created_by: uid, created_at: FieldValue.serverTimestamp(),
+      });
+      await audit("payment_link_created", {invoice_id: invoiceId, link_id: link.id, amount_paise: balance});
+      return {linkId: link.id, url: link.short_url, amountPaise: balance, reused: false};
+    }
+
+    if (action === "startSubscription" || action === "cancelSubscription") {
+      if (!actor.admin || actor.patient) throw new HttpsError("permission-denied", "Only clinic administrators manage the plan");
+      const subRef = clinicRef.collection("billing").doc("subscription");
+      const current = (await subRef.get()).data();
+      if (action === "cancelSubscription") {
+        if (!current?.subscription_id || !["authenticated", "active", "pending"].includes(String(current.status))) {
+          throw new HttpsError("failed-precondition", "no-active-plan");
+        }
+        await api().cancelSubscription(current.subscription_id, true);
+        await subRef.update({cancel_at_cycle_end: true, cancel_requested_by: uid, cancel_requested_at: FieldValue.serverTimestamp()});
+        await audit("subscription_cancel_requested", {subscription_id: current.subscription_id});
+        return {status: "cancelRequested"};
+      }
+      const planCode = id(input.planCode, "plan");
+      const plans = ((await db.doc("platform_settings/billing").get()).data()?.plans ?? {}) as Record<string, BillingPlan>;
+      const plan = plans[planCode];
+      if (!plan || plan.active === false || !plan.razorpay_plan_id) throw new HttpsError("not-found", "plan-unavailable");
+      const status = String(current?.status ?? "");
+      if (["authenticated", "active", "pending"].includes(status) && !current?.cancel_at_cycle_end) {
+        throw new HttpsError("failed-precondition", "already-subscribed");
+      }
+      const createdMs = current?.created_at instanceof Timestamp ? current.created_at.toMillis() : 0;
+      if (status === "created" && current?.plan_code === planCode &&
+        now().getTime() - createdMs < SUBSCRIPTION_CHECKOUT_HOURS * 3600 * 1000) {
+        return {subscriptionId: current.subscription_id, url: current.short_url, reused: true};
+      }
+      const sub = await api().createSubscription({
+        plan_id: plan.razorpay_plan_id, total_count: plan.total_count ?? 120, quantity: 1, customer_notify: 1,
+        notes: {clinic_id: clinicId, plan_code: planCode},
+      });
+      await subRef.set({
+        subscription_id: id(sub.id, "subscription"), plan_code: planCode, plan_name: plan.name,
+        amount_paise: plan.amount_paise, interval: plan.interval, status: sub.status || "created",
+        short_url: sub.short_url, cancel_at_cycle_end: false, started_by: uid,
+        created_at: FieldValue.serverTimestamp(), last_event_at: 0,
+      });
+      await audit("subscription_started", {subscription_id: sub.id, plan_code: planCode});
+      return {subscriptionId: sub.id, url: sub.short_url, reused: false};
+    }
+    throw new HttpsError("invalid-argument", "Unsupported action");
+  };
+}
+
+/** Razorpay signs the raw body with HMAC-SHA256 (hex) using the webhook secret. */
+export function validRazorpaySignature(raw: Buffer, signature: string, secret: string): boolean {
+  if (!signature || !secret) return false;
+  const expected = Buffer.from(createHmac("sha256", secret).update(raw).digest("hex"));
+  const given = Buffer.from(signature);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+const SUB_STATES = ["created", "authenticated", "active", "pending", "halted", "paused", "cancelled", "completed", "expired"];
+
+/**
+ * Applies one verified webhook event exactly once. Returns the payment link
+ * ids that should be cancelled at Razorpay (other open links for a paid
+ * invoice), which the caller does after the transaction.
+ */
+export function createRazorpayEventHandler(db: Firestore) {
+  return async (eventId: string, event: Record<string, any>): Promise<{applied: boolean; cancelLinks: string[]}> => {
+    const type = String(event?.event ?? "");
+    const created = Number(event?.created_at ?? 0);
+    const receiptRef = db.collection("razorpay_events").doc(createHash("sha256").update(eventId).digest("hex"));
+    const cancelLinks: string[] = [];
+    const applied = await db.runTransaction(async (tx) => {
+      if ((await tx.get(receiptRef)).exists) return false;
+      const record = () => tx.create(receiptRef, {event: type, received_at: FieldValue.serverTimestamp()});
+
+      if (type.startsWith("payment_link.")) {
+        const link = event.payload?.payment_link?.entity ?? {};
+        const clinicId = String(link.notes?.clinic_id ?? "");
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(clinicId) || !/^[A-Za-z0-9_]{1,64}$/.test(String(link.id ?? ""))) {
+          record();
+          return true;
+        }
+        const clinicRef = db.doc(`clinics/${clinicId}`);
+        const linkRef = clinicRef.collection("payment_links").doc(String(link.id));
+        const stored = (await tx.get(linkRef)).data();
+        // Only links this app created count; notes alone are never trusted.
+        if (!stored) {
+          record();
+          return true;
+        }
+        if (type !== "payment_link.paid") {
+          if (stored.status === "created") tx.update(linkRef, {status: String(link.status ?? type.split(".")[1])});
+          record();
+          return true;
+        }
+        const payment = event.payload?.payment?.entity ?? {};
+        const paymentId = String(payment.id ?? "");
+        const amount = Number(payment.amount ?? link.amount_paid ?? 0);
+        if (!/^[A-Za-z0-9_]{1,64}$/.test(paymentId) || !Number.isSafeInteger(amount) || amount <= 0) {
+          record();
+          return true;
+        }
+        const invoiceRef = clinicRef.collection("invoices").doc(String(stored.invoice_id));
+        const paymentRef = invoiceRef.collection("payments").doc(paymentId);
+        const [invoiceDoc, paymentDoc, siblings] = await Promise.all([
+          tx.get(invoiceRef), tx.get(paymentRef),
+          tx.get(clinicRef.collection("payment_links").where("invoice_id", "==", stored.invoice_id)),
+        ]);
+        tx.update(linkRef, {status: "paid", paid_at: FieldValue.serverTimestamp(), payment_id: paymentId});
+        if (!paymentDoc.exists && invoiceDoc.exists) {
+          const {total, paid} = invoicePaise(invoiceDoc.data()!);
+          const after = paid + amount;
+          tx.create(paymentRef, {
+            amount_paise: amount, provider: "razorpay", method: String(payment.method ?? ""),
+            link_id: stored.link_id, verified: true, received_at: FieldValue.serverTimestamp(),
+          });
+          tx.update(invoiceRef, {
+            amount_paid: after / 100,
+            status: after >= total ? "paid" : "partiallyPaid",
+            payment_method: "online",
+            ...(after > total ? {overpaid_paise: after - total} : {}),
+            updated_at: FieldValue.serverTimestamp(),
+          });
+          tx.create(clinicRef.collection("audit_logs").doc(), {
+            action: "invoice_payment_received", actor_id: "razorpay", invoice_id: stored.invoice_id,
+            payment_id: paymentId, amount_paise: amount, created_at: FieldValue.serverTimestamp(),
+          });
+          for (const other of siblings.docs) {
+            if (other.id !== linkRef.id && other.data().status === "created") {
+              tx.update(other.ref, {status: "superseded"});
+              cancelLinks.push(other.id);
+            }
+          }
+        }
+        record();
+        return true;
+      }
+
+      if (type.startsWith("subscription.")) {
+        const sub = event.payload?.subscription?.entity ?? {};
+        const clinicId = String(sub.notes?.clinic_id ?? "");
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(clinicId)) {
+          record();
+          return true;
+        }
+        const clinicRef = db.doc(`clinics/${clinicId}`);
+        const subRef = clinicRef.collection("billing").doc("subscription");
+        const stored = (await tx.get(subRef)).data();
+        const status = String(sub.status ?? "");
+        if (!stored || typeof sub.id !== "string" || stored.subscription_id !== sub.id) {
+          record();
+          return true;
+        }
+        // Ignore unknown states and events that arrive after a newer one.
+        if (SUB_STATES.includes(status) && created >= Number(stored.last_event_at ?? 0)) {
+          tx.update(subRef, {
+            status, last_event: type, last_event_at: created,
+            current_start: Number(sub.current_start ?? 0) || null,
+            current_end: Number(sub.current_end ?? 0) || null,
+            updated_at: FieldValue.serverTimestamp(),
+          });
+          // A paid plan lifts the Free plan's monthly record limit at once.
+          if (["authenticated", "active"].includes(status)) {
+            tx.set(clinicRef, {record_quota_blocked_month: FieldValue.delete()}, {merge: true});
+          }
+        }
+        const payment = event.payload?.payment?.entity;
+        if (type === "subscription.charged" && payment?.id) {
+          tx.set(clinicRef.collection("billing_payments").doc(String(payment.id)), {
+            subscription_id: sub.id, amount_paise: Number(payment.amount ?? 0), method: String(payment.method ?? ""),
+            plan_code: stored.plan_code, received_at: FieldValue.serverTimestamp(),
+          });
+        }
+        record();
+        return true;
+      }
+      record();
+      return true;
+    });
+    return {applied, cancelLinks};
+  };
+}
+
+// Payments stay off until the Razorpay keys are set and this flag is true.
+const paymentsEnabled = process.env.CLINIC_PAYMENTS_ENABLED === "true";
+const RAZORPAY_KEY_ID = paymentsEnabled ? defineSecret("RAZORPAY_KEY_ID") : undefined;
+const RAZORPAY_KEY_SECRET = paymentsEnabled ? defineSecret("RAZORPAY_KEY_SECRET") : undefined;
+const RAZORPAY_WEBHOOK_SECRET = paymentsEnabled ? defineSecret("RAZORPAY_WEBHOOK_SECRET") : undefined;
+const keySecrets = paymentsEnabled ? [RAZORPAY_KEY_ID!, RAZORPAY_KEY_SECRET!] : [];
+const liveApi = () => {
+  if (!paymentsEnabled) throw new HttpsError("failed-precondition", "payments-disabled");
+  return razorpayHttp(RAZORPAY_KEY_ID!.value(), RAZORPAY_KEY_SECRET!.value());
+};
+
+export const paymentCommand = onCall({region: REGION, secrets: keySecrets}, (request) =>
+  createPaymentHandler(getFirestore(), liveApi)({auth: request.auth as never, data: request.data ?? {}}));
+
+export const razorpayWebhook = onRequest(
+  {region: REGION, secrets: paymentsEnabled ? [...keySecrets, RAZORPAY_WEBHOOK_SECRET!] : []},
+  async (request, response) => {
+    if (request.method !== "POST") {
+      response.status(405).send("Method not allowed");
+      return;
+    }
+    if (!paymentsEnabled) {
+      response.status(503).send("Payments are disabled");
+      return;
+    }
+    const raw = request.rawBody;
+    if (!raw || !validRazorpaySignature(raw, String(request.get("x-razorpay-signature") ?? ""), RAZORPAY_WEBHOOK_SECRET!.value())) {
+      response.status(401).send("Invalid signature");
+      return;
+    }
+    let event: Record<string, any>;
+    try {
+      event = JSON.parse(raw.toString("utf8"));
+    } catch {
+      response.status(400).send("Invalid body");
+      return;
+    }
+    const eventId = String(request.get("x-razorpay-event-id") ?? "") || createHash("sha256").update(raw).digest("hex");
+    const result = await createRazorpayEventHandler(getFirestore())(eventId, event);
+    for (const linkId of result.cancelLinks) {
+      await liveApi().cancelPaymentLink(linkId).catch(() => logger.warn("Could not cancel a superseded payment link"));
+    }
+    response.status(200).send("ok");
+  },
+);

@@ -1,3 +1,4 @@
+import '../../../l10n/ui_text.dart';
 import 'package:clinic_solution/core/utils/validator.dart';
 import 'package:clinic_solution/ui/widgets/common_text.dart';
 import 'package:flutter/material.dart';
@@ -7,15 +8,19 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/locale_key.dart';
 import '../../../core/utils/locale_provider.dart';
+import '../../../l10n/app_languages.dart';
 import '../../../services/local/secure_data_viewmodel.dart';
 import '../../themes/text_styles.dart';
 import '../../widgets/auth_layout.dart';
 import 'login_viewmodel.dart';
+import '../../../features/account/presentation/privacy_screen.dart';
+import '../../../core/design/revamp_labels.dart';
 
 class LoginScreen extends StatelessWidget {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  LoginScreen({super.key});
+  LoginScreen({super.key, this.staffPortal = false});
+  final bool staffPortal;
 
   @override
   Widget build(BuildContext context) {
@@ -56,20 +61,45 @@ class LoginScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         CommonText(
-                          text: AppLocalizations.of(context)!.login,
+                          text: RevampLabels.of(
+                            context,
+                          ).text(staffPortal ? 'staffLogin' : 'clinicLogin'),
                           style: AppTextStyles.getBoldTextStyle(
                             localeProvider.locale,
                           ).copyWith(fontSize: 32),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Sign in to continue to your clinic workspace.',
+                        Text(
+                          RevampLabels.of(context).text(
+                            staffPortal ? 'staffLoginHint' : 'clinicLoginHint',
+                          ),
                           style: TextStyle(
                             color: Color(0xFF627C80),
                             height: 1.5,
                           ),
                         ),
                         const SizedBox(height: 30),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: Text(
+                                RevampLabels.of(context).text('clinicLogin'),
+                              ),
+                              selected: !staffPortal,
+                              onSelected: (_) => context.go('/login'),
+                            ),
+                            ChoiceChip(
+                              label: Text(
+                                RevampLabels.of(context).text('staffLogin'),
+                              ),
+                              selected: staffPortal,
+                              onSelected: (_) => context.go('/staff'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
                         AuthTextField(
                           controller: viewModel.emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -100,25 +130,45 @@ class LoginScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         AuthButton(
-                          text: AppLocalizations.of(context)!.login,
+                          text: viewModel.signingIn
+                              ? RevampLabels.of(context).text('signingIn')
+                              : AppLocalizations.of(context)!.login,
                           onPressed: () {
+                            if (viewModel.signingIn) return;
                             if (viewModel.validateForm(_formKey)) {
                               //
                               viewModel.signIn((user) {
                                 if (!context.mounted) return;
                                 context.go('/${Constants.navHome}');
-                              });
+                              }, staffPortal: staffPortal);
                             }
                           },
                         ),
                         const SizedBox(height: 8),
+                        if (!staffPortal)
+                          TextButton.icon(
+                            onPressed: () {
+                              context.go('/${Constants.navRegister}');
+                            },
+                            icon: const Icon(Icons.add_business_outlined),
+                            label: Text(
+                              context.tr('account', 'requestClinicAccess'),
+                            ),
+                          ),
                         TextButton.icon(
-                          onPressed: () {
-                            context.go('/${Constants.navRegister}');
-                          },
-                          icon: const Icon(Icons.add_business_outlined),
-                          label: const Text('Request clinic access'),
+                          onPressed: () => context.go('/invite'),
+                          icon: const Icon(Icons.mark_email_unread_outlined),
+                          label: Text(
+                            context.tr('account', 'answerInvitation'),
+                          ),
                         ),
+                        if (staffPortal)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Text(
+                              RevampLabels.of(context).text('staffInviteHint'),
+                            ),
+                          ),
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Divider(color: Color(0xFFE3ECEB)),
@@ -132,8 +182,14 @@ class LoginScreen extends StatelessWidget {
                             AppLocalizations.of(context)!.bookAppointment,
                           ),
                         ),
+                        TextButton.icon(
+                          onPressed: () => context.go('/find'),
+                          icon: const Icon(Icons.search),
+                          label: Text(context.tr('public', 'findClinicTitle')),
+                        ),
                         const SizedBox(height: 24),
                         languageBar(localeProvider),
+                        const LegalLinks(),
                       ],
                     ),
                   ),
@@ -151,43 +207,24 @@ class LoginScreen extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 20,
+        runSpacing: 8,
         children: [
-          GestureDetector(
-            onTap: () {
-              localeProvider.setLocale(const Locale('en', ''));
-            },
-            child: CommonText(
-              text: 'English',
-              style: AppTextStyles.getRegularTextStyle(
-                localeProvider.locale,
-              ).copyWith(decoration: TextDecoration.underline),
+          for (final language in AppLanguages.all)
+            GestureDetector(
+              onTap: () => localeProvider.setLocale(Locale(language.code)),
+              child: Semantics(
+                button: true,
+                selected: localeProvider.locale.languageCode == language.code,
+                label: language.englishName,
+                child: CommonText(
+                  text: language.nativeName,
+                  style: AppTextStyles.getRegularTextStyle(
+                    Locale(language.code),
+                  ).copyWith(decoration: TextDecoration.underline),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 20),
-          GestureDetector(
-            onTap: () {
-              localeProvider.setLocale(const Locale('hi', ''));
-            },
-            child: CommonText(
-              text: 'हिंदी',
-              style: AppTextStyles.getRegularTextStyle(
-                localeProvider.locale,
-              ).copyWith(decoration: TextDecoration.underline),
-            ),
-          ),
-          const SizedBox(width: 20),
-          GestureDetector(
-            onTap: () {
-              localeProvider.setLocale(const Locale('gu', ''));
-            },
-            child: CommonText(
-              text: 'ગુજરાતી',
-              style: AppTextStyles.getRegularTextStyle(
-                localeProvider.locale,
-              ).copyWith(decoration: TextDecoration.underline),
-            ),
-          ),
-          // Add more buttons for other languages if needed
         ],
       ),
     );

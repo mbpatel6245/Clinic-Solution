@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - clinic-revamp
   pull_request:
   workflow_dispatch:
 
@@ -14,6 +15,56 @@ env:
   FLUTTER_VERSION: 3.47.0
 
 jobs:
+  access-rules:
+    name: Clinic and staff access rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --prefix functions
+      - run: npm audit --prefix functions --audit-level=high
+      - run: npm test --prefix functions
+      - run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-revamp --config firebase.rules-test.json "node --test functions/test/revamp_rules.test.mjs"
+      - name: Operational booking races and availability
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-operations --config firebase.rules-test.json "node --test functions/tests/operational_scheduling.test.cjs"
+      - name: Clinical signing, amendments and release
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-clinical --config firebase.rules-test.json "node --test functions/tests/clinical_lifecycle.test.cjs"
+      - name: Clinical artifact workflow emulator tests
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-artifacts --config firebase.rules-test.json "node --test functions/tests/clinical_artifacts.test.cjs"
+      - name: Patient portal commands and rules
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-portal --config firebase.rules-test.json "node --test functions/tests/patient_portal.test.cjs functions/test/patient_portal_rules.test.mjs"
+      - name: Public clinic pages
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-public --config firebase.rules-test.json "node --test functions/tests/public_clinics.test.cjs functions/test/public_clinics_rules.test.mjs"
+      - name: Invitation response emulator tests
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-invites --config firebase.rules-test.json "node --test functions/tests/invitations.test.cjs functions/test/account_rules.test.mjs"
+      - name: Razorpay payments emulator tests
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-pay --config firebase.rules-test.json "node --test functions/tests/payments.test.cjs functions/tests/plan_limits.test.cjs functions/test/payments_rules.test.mjs"
+
+  flutter-checks:
+    name: Flutter tests and web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter analyze lib/ui/views/home/revamp lib/ui/views/home/home_screen.dart lib/ui/views/home/new_prescription/tab_new_prescription.dart lib/ui/views/home/prescription_list/tab_prescription_list.dart lib/ui/views/login lib/core/design/revamp_labels.dart lib/core/auth lib/data/datasources/workflow_models.dart lib/data/datasources/clinical_models.dart lib/data/datasources/prescription_print_settings.dart lib/services/clinical_ai_service.dart lib/services/prescription_document.dart test/clinical_workflows_test.dart test/clinical_workspaces_widget_test.dart test/clinical_ai_service_test.dart test/practice_metrics_test.dart test/practice_workspace_test.dart test/prescription_document_test.dart test/treatment_workflow_test.dart lib/data/datasources/patient_intake.dart lib/services/firestore_services.dart lib/ui/views/home/appointment/tab_appointments.dart lib/ui/views/home/enterprise/enterprise_screens.dart test/patient_entry_flow_test.dart test/patient_entry_service_test.dart
+      - run: flutter build web --release --no-wasm-dry-run
+
   desktop-and-ios:
     name: ${{ matrix.target }} build
     strategy:
@@ -36,6 +87,10 @@ jobs:
             os: macos-latest
             command: flutter build ios --release --no-codesign
             enable_command: echo "iOS target is enabled by default"
+          - target: Android
+            os: ubuntu-latest
+            command: flutter build apk --release
+            enable_command: echo "Android target is enabled by default"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
 
@@ -45,7 +100,11 @@ jobs:
 
       - name: Install Linux build tools
         if: matrix.target == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+
+      - name: Windows unzip for the Flutter SDK download
+        if: runner.os == 'Windows'
+        run: choco install unzip --no-progress -y
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -53,6 +112,13 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+
+      - name: Set up Android Java
+        if: matrix.target == 'Android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
       - name: Enable desktop targets
         run: ${{ matrix.enable_command }}

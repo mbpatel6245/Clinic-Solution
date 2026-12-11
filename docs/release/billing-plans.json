@@ -1,0 +1,100 @@
+{
+  "_note": "Paste into Firestore platform_settings/billing. Prices from the Uvilo Figma pricing page, in paise, before GST. Create one Razorpay plan per paid entry and put its id in razorpay_plan_id. Free needs no Razorpay plan: every clinic without a paid plan is on it. Limits apply only after enforce_plans is set to true.",
+  "enforce_plans": false,
+  "plans": {
+    "free": {
+      "name": "Free",
+      "interval": "monthly",
+      "amount_paise": 0,
+      "active": true,
+      "limits": {
+        "doctors": 1,
+        "staff": 2,
+        "locations": 1,
+        "clinical_records_per_month": 100
+      },
+      "features": {
+        "ai_drafts": false,
+        "automation": false,
+        "advanced_reports": false,
+        "multi_location": false
+      }
+    },
+    "solo_monthly": {
+      "name": "Solo",
+      "interval": "monthly",
+      "amount_paise": 149900,
+      "razorpay_plan_id": "",
+      "active": true,
+      "total_count": 120,
+      "limits": {
+        "doctors": 1,
+        "staff": 5,
+        "locations": 1
+      },
+      "features": {
+        "ai_drafts": true,
+        "automation": true,
+        "advanced_reports": false,
+        "multi_location": false
+      }
+    },
+    "solo_yearly": {
+      "name": "Solo",
+      "interval": "yearly",
+      "amount_paise": 1499000,
+      "razorpay_plan_id": "",
+      "active": true,
+      "total_count": 10,
+      "limits": {
+        "doctors": 1,
+        "staff": 5,
+        "locations": 1
+      },
+      "features": {
+        "ai_drafts": true,
+        "automation": true,
+        "advanced_reports": false,
+        "multi_location": false
+      }
+    },
+    "clinic_monthly": {
+      "name": "Clinic",
+      "interval": "monthly",
+      "amount_paise": 349900,
+      "razorpay_plan_id": "",
+      "active": true,
+      "total_count": 120,
+      "limits": {
+        "doctors": 5,
+        "staff": 10,
+        "locations": 2
+      },
+      "features": {
+        "ai_drafts": true,
+        "automation": true,
+        "advanced_reports": true,
+        "multi_location": true
+      }
+    },
+    "clinic_yearly": {
+      "name": "Clinic",
+      "interval": "yearly",
+      "amount_paise": 3499000,
+      "razorpay_plan_id": "",
+      "active": true,
+      "total_count": 10,
+      "limits": {
+        "doctors": 5,
+        "staff": 10,
+        "locations": 2
+      },
+      "features": {
+        "ai_drafts": true,
+        "automation": true,
+        "advanced_reports": true,
+        "multi_location": true
+      }
+    }
+  }
+}

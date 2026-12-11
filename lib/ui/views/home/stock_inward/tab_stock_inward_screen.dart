@@ -7,6 +7,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../widgets/app_design.dart';
+import '../../../../l10n/ui_text.dart';
 
 class TabStockInward extends StatefulWidget {
   const TabStockInward({super.key});
@@ -301,9 +302,9 @@ class _InventoryCard extends StatelessWidget {
             PopupMenuButton<String>(
               onSelected: (action) => _handleAction(context, action),
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'sell',
-                  child: Text('Sell / dispense'),
+                  child: Text(context.tr('stock', 'sellDispense')),
                 ),
                 PopupMenuItem(value: 'add', child: Text(strings.addStock)),
                 PopupMenuItem(value: 'use', child: Text(strings.useStock)),
@@ -391,7 +392,9 @@ class _SaleDialogState extends State<_SaleDialog> {
         quantity <= 0 ||
         quantity > widget.item.remainingQuantity) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid available quantity.')),
+        SnackBar(
+          content: Text(context.tr('stock', 'enterAValidAvailableQuantity')),
+        ),
       );
       return;
     }
@@ -420,8 +423,8 @@ class _SaleDialogState extends State<_SaleDialog> {
       children: [
         TextField(
           controller: _patient,
-          decoration: const InputDecoration(
-            labelText: 'Patient / customer (optional)',
+          decoration: InputDecoration(
+            labelText: context.tr('stock', 'patientCustomerOptional'),
           ),
         ),
         const SizedBox(height: 12),
@@ -429,7 +432,7 @@ class _SaleDialogState extends State<_SaleDialog> {
           controller: _quantity,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: 'Quantity',
+            labelText: context.tr('stock', 'quantity'),
             helperText:
                 '${widget.item.remainingQuantity} ${widget.item.unit} available',
           ),
@@ -444,11 +447,11 @@ class _SaleDialogState extends State<_SaleDialog> {
     actions: [
       TextButton(
         onPressed: _saving ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.tr('stock', 'cancel')),
       ),
       FilledButton(
         onPressed: _saving ? null : _save,
-        child: const Text('Complete sale'),
+        child: Text(context.tr('stock', 'completeSale')),
       ),
     ],
   );

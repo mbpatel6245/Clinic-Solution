@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_solution/core/store/store.dart';
 
 DateTime? _dateTimeFrom(dynamic value) {
   if (value is Timestamp) return value.toDate();
@@ -40,6 +40,10 @@ class PatientModel {
     this.email,
     this.notificationConsent,
     this.locale,
+    this.dateOfBirth,
+    this.ageUnit = 'years',
+    this.abhaId = '',
+    this.allergies = const [],
   });
 
   final String id;
@@ -56,6 +60,30 @@ class PatientModel {
   final String? email;
   final bool? notificationConsent;
   final String? locale;
+  final DateTime? dateOfBirth;
+  final String ageUnit;
+  final String abhaId;
+  final List<String> allergies;
+
+  double? ageInYearsAt(DateTime now) {
+    final birth = dateOfBirth;
+    if (birth != null) {
+      if (birth.isAfter(now)) return null;
+      var years = now.year - birth.year;
+      if (now.month < birth.month ||
+          (now.month == birth.month && now.day < birth.day)) {
+        years--;
+      }
+      return years.toDouble();
+    }
+    if (age == null) return null;
+    return switch (ageUnit) {
+      'months' => age! / 12,
+      'weeks' => age! / 52.1775,
+      'days' => age! / 365.25,
+      _ => age!.toDouble(),
+    };
+  }
 
   String get fullName => [
     firstName,
@@ -79,6 +107,14 @@ class PatientModel {
       email: data['email'] as String?,
       notificationConsent: data['notification_consent'] as bool?,
       locale: data['locale'] as String?,
+      dateOfBirth: _dateTimeFrom(data['date_of_birth']),
+      ageUnit: ['years', 'months', 'weeks', 'days'].contains(data['age_unit'])
+          ? data['age_unit'].toString()
+          : 'years',
+      abhaId: data['abha_id']?.toString() ?? '',
+      allergies: (data['allergies'] as Iterable? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 
@@ -91,6 +127,12 @@ class PatientModel {
     'phone': phone.trim(),
     'address': address.trim(),
     'age': age,
+    'age_unit': ageUnit,
+    'date_of_birth': dateOfBirth == null
+        ? null
+        : Timestamp.fromDate(dateOfBirth!),
+    'abha_id': abhaId.trim(),
+    'allergies': allergies,
     'user_id': userId,
     if (email != null) 'email': email!.trim(),
     if (notificationConsent != null)
@@ -117,6 +159,10 @@ class PatientModel {
     email: email,
     notificationConsent: notificationConsent,
     locale: locale,
+    dateOfBirth: dateOfBirth,
+    ageUnit: ageUnit,
+    abhaId: abhaId,
+    allergies: allergies,
   );
 }
 
@@ -172,6 +218,11 @@ class PrescriptionModel {
     this.sharedWithPatient = false,
     this.patientUserId = '',
     this.clinicId = '',
+    this.appointmentId = '',
+    this.clinicalState = '',
+    this.clinicalVersion = 0,
+    this.clinicalAuthorId = '',
+    this.clinicalPrintContext = const {},
   });
 
   final String id;
@@ -190,6 +241,11 @@ class PrescriptionModel {
   final bool sharedWithPatient;
   final String patientUserId;
   final String clinicId;
+  final String appointmentId;
+  final String clinicalState;
+  final int clinicalVersion;
+  final String clinicalAuthorId;
+  final Map<String, dynamic> clinicalPrintContext;
 
   DateTime get visitTimestamp => createdAt ?? visitDate ?? DateTime.now();
 
@@ -243,11 +299,19 @@ class PrescriptionModel {
           patientData['user_id']?.toString() ??
           '',
       clinicId: data['_clinic_id']?.toString() ?? '',
+      appointmentId: data['appointment_id']?.toString() ?? '',
+      clinicalState: data['clinical_state']?.toString() ?? '',
+      clinicalVersion: (data['clinical_version'] as num?)?.toInt() ?? 0,
+      clinicalAuthorId: data['clinical_author_id']?.toString() ?? '',
+      clinicalPrintContext: data['clinical_print_context'] is Map
+          ? Map<String, dynamic>.from(data['clinical_print_context'] as Map)
+          : const {},
     );
   }
 
   Map<String, dynamic> toMap(String patientId) => {
     'patient_id': patientId,
+    'appointment_id': appointmentId,
     'patient': patient.toMap()
       ..remove('created_at')
       ..remove('updated_at'),
@@ -296,6 +360,11 @@ class AppointmentModel {
     this.email = '',
     this.notificationConsent = false,
     this.locale = 'en',
+    this.practitionerId = '',
+    this.practitionerName = '',
+    this.durationMinutes = 15,
+    this.arrivalAt,
+    this.arrivalBy = '',
   });
 
   final String id;
@@ -316,6 +385,10 @@ class AppointmentModel {
   final String email;
   final bool notificationConsent;
   final String locale;
+  final String practitionerId, practitionerName;
+  final int durationMinutes;
+  final DateTime? arrivalAt;
+  final String arrivalBy;
 
   factory AppointmentModel.fromMap(Map<String, dynamic> data, String id) {
     return AppointmentModel(
@@ -342,12 +415,24 @@ class AppointmentModel {
       email: data['email']?.toString() ?? '',
       notificationConsent: data['notification_consent'] == true,
       locale: data['locale']?.toString() ?? 'en',
+      practitionerId: data['practitioner_id']?.toString() ?? '',
+      practitionerName: data['practitioner_name']?.toString() ?? '',
+      durationMinutes: int.tryParse('${data['duration_minutes']}') ?? 15,
+      arrivalAt: _dateTimeFrom(data['arrival_at']),
+      arrivalBy: data['arrival_by']?.toString() ?? '',
     );
   }
 
   Map<String, dynamic> toMap() => {
     'patient_id': patientId,
     'patient_name': patientName.trim(),
+    if (arrivalAt != null) 'arrival_at': Timestamp.fromDate(arrivalAt!),
+    if (arrivalBy.isNotEmpty) 'arrival_by': arrivalBy,
+    if (practitionerId.isNotEmpty) ...{
+      'practitioner_id': practitionerId,
+      'practitioner_name': practitionerName,
+      'duration_minutes': durationMinutes,
+    },
     'patient_name_search': patientName.toLowerCase().trim(),
     'phone': phone.trim(),
     'email': email.trim(),
@@ -390,6 +475,11 @@ class AppointmentModel {
     email: email,
     notificationConsent: notificationConsent,
     locale: locale,
+    practitionerId: practitionerId,
+    practitionerName: practitionerName,
+    durationMinutes: durationMinutes,
+    arrivalAt: arrivalAt,
+    arrivalBy: arrivalBy,
   );
 }
 
