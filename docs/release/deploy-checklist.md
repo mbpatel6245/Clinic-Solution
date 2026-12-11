@@ -120,13 +120,12 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
    privacy page as the "delete account" web link.
 3. **App ids.** All apps now use `com.orbyteza.uvilo` (Android package, iOS
    and macOS bundle id, Linux application id); the Windows and Linux programs
-   are `uvilo.exe` and `uvilo`. In Firebase console → Project settings →
-   Your apps, add an Android app `com.orbyteza.uvilo` (with the upload key's
-   SHA-1 and SHA-256) and an Apple app `com.orbyteza.uvilo`, then replace
-   `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`
-   (or run `flutterfire configure`). Android builds fail until the new
-   `google-services.json` is in place. Change `FIREBASE_APP_ID` in
-   `.github/workflows/distribute-android.yml` to the new Android app id. Existing test
+   are `uvilo.exe` and `uvilo`. The Firebase apps are registered and
+   their config files are in the repo (Android
+   `1:715512178126:android:d5c3e4baacad954482779f`, Apple
+   `1:715512178126:ios:74604a393c11353482779f`). Add the upload key's SHA-1
+   and SHA-256 to the Android app in Firebase console if not done yet.
+   Existing test
    installs must be uninstalled once, because the package changed.
 4. **Android upload key.** Create an upload keystore once, keep it safe, and
    add GitHub secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,

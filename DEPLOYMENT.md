@@ -67,7 +67,7 @@ uploads the APK to Firebase App Distribution. Complete this one-time setup:
    release is uploaded but no group is notified automatically.
 
 The workflow uses Firebase Android app ID
-`1:715512178126:android:cf70974901bb38d482779f`. The generated APK is also kept
+`1:715512178126:android:d5c3e4baacad954482779f`. The generated APK is also kept
 as a private GitHub Actions artifact for 14 days.
 
 ## Cross-platform verification
