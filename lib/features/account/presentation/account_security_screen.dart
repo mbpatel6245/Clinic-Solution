@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 import 'email_action_screen.dart';
+import 'privacy_screen.dart';
 
 typedef AccountSecurityCall =
     Future<Map<String, dynamic>> Function(Map<String, Object?> input);
@@ -280,10 +281,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                         icon: const Icon(Icons.person_remove_outlined),
                         label: Text(_t('deleteAccount')),
                       ),
-                      TextButton(
-                        onPressed: () => context.push('/privacy'),
-                        child: Text(_t('privacyPolicy')),
-                      ),
+                      const LegalLinks(),
                     ],
                   ),
                   if (_message.isNotEmpty)

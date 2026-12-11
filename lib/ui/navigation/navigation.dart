@@ -43,6 +43,8 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/auth-action' ||
         state.matchedLocation == '/invite' ||
         state.matchedLocation == '/privacy' ||
+        state.matchedLocation == '/terms' ||
+        state.matchedLocation == '/refunds' ||
         state.matchedLocation.startsWith('/c/');
     if (isPublicRoute) return null;
 
@@ -93,6 +95,14 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/privacy',
       pageBuilder: (context, state) => _page(state, const PrivacyScreen()),
+    ),
+    GoRoute(
+      path: '/terms',
+      pageBuilder: (context, state) => _page(state, const TermsScreen()),
+    ),
+    GoRoute(
+      path: '/refunds',
+      pageBuilder: (context, state) => _page(state, const RefundScreen()),
     ),
     GoRoute(
       path: '/account-security',

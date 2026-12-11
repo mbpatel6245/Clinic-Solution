@@ -95,12 +95,15 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
 
 ## 6. Store listing, privacy and account deletion
 
-1. **Privacy policy.** The app has a public page at
-   `https://clinic.orbyteza.com/#/privacy`. Have your legal adviser review
-   the text in `lib/features/account/presentation/privacy_screen.dart`, then
-   build with `--dart-define=PRIVACY_CONTACT_EMAIL=<grievance contact>` so the
-   page shows where to write. Use the page address in the Play Store and App
-   Store listings.
+1. **Legal pages.** The app has public pages for the privacy policy
+   (`/#/privacy`), terms of service (`/#/terms`) and cancellation and refunds
+   (`/#/refunds`) on `https://clinic.orbyteza.com`, written for Uvilo by
+   ORBYTEZA TECH LLP. Have your legal adviser review the text in
+   `lib/features/account/presentation/privacy_screen.dart`. The grievance
+   contact is `inquiry@orbyteza.com`; build with
+   `--dart-define=PRIVACY_CONTACT_EMAIL=<address>` to change it. Use these
+   addresses in the Play Store and App Store listings and in Razorpay's
+   website details (Razorpay asks for terms, privacy, refunds and contact).
 2. **Account deletion.** People ask from Sign-in and security → Delete my
    account. Requests land in Firestore `account_deletion_requests` (readable
    by the platform owner). Within 30 days: delete the Firebase Auth user and

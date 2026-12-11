@@ -13,6 +13,7 @@ import '../../../services/local/secure_data_viewmodel.dart';
 import '../../themes/text_styles.dart';
 import '../../widgets/auth_layout.dart';
 import 'login_viewmodel.dart';
+import '../../../features/account/presentation/privacy_screen.dart';
 import '../../../core/design/revamp_labels.dart';
 
 class LoginScreen extends StatelessWidget {
@@ -188,10 +189,7 @@ class LoginScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 24),
                         languageBar(localeProvider),
-                        TextButton(
-                          onPressed: () => context.push('/privacy'),
-                          child: Text(context.tr('account', 'privacyPolicy')),
-                        ),
+                        const LegalLinks(),
                       ],
                     ),
                   ),
