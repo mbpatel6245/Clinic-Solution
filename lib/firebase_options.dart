@@ -46,7 +46,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     authDomain: 'clinical-solution-5dc1d.firebaseapp.com',
-    storageBucket: 'clinical-solution-5dc1d.appspot.com',
+    storageBucket: 'clinical-solution-5dc1d.firebasestorage.app',
     measurementId: 'G-Q2H2V53NQD',
   );
 
@@ -55,7 +55,7 @@ class DefaultFirebaseOptions {
     appId: '1:715512178126:android:d5c3e4baacad954482779f',
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
-    storageBucket: 'clinical-solution-5dc1d.appspot.com',
+    storageBucket: 'clinical-solution-5dc1d.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -63,7 +63,7 @@ class DefaultFirebaseOptions {
     appId: '1:715512178126:ios:74604a393c11353482779f',
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
-    storageBucket: 'clinical-solution-5dc1d.appspot.com',
+    storageBucket: 'clinical-solution-5dc1d.firebasestorage.app',
     iosBundleId: 'com.orbyteza.uvilo',
   );
 
@@ -72,7 +72,7 @@ class DefaultFirebaseOptions {
     appId: '1:715512178126:ios:74604a393c11353482779f',
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
-    storageBucket: 'clinical-solution-5dc1d.appspot.com',
+    storageBucket: 'clinical-solution-5dc1d.firebasestorage.app',
     iosBundleId: 'com.orbyteza.uvilo',
   );
 
@@ -82,7 +82,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     authDomain: 'clinical-solution-5dc1d.firebaseapp.com',
-    storageBucket: 'clinical-solution-5dc1d.appspot.com',
+    storageBucket: 'clinical-solution-5dc1d.firebasestorage.app',
     measurementId: 'G-XEK7FCLH94',
   );
 }

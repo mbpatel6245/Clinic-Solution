@@ -15,7 +15,7 @@ _flutter.loader.load({
   config: { canvasKitBaseUrl: 'canvaskit/' },
   onEntrypointLoaded: async function (engineInitializer) {
     const message = loading?.querySelector('span');
-    if (message) message.textContent = 'Starting orByteza Clinic Solution…';
+    if (message) message.textContent = 'Starting Uvilo…';
 
     const appRunner = await engineInitializer.initializeEngine();
     await appRunner.runApp();
