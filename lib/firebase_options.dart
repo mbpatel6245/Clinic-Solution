@@ -64,7 +64,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     storageBucket: 'clinical-solution-5dc1d.appspot.com',
-    iosBundleId: 'com.mobitab.clinic.clinicSolution',
+    iosBundleId: 'com.orbyteza.uvilo',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -73,7 +73,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '715512178126',
     projectId: 'clinical-solution-5dc1d',
     storageBucket: 'clinical-solution-5dc1d.appspot.com',
-    iosBundleId: 'com.mobitab.clinic.clinicSolution',
+    iosBundleId: 'com.orbyteza.uvilo',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

@@ -47,12 +47,12 @@ jobs:
         run: flutter build ${{ matrix.target }} --release -t tool/phase2_desktop_smoke.dart
       - name: Run Linux native renderer
         if: matrix.target == 'linux'
-        run: timeout 30s xvfb-run -a build/linux/x64/release/bundle/clinic_solution
+        run: timeout 30s xvfb-run -a build/linux/x64/release/bundle/uvilo
       - name: Run Windows native renderer
         if: matrix.target == 'windows'
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath build/windows/x64/runner/Release/clinic_solution.exe -WindowStyle Hidden -PassThru
+          $process = Start-Process -FilePath build/windows/x64/runner/Release/uvilo.exe -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Native renderer did not finish within 30 seconds' }
           $process.Refresh()
           if ($process.ExitCode -ne 0) { throw "Native renderer failed with exit code $($process.ExitCode)" }
@@ -60,12 +60,12 @@ jobs:
         run: flutter build ${{ matrix.target }} --release -t tool/phase3_desktop_smoke.dart
       - name: Run Linux clinical renderer
         if: matrix.target == 'linux'
-        run: timeout 30s xvfb-run -a build/linux/x64/release/bundle/clinic_solution
+        run: timeout 30s xvfb-run -a build/linux/x64/release/bundle/uvilo
       - name: Run Windows clinical renderer
         if: matrix.target == 'windows'
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath build/windows/x64/runner/Release/clinic_solution.exe -WindowStyle Hidden -PassThru
+          $process = Start-Process -FilePath build/windows/x64/runner/Release/uvilo.exe -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Clinical renderer did not finish within 30 seconds' }
           $process.Refresh()
           if ($process.ExitCode -ne 0) { throw "Clinical renderer failed with exit code $($process.ExitCode)" }
@@ -73,12 +73,12 @@ jobs:
         run: flutter build ${{ matrix.target }} --release -t tool/clinical_artifacts_desktop_smoke.dart
       - name: Run Linux lab and care-plan renderer
         if: matrix.target == 'linux'
-        run: timeout 40s xvfb-run -a build/linux/x64/release/bundle/clinic_solution
+        run: timeout 40s xvfb-run -a build/linux/x64/release/bundle/uvilo
       - name: Run Windows lab and care-plan renderer
         if: matrix.target == 'windows'
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath build/windows/x64/runner/Release/clinic_solution.exe -WindowStyle Hidden -PassThru
+          $process = Start-Process -FilePath build/windows/x64/runner/Release/uvilo.exe -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(40000)) { $process.Kill(); throw 'Lab and care-plan renderer did not finish within 40 seconds' }
           $process.Refresh()
           if ($process.ExitCode -ne 0) { throw "Lab and care-plan renderer failed with exit code $($process.ExitCode)" }

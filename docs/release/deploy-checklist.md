@@ -118,7 +118,17 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
    the `users/<uid>` profile, keep clinical records the clinic must retain,
    and set the request's `status` to `done`. Give the store listing the same
    privacy page as the "delete account" web link.
-3. **Android upload key.** Create an upload keystore once, keep it safe, and
+3. **App ids.** All apps now use `com.orbyteza.uvilo` (Android package, iOS
+   and macOS bundle id, Linux application id); the Windows and Linux programs
+   are `uvilo.exe` and `uvilo`. In Firebase console → Project settings →
+   Your apps, add an Android app `com.orbyteza.uvilo` (with the upload key's
+   SHA-1 and SHA-256) and an Apple app `com.orbyteza.uvilo`, then replace
+   `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`
+   (or run `flutterfire configure`). Android builds fail until the new
+   `google-services.json` is in place. Change `FIREBASE_APP_ID` in
+   `.github/workflows/distribute-android.yml` to the new Android app id. Existing test
+   installs must be uninstalled once, because the package changed.
+4. **Android upload key.** Create an upload keystore once, keep it safe, and
    add GitHub secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
    `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Testers must reinstall once
    when the signing key changes.
