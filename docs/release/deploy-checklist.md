@@ -63,15 +63,13 @@ Payments stay off until you finish these steps. Use **test mode** keys first.
    the same secret, and the events `payment_link.paid`,
    `payment_link.cancelled`, `payment_link.expired`, and every
    `subscription.*` event.
-4. Create the plans in Razorpay (Subscriptions → Plans) and describe them in
-   Firestore document `platform_settings/billing` (signed in as platform owner):
-   ```
-   plans: {
-     clinic: { name: "Clinic", razorpay_plan_id: "plan_...", amount_paise: 99900,
-               interval: "monthly", active: true, features: { ai_drafts: false } },
-     clinic_ai: { ... features: { ai_drafts: true } }
-   }
-   ```
+4. Create four plans in Razorpay (Subscriptions → Plans), matching the
+   Figma pricing page (prices before GST):
+   Solo ₹1,499 monthly, Solo ₹14,990 yearly, Clinic ₹3,499 monthly,
+   Clinic ₹34,990 yearly. Then copy `docs/release/billing-plans.json` into
+   Firestore document `platform_settings/billing` (signed in as platform
+   owner) and fill each `razorpay_plan_id`. Network is "Talk to sales", so it
+   has no self-serve plan.
 5. Turn payments on: add `CLINIC_PAYMENTS_ENABLED=true` to `functions/.env`
    and deploy the functions again.
 
