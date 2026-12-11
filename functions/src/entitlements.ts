@@ -2,6 +2,23 @@ import type {DocumentData} from "firebase-admin/firestore";
 
 const ACTIVE = ["authenticated", "active", "pending"];
 
+/** The plan code a clinic without a paid plan falls back to. */
+export const FREE_PLAN = "free";
+
+/**
+ * The plan that applies to a clinic: its active paid plan, otherwise the
+ * Free plan when the platform offers one, otherwise none.
+ */
+export function effectivePlan(billing: DocumentData | undefined, subscription: DocumentData | undefined): DocumentData | null {
+  const plans = billing?.plans ?? {};
+  if (subscription && ACTIVE.includes(String(subscription.status ?? ""))) {
+    const paid = plans[String(subscription.plan_code ?? "")];
+    if (paid) return paid;
+  }
+  const free = plans[FREE_PLAN];
+  return free && free.active !== false ? free : null;
+}
+
 /**
  * Whether a clinic's plan includes a feature such as "ai_drafts".
  * Until the platform owner sets `enforce_plans: true` in
@@ -10,7 +27,33 @@ const ACTIVE = ["authenticated", "active", "pending"];
  */
 export function planAllows(billing: DocumentData | undefined, subscription: DocumentData | undefined, feature: string): boolean {
   if (billing?.enforce_plans !== true) return true;
-  if (!subscription || !ACTIVE.includes(String(subscription.status ?? ""))) return false;
-  const plan = billing.plans?.[String(subscription.plan_code ?? "")];
-  return plan?.features?.[feature] === true;
+  return effectivePlan(billing, subscription)?.features?.[feature] === true;
+}
+
+/**
+ * A numeric limit such as "doctors", "staff" or "clinical_records_per_month",
+ * or null when there is no limit (plans not enforced, or the plan sets none).
+ * A clinic with no plan at all while plans are enforced gets 0.
+ */
+export function planLimit(billing: DocumentData | undefined, subscription: DocumentData | undefined, key: string): number | null {
+  if (billing?.enforce_plans !== true) return null;
+  const plan = effectivePlan(billing, subscription);
+  if (!plan) return 0;
+  const value = plan.limits?.[key];
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Usage month as yyyymm in UTC, the same value the security rules compute. */
+export const usageMonth = (d: Date) => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
+
+const DOCTOR_ROLES = ["doctor", "physician"];
+const ADMIN_ROLES = ["admin", "owner", "clinicadmin", "clinicowner"];
+const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[\s_-]/g, "");
+
+/** Whether a member with these roles counts as a doctor or as staff. */
+export function seatKind(roles: unknown[]): "doctors" | "staff" | null {
+  const r = roles.map(norm);
+  if (r.some((x) => DOCTOR_ROLES.includes(x))) return "doctors";
+  if (r.length && r.every((x) => ADMIN_ROLES.includes(x))) return null;
+  return "staff";
 }

@@ -1,3 +1,4 @@
+import {recordQuotaBlocked} from "./plan_usage.js";
 import {createHash} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type Firestore, type DocumentData} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
@@ -69,6 +70,7 @@ export function createClinicalHandler(db: Firestore) {
       }
       if (Number(e?.revision ?? 0) !== expected) return fail("aborted", "The encounter changed. Reload and preserve your draft before reviewing again");
       if (!e && (kind !== "saveDraft" || source.exists)) return fail("failed-precondition", "Legacy encounters require an explicit migration; existing records cannot be claimed");
+      if (!e && recordQuotaBlocked(clinic)) return fail("failed-precondition", "plan-record-limit: this month's clinical record limit is reached. Upgrade the plan to add more");
       const patientId = identifier(e?.patient_id ?? input.patientId);
       const patientRef = clinicRef.collection("patients").doc(patientId), patientDoc = await tx.get(patientRef);
       if (!patientDoc.exists && kind !== "revoke") return fail("failed-precondition", "Register or restore the patient record first");

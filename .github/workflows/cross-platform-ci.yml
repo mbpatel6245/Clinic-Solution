@@ -47,7 +47,7 @@ jobs:
       - name: Invitation response emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-invites --config firebase.rules-test.json "node --test functions/tests/invitations.test.cjs functions/test/account_rules.test.mjs"
       - name: Razorpay payments emulator tests
-        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-pay --config firebase.rules-test.json "node --test functions/tests/payments.test.cjs functions/test/payments_rules.test.mjs"
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-pay --config firebase.rules-test.json "node --test functions/tests/payments.test.cjs functions/tests/plan_limits.test.cjs functions/test/payments_rules.test.mjs"
 
   flutter-checks:
     name: Flutter tests and web build

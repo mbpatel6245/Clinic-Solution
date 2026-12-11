@@ -248,103 +248,124 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
     });
   }
 
+  List<String> _limits(BillingPlan p) => [
+    for (final (key, label) in const [
+      ('clinical_records_per_month', 'recordsPerMonth'),
+      ('doctors', 'doctorSeats'),
+      ('staff', 'staffSeats'),
+    ])
+      if (p.limits[key] != null)
+        _t(label).replaceAll('{count}', '${p.limits[key]}'),
+  ];
+
   String _price(BillingPlan p) =>
       '${formatPaise(p.amountPaise)} / ${_t(p.interval == 'yearly' ? 'perYear' : 'perMonth')}';
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<ClinicSubscription?>(
-    stream: _subscription,
-    builder: (context, subSnap) {
-      final sub = subSnap.data;
-      final until = sub?.currentEnd == null
-          ? ''
-          : DateFormat.yMMMd().format(sub!.currentEnd!);
-      final String state;
-      if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
-        state = sub == null || sub.status.isEmpty
-            ? _t('noPlan')
-            : '${sub.planName}: ${_t('planEnded')}';
-      } else if (sub.awaitingCheckout) {
-        state = '${sub.planName}: ${_t('checkoutPending')}';
-      } else if (sub.cancelAtCycleEnd) {
-        state = '${sub.planName}: ${_t('endsOn')} $until';
-      } else if (sub.status == 'pending') {
-        state = '${sub.planName}: ${_t('renewalFailed')}';
-      } else {
-        state = until.isEmpty
-            ? '${sub.planName}: ${_t('planActive')}'
-            : '${sub.planName}: ${_t('renewsOn')} $until';
-      }
-      final canChoose = sub == null || !sub.active || sub.cancelAtCycleEnd;
-      return AppSection(
-        title: _t('planTitle'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(state, style: Theme.of(context).textTheme.titleMedium),
-            if (sub != null &&
-                sub.awaitingCheckout &&
-                sub.checkoutUrl.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () =>
-                      openPaymentPage(sub.checkoutUrl, opener: widget.opener),
-                  child: Text(_t('openCheckout')),
+  Widget build(BuildContext context) => StreamBuilder<List<BillingPlan>>(
+    stream: _plans,
+    builder: (context, plansSnap) => StreamBuilder<ClinicSubscription?>(
+      stream: _subscription,
+      builder: (context, subSnap) {
+        final sub = subSnap.data;
+        final until = sub?.currentEnd == null
+            ? ''
+            : DateFormat.yMMMd().format(sub!.currentEnd!);
+        final String state;
+        if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
+          final onFree = (plansSnap.data ?? const <BillingPlan>[]).any(
+            (p) => p.isFree,
+          );
+          state = onFree
+              ? _t('onFreePlan')
+              : sub == null || sub.status.isEmpty
+              ? _t('noPlan')
+              : '${sub.planName}: ${_t('planEnded')}';
+        } else if (sub.awaitingCheckout) {
+          state = '${sub.planName}: ${_t('checkoutPending')}';
+        } else if (sub.cancelAtCycleEnd) {
+          state = '${sub.planName}: ${_t('endsOn')} $until';
+        } else if (sub.status == 'pending') {
+          state = '${sub.planName}: ${_t('renewalFailed')}';
+        } else {
+          state = until.isEmpty
+              ? '${sub.planName}: ${_t('planActive')}'
+              : '${sub.planName}: ${_t('renewsOn')} $until';
+        }
+        final canChoose = sub == null || !sub.active || sub.cancelAtCycleEnd;
+        return AppSection(
+          title: _t('planTitle'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(state, style: Theme.of(context).textTheme.titleMedium),
+              if (sub != null &&
+                  sub.awaitingCheckout &&
+                  sub.checkoutUrl.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () =>
+                        openPaymentPage(sub.checkoutUrl, opener: widget.opener),
+                    child: Text(_t('openCheckout')),
+                  ),
                 ),
-              ),
-            const SizedBox(height: AppSpacing.sm),
-            StreamBuilder<List<BillingPlan>>(
-              stream: _plans,
-              builder: (context, plansSnap) {
-                final plans = plansSnap.data ?? const <BillingPlan>[];
-                if (plans.isEmpty) return Text(_t('noPlansYet'));
-                return Column(
-                  children: [
-                    for (final plan in plans)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(plan.name),
-                        subtitle: Text(
-                          [
-                            _price(plan),
-                            if (plan.features['ai_drafts'] == true)
-                              _t('includesAiDrafts'),
-                          ].join(' · '),
-                        ),
-                        trailing:
-                            sub?.active == true &&
-                                sub!.planCode == plan.code &&
-                                !sub.cancelAtCycleEnd
-                            ? Text(_t('currentPlan'))
-                            : FilledButton(
-                                onPressed: _busy || !canChoose
+              const SizedBox(height: AppSpacing.sm),
+              Builder(
+                builder: (context) {
+                  final plans = plansSnap.data ?? const <BillingPlan>[];
+                  if (plans.isEmpty) return Text(_t('noPlansYet'));
+                  return Column(
+                    children: [
+                      for (final plan in plans)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(plan.name),
+                          subtitle: Text(
+                            [
+                              plan.isFree ? _t('freePrice') : _price(plan),
+                              ..._limits(plan),
+                              if (plan.features['ai_drafts'] == true)
+                                _t('includesAiDrafts'),
+                            ].join(' · '),
+                          ),
+                          trailing: plan.isFree
+                              ? (sub?.active == true
                                     ? null
-                                    : () => _choose(plan),
-                                child: Text(_t('choosePlan')),
-                              ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            if (sub != null && sub.active && !sub.cancelAtCycleEnd)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: _busy ? null : _cancel,
-                  child: Text(_t('cancelPlan')),
+                                    : Text(_t('currentPlan')))
+                              : sub?.active == true &&
+                                    sub!.planCode == plan.code &&
+                                    !sub.cancelAtCycleEnd
+                              ? Text(_t('currentPlan'))
+                              : FilledButton(
+                                  onPressed: _busy || !canChoose
+                                      ? null
+                                      : () => _choose(plan),
+                                  child: Text(_t('choosePlan')),
+                                ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              if (sub != null && sub.active && !sub.cancelAtCycleEnd)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _busy ? null : _cancel,
+                    child: Text(_t('cancelPlan')),
+                  ),
                 ),
-              ),
-            if (_message.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Text(_message),
-              ),
-          ],
-        ),
-      );
-    },
+              if (_message.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(_message),
+                ),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 

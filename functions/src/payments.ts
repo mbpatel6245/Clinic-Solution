@@ -285,6 +285,10 @@ export function createRazorpayEventHandler(db: Firestore) {
             current_end: Number(sub.current_end ?? 0) || null,
             updated_at: FieldValue.serverTimestamp(),
           });
+          // A paid plan lifts the Free plan's monthly record limit at once.
+          if (["authenticated", "active"].includes(status)) {
+            tx.set(clinicRef, {record_quota_blocked_month: FieldValue.delete()}, {merge: true});
+          }
         }
         const payment = event.payload?.payment?.entity;
         if (type === "subscription.charged" && payment?.id) {

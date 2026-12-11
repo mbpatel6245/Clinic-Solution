@@ -11,6 +11,12 @@ service cloud.firestore {
         get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('operational_v2', false) == true;
     }
 
+    // Set by the server when a clinic reaches its plan's monthly record limit.
+    function recordQuotaOpen(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId)).data
+        .get('record_quota_blocked_month', 0) != request.time.year() * 100 + request.time.month();
+    }
+
     function clinicalV3(clinicId) {
       return get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('clinical_v3', false) == true;
     }
@@ -323,7 +329,7 @@ service cloud.firestore {
             resource.data.get('shared_with_patient', false) == true &&
             resource.data.get('patient_user_id', '') == request.auth.uid &&
             (resource.data.get('clinical_state','') != 'signed' || (belongsTo(clinicId) && clinicAllowsPrescriptionSharing(clinicId)))));
-        allow create: if !clinicalV3(clinicId) && moduleAvailable('clinical') &&
+        allow create: if !clinicalV3(clinicId) && moduleAvailable('clinical') && recordQuotaOpen(clinicId) &&
           !request.resource.data.keys().hasAny(['clinical_state','clinical_version','clinical_author_id','signed_at']) &&
           (isClinicAdmin(clinicId) || isClinical(clinicId)) &&
           (request.resource.data.get('shared_with_patient', false) == false ||
@@ -630,6 +636,10 @@ service cloud.firestore {
         allow write: if false;
       }
       match /portal_receipts/{receiptId} { allow read, write: if false; }
+      match /usage/{month} {
+        allow read: if isClinicAdmin(clinicId);
+        allow write: if false;
+      }
     }
 
     // Collection-group queries cannot rely on a fixed clinic ancestor.

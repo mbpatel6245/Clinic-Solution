@@ -35,10 +35,17 @@ class BillingPlan {
     required this.amountPaise,
     required this.interval,
     this.features = const {},
+    this.limits = const {},
   });
   final String code, name, interval;
   final int amountPaise;
   final Map<String, bool> features;
+
+  /// Caps such as `doctors`, `staff` and `clinical_records_per_month`.
+  final Map<String, int> limits;
+
+  /// The Free plan applies to every clinic without a paid plan.
+  bool get isFree => amountPaise == 0;
 }
 
 /// The plans the platform owner offers, from `platform_settings/billing`.
@@ -50,6 +57,7 @@ List<BillingPlan> plansFrom(Map<String, dynamic>? data) {
     final v = entry.value;
     if (v is! Map || v['active'] == false) continue;
     final features = v['features'];
+    final limits = v['limits'];
     result.add(
       BillingPlan(
         code: '${entry.key}',
@@ -59,6 +67,11 @@ List<BillingPlan> plansFrom(Map<String, dynamic>? data) {
         features: {
           if (features is Map)
             for (final f in features.entries) '${f.key}': f.value == true,
+        },
+        limits: {
+          if (limits is Map)
+            for (final l in limits.entries)
+              if (l.value is num) '${l.key}': (l.value as num).toInt(),
         },
       ),
     );

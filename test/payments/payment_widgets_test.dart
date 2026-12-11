@@ -163,6 +163,55 @@ void main() {
     expect(inputs.last, {'action': 'cancelSubscription'});
   });
 
+  testWidgets('clinics without a paid plan are on Free with its limits', (
+    tester,
+  ) async {
+    final repo = _Repo((input) async => {});
+    await tester.pumpWidget(
+      _wrap(ClinicPlanSection(clinicId: 'c1', repository: repo)),
+    );
+    repo.sub.add(null);
+    repo.planList.add(
+      plansFrom({
+        'plans': {
+          'free': {
+            'name': 'Free',
+            'amount_paise': 0,
+            'limits': {
+              'clinical_records_per_month': 100,
+              'doctors': 1,
+              'staff': 2,
+            },
+          },
+          'solo_monthly': {
+            'name': 'Solo',
+            'amount_paise': 149900,
+            'interval': 'monthly',
+            'features': {'ai_drafts': true},
+          },
+        },
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('On the Free plan'), findsOneWidget);
+    expect(
+      find.textContaining('100 records a month · Doctors: 1 · Staff accounts: 2'),
+      findsOneWidget,
+    );
+    expect(find.text('Current plan'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Choose'), findsOneWidget);
+
+    repo.sub.add(
+      ClinicSubscription.fromMap({
+        'status': 'active',
+        'plan_code': 'solo_monthly',
+        'plan_name': 'Solo',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Current plan'), findsOneWidget, reason: 'Solo only');
+  });
+
   testWidgets('patients pay the balance of their own bills', (tester) async {
     final opened = <Uri>[];
     final repo = _Repo(

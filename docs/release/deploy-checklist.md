@@ -69,7 +69,15 @@ Payments stay off until you finish these steps. Use **test mode** keys first.
    Clinic ₹34,990 yearly. Then copy `docs/release/billing-plans.json` into
    Firestore document `platform_settings/billing` (signed in as platform
    owner) and fill each `razorpay_plan_id`. Network is "Talk to sales", so it
-   has no self-serve plan.
+   has no self-serve plan. Free (₹0) needs no Razorpay plan: every clinic
+   without a paid plan is on it.
+   When you are ready to apply the limits, set `enforce_plans: true`. Then
+   Free allows 100 visit records a month (counted in
+   `clinics/<id>/usage/<yyyymm>`), 1 doctor and 2 staff; Solo 1 doctor and 5
+   staff; Clinic 5 doctors and 10 staff. Clinic admins are not counted. A
+   member approval over the limit fails with a "plan-limit" message, and a
+   paid plan lifts the monthly record limit as soon as Razorpay confirms it.
+   Deploy functions and rules together (new function `countClinicalRecord`).
 5. Turn payments on: add `CLINIC_PAYMENTS_ENABLED=true` to `functions/.env`
    and deploy the functions again.
 

@@ -45,6 +45,8 @@ export {publicClinicCommand} from "./public_clinics.js";
 export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
 export {paymentCommand, razorpayWebhook} from "./payments.js";
+export {countClinicalRecord} from "./plan_usage.js";
+import {seatLimitError} from "./plan_usage.js";
 
 initializeApp();
 const db = getFirestore();
@@ -761,6 +763,12 @@ export const approveInvitedMember = onDocumentUpdated(
         ? invitation.roles.map((value) => asString(value)).filter(Boolean)
         : [role];
       const user = users.docs[0];
+      const alreadyMember = (user.data().clinic_ids ?? []).includes(clinicId);
+      const seatError = alreadyMember ? null : await seatLimitError(db, clinicId, roles);
+      if (seatError) {
+        await after.ref.update({approval_status: "failed", approval_error: seatError});
+        return;
+      }
       const batch = db.batch();
       batch.update(user.ref, {
         clinic_ids: FieldValue.arrayUnion(clinicId),

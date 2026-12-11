@@ -43,3 +43,22 @@ test('nobody writes payments, links or the plan directly',async()=>{
   await assertFails(setDoc(doc(as('admin'),'clinics/c1/billing/subscription'),{status:'active'}));
   await assertFails(getDoc(doc(as('admin'),'razorpay_events/x')));
 });
+test('a clinic over its monthly record limit cannot add prescriptions, and usage is read-only',async()=>{
+  const now = new Date();
+  const month = now.getUTCFullYear() * 100 + now.getUTCMonth() + 1;
+  await env.withSecurityRulesDisabled(async context => {
+    const s = context.firestore();
+    await setDoc(doc(s,'users/doc'),{role:'doctor',status:'approved',clinic_ids:['c1'],clinic_roles:{c1:'doctor'}});
+    await setDoc(doc(s,'clinics/c1/usage/'+month),{clinical_records:100});
+  });
+  const rx = {patient_id:'p1',medicines:[],shared_with_patient:false};
+  await assertSucceeds(setDoc(doc(as('doc'),'clinics/c1/prescriptions/rx1'),rx));
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(),'clinics/c1'),{record_quota_blocked_month:month});
+  });
+  await assertFails(setDoc(doc(as('doc'),'clinics/c1/prescriptions/rx2'),rx));
+  await assertFails(updateDoc(doc(as('admin'),'clinics/c1'),{record_quota_blocked_month:0}));
+  await assertSucceeds(getDoc(doc(as('admin'),'clinics/c1/usage/'+month)));
+  await assertFails(getDoc(doc(as('recep'),'clinics/c1/usage/'+month)));
+  await assertFails(setDoc(doc(as('admin'),'clinics/c1/usage/'+month),{clinical_records:0}));
+});
