@@ -4,7 +4,7 @@ These templates use the existing company logo hosted at https://orbyteza.com/ass
 
 - `firebase-verification.html`: proposed verification design; preserve `%LINK%` and `%EMAIL%`.
 - `firebase-password-reset.html`: proposed reset design; preserve `%LINK%` and `%EMAIL%`.
-- `msg91-clinic-notification.html`: provider template with `{{subject}}` and `{{message}}`. Configure variables as escaped text; do not render recipient-controlled HTML. Apply CSS to preserve line breaks if required by the provider editor.
+- `msg91-clinic-notification.html`: provider template with `{{subject}}` and `{{message}}`. Configure variables as escaped text; do not render recipient-controlled HTML. The message keeps its line breaks (`white-space:pre-line`) and already starts with its own greeting. Live in MSG91 as template `uvilo_notification`.
 
 Firebase's API rejected template edits for this project with `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`. The Firebase project display name has been updated to **Uvilo**, which is substituted for `%APP_NAME%` in its built-in emails. The HTML designs are prepared assets, not active Firebase templates. Built-in Firebase verification links and sending configuration were preserved.
 

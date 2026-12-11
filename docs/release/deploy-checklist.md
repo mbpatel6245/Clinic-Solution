@@ -39,14 +39,25 @@ building before reception staff open patient conversations.
    (`CLINIC_APP_URL`) and the app's own page in the person's language.
    Until mail is switched on, the app falls back to Firebase's email, so
    nothing breaks. To switch it on:
-   - In MSG91 → Email: verify your sending domain (for example
-     `mail.orbyteza.com`), then create a template from
-     `email-templates/msg91-clinic-notification.html` and note its ID.
+   - MSG91 → Email: the sending domain is `clinic.orbyteza.com` (DNS at
+     Hostinger). SPF, DKIM and CNAME are verified; it also needs the MX
+     record `mx1.mailer91.com` (priority 5) next to `mx2.mailer91.com`
+     (priority 10). The approved template is `uvilo_notification`
+     (subject `Uvilo: {{subject}}`), made from
+     `email-templates/msg91-clinic-notification.html`.
    - In `functions/.env.clinical-solution-5dc1d` set
-     `CLINIC_NOTIFICATIONS_ENABLED=true`, `MSG91_EMAIL_DOMAIN`,
-     `MSG91_EMAIL_FROM` (for example `no-reply@mail.orbyteza.com`),
-     `MSG91_EMAIL_FROM_NAME=Uvilo` and `MSG91_EMAIL_TEMPLATE_ID`.
-   - `firebase functions:secrets:set MSG91_AUTH_KEY`, then deploy functions.
+     `CLINIC_NOTIFICATIONS_ENABLED=true`,
+     `MSG91_EMAIL_DOMAIN=clinic.orbyteza.com`,
+     `MSG91_EMAIL_FROM=no-reply@clinic.orbyteza.com`,
+     `MSG91_EMAIL_FROM_NAME=Uvilo` and
+     `MSG91_EMAIL_TEMPLATE_ID=uvilo_notification`.
+   - `firebase functions:secrets:set MSG91_AUTH_KEY` (from MSG91 → Settings →
+     Authkey) and `firebase functions:secrets:set NOTIFICATION_WEBHOOK_SECRET`
+     (any long random value; it guards the delivery-status webhook), then
+     deploy functions. Both are required once notifications are on.
+   - If deploy stops with `Cannot determine backend specification. Timeout
+     after 10000`, the CLI ran out of time loading the code on your computer:
+     set `FUNCTIONS_DISCOVERY_TIMEOUT=60` and deploy again.
    Turning notifications on also enables the other notification emails
    (appointments, invoices, approvals); SMS stays off until DLT approval
    because no SMS template ID is set.
