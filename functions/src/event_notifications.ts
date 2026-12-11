@@ -3,11 +3,10 @@ import {createHash} from "node:crypto";
 import {getAuth} from "firebase-admin/auth";
 import {FieldValue, Timestamp, getFirestore, type DocumentReference} from "firebase-admin/firestore";
 import {onDocumentCreated, onDocumentUpdated, onDocumentWritten} from "firebase-functions/v2/firestore";
-import {onCall, HttpsError} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import type {SecretParam} from "firebase-functions/params";
 import {logger} from "firebase-functions";
-import {ProviderError, validateEmail, type NotificationJob, type SendResult} from "./notification_provider.js";
+import {ProviderError, type NotificationJob, type SendResult} from "./notification_provider.js";
 import {appointmentEvent} from "./notification_templates.js";
 
 const str = (value: unknown, fallback = "") => typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -86,7 +85,7 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     const account = await getAuth().getUser(event.params.userId);
     await enqueueEvent(event.id, data.status === "pending" ? "account_pending" : "account_created", {
       email: account.email, phone: str(data.phone), name: str(data.name, "Member"),
-      clinic: str(data.requested_clinic_name, "Clinic Solution"), locale: str(data.locale, "en"),
+      clinic: str(data.requested_clinic_name, "Uvilo"), locale: str(data.locale, "en"),
     });
   });
 
@@ -98,7 +97,7 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     const clinicId = str(after.active_clinic_id);
     const clinic = clinicId ? (await db.doc(`clinics/${clinicId}`).get()).data() : undefined;
     await enqueueEvent(event.id, "account_approved", {email: account.email, phone: str(after.phone),
-      name: str(after.name, "Member"), clinic: str(clinic?.name, "Clinic Solution"), locale: str(after.locale, "en")});
+      name: str(after.name, "Member"), clinic: str(clinic?.name, "Uvilo"), locale: str(after.locale, "en")});
   });
 
   const notifyMemberApproved = onDocumentUpdated({document: "clinics/{clinicId}/team_invites/{inviteId}", region, retry: true}, async (event) => {
@@ -148,40 +147,6 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
       variables: {invoice_id: event.params.invoiceId, amount: amount(paid), balance: amount(after.balance)}});
   });
 
-  const requestPasswordReset = onCall({region}, async (request) => {
-    let email: string;
-    try { email = validateEmail(str(request.data?.email)); } catch { throw new HttpsError("invalid-argument", "Enter a valid email address."); }
-    const now = Date.now();
-    const hour = Math.floor(now / 3_600_000);
-    const ipRef = db.collection("notification_rate_limits").doc(hash(`ip:${request.rawRequest.ip}:${hour}`));
-    const emailRef = db.collection("notification_rate_limits").doc(hash(`email:${email}:${hour}`));
-    const allowed = await db.runTransaction(async (transaction) => {
-      const ip = await transaction.get(ipRef);
-      const address = await transaction.get(emailRef);
-      if (Number(ip.data()?.count ?? 0) >= 20 || Number(address.data()?.count ?? 0) >= 5 || now - Number(address.data()?.last_at ?? 0) < 60_000) return false;
-      for (const [ref, snapshot] of [[ipRef, ip], [emailRef, address]] as const) {
-        transaction.set(ref, {count: Number(snapshot.data()?.count ?? 0) + 1, last_at: now, expires_at: Timestamp.fromMillis(now + 24 * 3_600_000)});
-      }
-      return true;
-    });
-    // Same response for unknown addresses and throttled requests prevents enumeration.
-    if (!allowed) return {ok: true};
-    try {
-      const account = await getAuth().getUserByEmail(email);
-      const actionUrl = await getAuth().generatePasswordResetLink(email);
-      await enqueueEvent(`reset:${hash(email)}:${Math.floor(now / 60_000)}`, "password_reset", {
-        email, phone: account.phoneNumber, name: account.displayName || "Member", clinic: "Clinic Solution",
-        locale: str(request.data?.locale, "en"), variables: {action_url: actionUrl},
-      });
-    } catch (error) {
-      if ((error as {code?: string}).code !== "auth/user-not-found") {
-        logger.error("Password reset could not be queued");
-        throw new HttpsError("unavailable", "Unable to request a reset right now. Please try again later.");
-      }
-    }
-    return {ok: true};
-  });
-
   return {dispatchEventNotifications, notifyAccountCreated, notifyAccountApproved, notifyMemberApproved,
-    notifyAppointmentChanged, notifyInvoiceChanged, requestPasswordReset};
+    notifyAppointmentChanged, notifyInvoiceChanged};
 }

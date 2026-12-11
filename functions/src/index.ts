@@ -46,6 +46,7 @@ export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
 export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";
+export {requestPasswordReset, requestEmailVerification} from "./auth_emails.js";
 import {seatLimitError} from "./plan_usage.js";
 
 initializeApp();
@@ -71,7 +72,7 @@ const WHATSAPP_NUMBER = defineString("MSG91_WHATSAPP_INTEGRATED_NUMBER", {defaul
 const EMAIL_TEMPLATE_ID = defineString("MSG91_EMAIL_TEMPLATE_ID", {default: ""});
 const EMAIL_DOMAIN = defineString("MSG91_EMAIL_DOMAIN", {default: ""});
 const EMAIL_FROM = defineString("MSG91_EMAIL_FROM", {default: ""});
-const EMAIL_FROM_NAME = defineString("MSG91_EMAIL_FROM_NAME", {default: "orByteza Clinic Solution"});
+const EMAIL_FROM_NAME = defineString("MSG91_EMAIL_FROM_NAME", {default: "Uvilo"});
 const TWILIO_MESSAGING_SERVICE_SID = defineString("TWILIO_MESSAGING_SERVICE_SID", {default: ""});
 const TWILIO_SMS_FROM = defineString("TWILIO_SMS_FROM", {default: ""});
 const TWILIO_SMS_CONTENT_SID = defineString("TWILIO_SMS_CONTENT_SID", {default: ""});

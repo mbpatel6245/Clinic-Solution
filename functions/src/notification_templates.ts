@@ -41,8 +41,8 @@ export function validateTemplate(template: MessageTemplate): void {
   if (item.required.some((name) => ![...template.body.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].some((m) => m[1] === name))) {
     throw new ProviderError("Template is missing a required message placeholder", false);
   }
-  if (template.event === "password_reset" && template.channel === "email" && !template.enabled) {
-    throw new ProviderError("Password reset email must remain enabled", false);
+  if ((template.event === "password_reset" || template.event === "email_verification") && template.channel === "email" && !template.enabled) {
+    throw new ProviderError("Account emails must remain enabled", false);
   }
 }
 export function renderText(text: string, variables: Record<string, string>): string {
