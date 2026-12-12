@@ -15,7 +15,6 @@ import '../../core/constants/locale_key.dart';
 import '../../main.dart';
 import '../views/forgot/forgot_password_screen.dart';
 import '../views/home/home_screen.dart';
-import '../views/home/appointment/tab_appointments.dart';
 import '../views/login/login_screen.dart';
 import '../views/register/register_screen.dart';
 import 'initial_location.dart';
@@ -136,8 +135,8 @@ final GoRouter router = GoRouter(
     ),
     GoRoute(
       path: '/${Constants.navAppointment}',
-      pageBuilder: (context, state) =>
-          _page(state, const PatientAppointmentScreen()),
+      // Patients choose the clinic (and optionally the doctor) first.
+      redirect: (context, state) => '/find',
     ),
   ],
 );

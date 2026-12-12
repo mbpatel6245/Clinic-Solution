@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {validatePublicBooking} from "./public_booking.js";
+import {publicDoctor, validatePublicBooking} from "./public_booking.js";
 
 const now = Date.parse("2026-12-10T10:00:00Z");
 const valid = {
@@ -50,4 +50,22 @@ test("falls back to English for unsupported languages and strips control charact
   const booking = validatePublicBooking({...valid, locale: "xx", reason: "a\u0007b"}, now);
   assert.equal(booking.locale, "en");
   assert.equal(booking.reason, "a b");
+});
+
+test("public booking keeps a chosen doctor only with a clinic", () => {
+  const base = {patientName: "Asha", phone: "+919876543210", scheduledAt: new Date(now + 86_400_000).toISOString()};
+  const booking = validatePublicBooking({...base, clinicId: "c1", doctorId: "d1"}, now);
+  assert.equal(booking.clinic_id, "c1");
+  assert.equal(booking.doctor_id, "d1");
+  assert.equal(validatePublicBooking({...base, clinicId: "c1"}, now).doctor_id, "");
+  assert.throws(() => validatePublicBooking({...base, doctorId: "d1"}, now), /clinic first/);
+  assert.throws(() => validatePublicBooking({...base, clinicId: "c1", doctorId: "bad id"}, now), /Unknown doctor/);
+});
+
+test("public booking accepts only doctors listed on the clinic page", () => {
+  const page = {doctors: [{id: "d1", name: "Dr Mehta", specialty: "Skin"}]};
+  assert.equal(publicDoctor(page, ""), null);
+  assert.deepEqual(publicDoctor(page, "d1"), {id: "d1", name: "Dr Mehta"});
+  assert.throws(() => publicDoctor(page, "d2"), /Choose a doctor/);
+  assert.throws(() => publicDoctor(undefined, "d1"), /Choose a doctor/);
 });

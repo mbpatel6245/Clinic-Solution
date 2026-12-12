@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 class ResponsiveTextUtil {
   // Static method to get a responsive font size based on screen size and platform
   static double getResponsiveFontSize(
-      BuildContext context, {
-        double baseFontSize = 14.0,
-      }) {
+    BuildContext context, {
+    double baseFontSize = 14.0,
+  }) {
     // Fetch screen dimensions
     double deviceWidth = MediaQuery.of(context).size.width;
     double deviceHeight = MediaQuery.of(context).size.height;
@@ -26,11 +26,11 @@ class ResponsiveTextUtil {
     switch (platform) {
       case TargetPlatform.android:
       case TargetPlatform.iOS:
-        return 1.20;  // Keep font size as is on mobile platforms
+        return 1.20; // Keep font size as is on mobile platforms
       case TargetPlatform.windows:
       case TargetPlatform.macOS:
       case TargetPlatform.linux:
-        return 0.7;  // Slightly larger for desktop platforms
+        return 0.7; // Slightly larger for desktop platforms
       case TargetPlatform.fuchsia:
       default:
         return 1.0;

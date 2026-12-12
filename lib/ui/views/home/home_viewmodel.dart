@@ -6,11 +6,13 @@ import '../../../services/firestore_services.dart';
 import '../../../services/local/secure_data_viewmodel.dart';
 
 class HomeViewModel with ChangeNotifier {
- // HomeViewModel(SecureDataViewModel read);
-  final SecureDataViewModel _secureDataViewModel;  // Inject SecureDataViewModel
+  // HomeViewModel(SecureDataViewModel read);
+  final SecureDataViewModel _secureDataViewModel; // Inject SecureDataViewModel
 
- HomeViewModel(this._secureDataViewModel);  // Constructor to pass in SecureDataViewModel
- // bool _isUserLoaded = false;
+  HomeViewModel(
+    this._secureDataViewModel,
+  ); // Constructor to pass in SecureDataViewModel
+  // bool _isUserLoaded = false;
   /*Future<void> loadUser(User user) async {
     if (_isUserLoaded) return;
 
@@ -19,5 +21,4 @@ class HomeViewModel with ChangeNotifier {
     _isUserLoaded = true;
     notifyListeners();  // Notify UI to update the data
   }*/
-
 }

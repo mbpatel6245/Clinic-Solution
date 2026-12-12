@@ -97,8 +97,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       context.read<FirebaseFireStore>().activeClinicId == _clinicId &&
       context.read<SessionController>().can(AppFeature.createPrescription) &&
       (!AppBackend.isConfigured ||
-          (_userId != null &&
-              ClinicAuth.instance.currentUser?.uid == _userId));
+          (_userId != null && ClinicAuth.instance.currentUser?.uid == _userId));
 
   Map<String, TextEditingController> get _draftFields => {
     'firstName': _firstName,

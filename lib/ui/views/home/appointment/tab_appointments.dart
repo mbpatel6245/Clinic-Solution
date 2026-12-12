@@ -1,89 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:intl/intl.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
-import '../../../../core/constants/locale_key.dart';
 import '../../../../core/platform/app_check_setup.dart';
 import '../../../../core/platform/public_booking_client.dart';
+import '../../../../features/public_site/data/public_clinic_repository.dart';
+import '../../../../l10n/ui_text.dart';
 import '../revamp/appointment_booking.dart';
-
-class PatientAppointmentScreen extends StatefulWidget {
-  const PatientAppointmentScreen({super.key});
-
-  @override
-  State<PatientAppointmentScreen> createState() =>
-      _PatientAppointmentScreenState();
-}
-
-class _PatientAppointmentScreenState extends State<PatientAppointmentScreen> {
-  bool _booked = false;
-
-  Future<void> _book() async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _AppointmentForm(),
-    );
-    if (saved == true && mounted) setState(() => _booked = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.appTitle),
-        leading: IconButton(
-          onPressed: () => context.go('/${Constants.navLogin}'),
-          icon: const Icon(Icons.arrow_back),
-        ),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _booked
-                          ? Icons.event_available_outlined
-                          : Icons.calendar_month_outlined,
-                      size: 72,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      _booked
-                          ? strings.appointmentBooked
-                          : strings.bookAppointment,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: _book,
-                      icon: Icon(_booked ? Icons.add : Icons.arrow_forward),
-                      label: Text(strings.bookAppointment),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class TabAppointments extends StatefulWidget {
   const TabAppointments({
@@ -323,6 +250,7 @@ class _AppointmentCard extends StatelessWidget {
           child: Text(
             [
               '$date, $time',
+              appointment.practitionerName,
               appointment.phone,
               appointment.reason,
             ].where((value) => value.isNotEmpty).join(' • '),
@@ -392,16 +320,26 @@ class _AppointmentCard extends StatelessWidget {
 Future<bool?> showPublicBookingForm(
   BuildContext context, {
   required String clinicId,
+  List<PublicDoctor> doctors = const [],
 }) => showDialog<bool>(
   context: context,
-  builder: (_) => _AppointmentForm(publicClinicId: clinicId),
+  builder: (_) =>
+      _AppointmentForm(publicClinicId: clinicId, publicDoctors: doctors),
 );
 
 class _AppointmentForm extends StatefulWidget {
-  const _AppointmentForm({this.appointment, this.publicClinicId = ''});
+  const _AppointmentForm({
+    this.appointment,
+    this.publicClinicId = '',
+    this.publicDoctors = const [],
+  });
 
   final AppointmentModel? appointment;
   final String publicClinicId;
+
+  /// Doctors listed on the clinic's public page. The patient may pick one;
+  /// "Any doctor" leaves the choice to reception.
+  final List<PublicDoctor> publicDoctors;
 
   @override
   State<_AppointmentForm> createState() => _AppointmentFormState();
@@ -417,6 +355,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
   late final TextEditingController _notes;
   late DateTime _date;
   late TimeOfDay _time;
+  String _doctorId = '';
   bool _saving = false;
 
   @override
@@ -473,12 +412,26 @@ class _AppointmentFormState extends State<_AppointmentForm> {
             ClinicAuth.instance.currentUser?.uid ??
             '',
         createdAt: widget.appointment?.createdAt,
+        // Editing date, time or contact details must not drop what the
+        // form does not show: fees, payments, the doctor and arrival.
+        doctorFee: widget.appointment?.doctorFee ?? 0,
+        clinicFee: widget.appointment?.clinicFee ?? 0,
+        amountPaid: widget.appointment?.amountPaid ?? 0,
+        practitionerId: widget.appointment?.practitionerId ?? '',
+        practitionerName: widget.appointment?.practitionerName ?? '',
+        durationMinutes: widget.appointment?.durationMinutes ?? 15,
+        arrivalAt: widget.appointment?.arrivalAt,
+        arrivalBy: widget.appointment?.arrivalBy ?? '',
       );
       if (ClinicAuth.instance.currentUser == null ||
           widget.publicClinicId.isNotEmpty) {
         final client = PublicBookingClient(appCheckToken: AppCheckSetup.token);
         try {
-          await client.submit(appointment, clinicId: widget.publicClinicId);
+          await client.submit(
+            appointment,
+            clinicId: widget.publicClinicId,
+            doctorId: _doctorId,
+          );
         } finally {
           client.close();
         }
@@ -552,6 +505,36 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                   onChanged: (value) =>
                       setState(() => _notificationConsent = value ?? false),
                 ),
+                if (widget.publicClinicId.isNotEmpty &&
+                    widget.publicDoctors.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('public-booking-doctor'),
+                    initialValue: _doctorId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: context.tr('public', 'preferredDoctor'),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(context.tr('public', 'anyDoctor')),
+                      ),
+                      for (final d in widget.publicDoctors)
+                        DropdownMenuItem(
+                          value: d.id,
+                          child: Text(
+                            d.specialty.isEmpty
+                                ? d.name
+                                : '${d.name} · ${d.specialty}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _doctorId = value ?? ''),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Row(
                   children: [

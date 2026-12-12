@@ -12,19 +12,25 @@
 import 'package:clinic_solution/main.dart';
 import 'package:flutter/material.dart';
 
-
 // This is where the magic happens.
 // This functions are responsible to make UI responsive across all the mobile devices.
 
-Size size = View.of(navigatorKey.currentContext!).physicalSize /
+Size size =
+    View.of(navigatorKey.currentContext!).physicalSize /
     View.of(navigatorKey.currentContext!).devicePixelRatio;
 
 // Caution! If you think these are static values and are used to build a static UI,  you mustn’t.
 // These are the Viewport values of your Figma Design.
 // These are used in the code as a reference to create your UI Responsively.
-num SCREEN_DESIGN_WIDTH = (MediaQuery.of(navigatorKey.currentContext!).size.width );
-num SCREEN_DESIGN_HEIGHT = (MediaQuery.of(navigatorKey.currentContext!).size.height );
-num FIGMA_DESIGN_STATUS_BAR = MediaQuery.of(navigatorKey.currentContext!).viewPadding.top;
+num SCREEN_DESIGN_WIDTH = (MediaQuery.of(
+  navigatorKey.currentContext!,
+).size.width);
+num SCREEN_DESIGN_HEIGHT = (MediaQuery.of(
+  navigatorKey.currentContext!,
+).size.height);
+num FIGMA_DESIGN_STATUS_BAR = MediaQuery.of(
+  navigatorKey.currentContext!,
+).viewPadding.top;
 
 ///This method is used to get device viewport width.
 get width {
@@ -33,11 +39,12 @@ get width {
 
 ///This method is used to get device viewport height.
 get height {
-  num statusBar =
-      MediaQueryData.fromView(View.of(navigatorKey.currentContext!)).viewPadding.top;
-  num bottomBar = MediaQueryData.fromView(View.of(navigatorKey.currentContext!))
-      .viewPadding
-      .bottom;
+  num statusBar = MediaQueryData.fromView(
+    View.of(navigatorKey.currentContext!),
+  ).viewPadding.top;
+  num bottomBar = MediaQueryData.fromView(
+    View.of(navigatorKey.currentContext!),
+  ).viewPadding.bottom;
   num screenHeight = size.height - statusBar - bottomBar;
   return screenHeight;
 }
@@ -117,18 +124,10 @@ EdgeInsetsGeometry getMarginOrPadding({
     bottom = all;
   }
   return EdgeInsets.only(
-    left: getHorizontalSize(
-      left ?? 0,
-    ),
-    top: getVerticalSize(
-      top ?? 0,
-    ),
-    right: getHorizontalSize(
-      right ?? 0,
-    ),
-    bottom: getVerticalSize(
-      bottom ?? 0,
-    ),
+    left: getHorizontalSize(left ?? 0),
+    top: getVerticalSize(top ?? 0),
+    right: getHorizontalSize(right ?? 0),
+    bottom: getVerticalSize(bottom ?? 0),
   );
 }
 
@@ -142,6 +141,7 @@ bool isTabletOrDesktop(BuildContext context) {
       screenWidth >= 600 && orientation == Orientation.landscape;
   return isTabletOrDesktop;
 }
+
 /// The function calculates the size of a given text with a specified text style.
 ///
 /// Args:

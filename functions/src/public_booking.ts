@@ -3,7 +3,10 @@ import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {logger} from "firebase-functions";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 
-/** Clinic that receives anonymous bookings from the public `/appointment` page. */
+/**
+ * Legacy single-clinic install. Only older app builds send bookings without a
+ * clinic; current builds send patients to clinic search first.
+ */
 export const PUBLIC_BOOKING_CLINIC = "default-clinic";
 const LOCALES = new Set(["en", "hi", "gu", "mr", "bn", "ta", "te", "kn", "ml", "pa", "or", "as"]);
 const MAX_DAYS_AHEAD = 90;
@@ -20,6 +23,8 @@ export interface PublicBookingRequest {
   notes: string;
   /** Published clinic to book with; empty means the default clinic. */
   clinic_id: string;
+  /** Doctor the patient prefers, from the clinic's public page; empty means any. */
+  doctor_id: string;
 }
 
 function text(value: unknown, field: string, max: number, required = false): string {
@@ -33,12 +38,22 @@ function text(value: unknown, field: string, max: number, required = false): str
   return cleaned;
 }
 
-function clinicId(value: unknown): string {
+function documentId(value: unknown, error: string): string {
   if (value === undefined || value === null || value === "") return "";
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
-    throw new HttpsError("invalid-argument", "Unknown clinic");
+    throw new HttpsError("invalid-argument", error);
   }
   return value;
+}
+
+/** The chosen doctor, if any, as listed on the clinic's published page. */
+export function publicDoctor(page: Record<string, unknown> | undefined, doctorId: string):
+    {id: string; name: string} | null {
+  if (!doctorId) return null;
+  const doctors = Array.isArray(page?.doctors) ? page.doctors as Record<string, unknown>[] : [];
+  const match = doctors.find((d) => d && d.id === doctorId);
+  if (!match) throw new HttpsError("invalid-argument", "Choose a doctor from this clinic");
+  return {id: doctorId, name: String(match.name ?? "").slice(0, 80)};
 }
 
 /** Validates and normalises an anonymous booking. Pure, so it is unit tested without Firebase. */
@@ -47,7 +62,7 @@ export function validatePublicBooking(input: unknown, now: number): PublicBookin
     throw new HttpsError("invalid-argument", "Booking details are required");
   }
   const data = input as Record<string, unknown>;
-  const allowed = new Set(["patientName", "phone", "email", "notificationConsent", "locale", "scheduledAt", "reason", "notes", "clinicId"]);
+  const allowed = new Set(["patientName", "phone", "email", "notificationConsent", "locale", "scheduledAt", "reason", "notes", "clinicId", "doctorId"]);
   const unknown = Object.keys(data).filter((key) => !allowed.has(key));
   if (unknown.length) throw new HttpsError("invalid-argument", "Unexpected booking fields");
 
@@ -59,6 +74,9 @@ export function validatePublicBooking(input: unknown, now: number): PublicBookin
     throw new HttpsError("invalid-argument", "Enter a valid email address");
   }
   const consent = data.notificationConsent === true;
+  const clinicId = documentId(data.clinicId, "Unknown clinic");
+  const doctorId = documentId(data.doctorId, "Unknown doctor");
+  if (doctorId && !clinicId) throw new HttpsError("invalid-argument", "Choose a clinic first");
   const locale = text(data.locale, "Language", 5) || "en";
   const scheduled = typeof data.scheduledAt === "string" ? Date.parse(data.scheduledAt) : NaN;
   if (!Number.isFinite(scheduled)) throw new HttpsError("invalid-argument", "Choose an appointment time");
@@ -75,7 +93,8 @@ export function validatePublicBooking(input: unknown, now: number): PublicBookin
     scheduled_at_ms: scheduled,
     reason: text(data.reason, "Reason", 300),
     notes: text(data.notes, "Notes", 500),
-    clinic_id: clinicId(data.clinicId),
+    clinic_id: clinicId,
+    doctor_id: doctorId,
   };
 }
 
@@ -128,9 +147,11 @@ export const submitPublicBooking = onCall(
       const expires = Timestamp.fromMillis(now + 2 * 86_400_000);
       transaction.set(ipRef, {count: ipCount + 1, last_at: now, expires_at: expires});
       transaction.set(phoneRef, {count: phoneCount + 1, last_at: now, expires_at: expires});
-      const {scheduled_at_ms: scheduledAt, clinic_id: _clinic, ...fields} = booking;
+      const doctor = page ? publicDoctor(page.data(), booking.doctor_id) : null;
+      const {scheduled_at_ms: scheduledAt, clinic_id: _clinic, doctor_id: _doctor, ...fields} = booking;
       transaction.create(appointment, {
         ...fields,
+        ...(doctor ? {practitioner_id: doctor.id, practitioner_name: doctor.name, preferred_by_patient: true} : {}),
         patient_id: "",
         patient_name_search: fields.patient_name.toLowerCase(),
         scheduled_at: Timestamp.fromMillis(scheduledAt),

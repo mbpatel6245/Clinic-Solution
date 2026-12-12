@@ -2,6 +2,9 @@ import 'package:clinic_solution/features/public_site/data/public_clinic_reposito
 import 'package:clinic_solution/features/public_site/presentation/clinic_page_publisher.dart';
 import 'package:clinic_solution/core/platform/public_booking_client.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
+import 'package:clinic_solution/l10n/generated/app_localizations.dart';
+import 'package:clinic_solution/ui/views/home/appointment/tab_appointments.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -43,6 +46,51 @@ void main() {
       PublicBookingClient.payload(visit, clinicId: 'c1')['clinicId'],
       'c1',
     );
+    expect(
+      PublicBookingClient.payload(
+        visit,
+        clinicId: 'c1',
+        doctorId: 'd1',
+      )['doctorId'],
+      'd1',
+    );
+    // A doctor is never sent without its clinic.
+    expect(
+      PublicBookingClient.payload(
+        visit,
+        doctorId: 'd1',
+      ).containsKey('doctorId'),
+      isFalse,
+    );
+  });
+
+  testWidgets('clinic booking offers its doctors, any doctor by default', (
+    tester,
+  ) async {
+    final clinic = PublicClinic.fromMap(page, 'c1');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showPublicBookingForm(
+              context,
+              clinicId: clinic.id,
+              doctors: clinic.doctors,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preferred doctor'), findsOneWidget);
+    expect(find.text('Any available doctor'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('public-booking-doctor')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dr Mehta · Paediatrics'), findsWidgets);
   });
 
   test('publisher reports problems from a refused publish', () async {

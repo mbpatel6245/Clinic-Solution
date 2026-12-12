@@ -47,8 +47,7 @@ class _PrescriptionPreviewScreenState extends State<PrescriptionPreviewScreen> {
             AppFeature.createPrescription,
           )) &&
       (!AppBackend.isConfigured ||
-          (_userId != null &&
-              ClinicAuth.instance.currentUser?.uid == _userId));
+          (_userId != null && ClinicAuth.instance.currentUser?.uid == _userId));
   late Future<(ClinicProfile, PrescriptionPrintSettings)> _context;
   @override
   void initState() {

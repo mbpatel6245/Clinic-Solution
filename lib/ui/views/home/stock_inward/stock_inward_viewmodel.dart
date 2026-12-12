@@ -39,7 +39,13 @@ class StockInwardViewmodel with ChangeNotifier {
 
   // List of roles for the dropdown
   final List<String> visibilityList = [Constants.show, Constants.hide];
-  final List<String> formTypeList = [ Constants.tablets,Constants.syrup, Constants.capsule, Constants.powder, Constants.others];
+  final List<String> formTypeList = [
+    Constants.tablets,
+    Constants.syrup,
+    Constants.capsule,
+    Constants.powder,
+    Constants.others,
+  ];
 
   final Stream<QuerySnapshot> stockStream = ClinicStore.instance
       .collection(FirebaseFireStore.pathStock)
@@ -64,12 +70,14 @@ class StockInwardViewmodel with ChangeNotifier {
   }
 
   String getPowerOfSizeJsonData(
-      List<TextEditingController> powerOfSizeContentListOfController,
-      List<TextEditingController> powerOfSizeListController) {
+    List<TextEditingController> powerOfSizeContentListOfController,
+    List<TextEditingController> powerOfSizeListController,
+  ) {
     if (powerOfSizeContentListOfController.length !=
         powerOfSizeListController.length) {
       print(
-          "Error: Both list for Power of size must have the same number of items.");
+        "Error: Both list for Power of size must have the same number of items.",
+      );
       return "";
     }
 
@@ -79,47 +87,48 @@ class StockInwardViewmodel with ChangeNotifier {
       String contentName = powerOfSizeListController[i].text;
       String size = powerOfSizeContentListOfController[i].text;
 
-      jsonList.add({
-        "contentName": contentName,
-        "size": size,
-      });
+      jsonList.add({"contentName": contentName, "size": size});
     }
 
     return jsonEncode(jsonList);
   }
 
-  Future<void> updateStockData(String typeOfStock, String docId,
-      Function successCallback, Function errorCallback) async {
+  Future<void> updateStockData(
+    String typeOfStock,
+    String docId,
+    Function successCallback,
+    Function errorCallback,
+  ) async {
     try {
       await _fireStoreService.updateStock(
-          StockModel(
-              typeOfStock: typeOfStock,
-              billNumber: billNoCnt.text,
-              shortName: shortNameCnt.text,
-              manufacturerName: manufacturerCnt.text,
-              expiryDate: expiryDateController.text,
-              visibility: stockVisibility,
-              minimumAvailability: minAvailCnt.text,
-              maximumAvailability: maxAvailCnt.text,
-              nearestDurationDay: nearestDurationDayController.text,
-              brandName: brandNameCnt.text,
-              purchasingPerson: purchasePersonCnt.text,
-              containsMedicine: containsMedicineCnt.text,
-              dateOfPurchase: dateOfPurchaseController.text,
-              quantityMedicine: quntMedicineCnt.text,
-              quantityBox: quntBoxCnt.text,
-              quantityTablets: quntTabletCnt.text,
-              formType: typeOfForm,
-              colorOfContent: colorContentCnt.text,
-              posContentSize:
-                  getListOfTextEditController(posSizeListController),
-              posContentName:
-                  getListOfTextEditController(posNameListController),
-              rateOfPurchase: ratePurchaseCnt.text,
-              mrp: mrpCnt.text),
-          docId,
-          successCallback,
-          errorCallback);
+        StockModel(
+          typeOfStock: typeOfStock,
+          billNumber: billNoCnt.text,
+          shortName: shortNameCnt.text,
+          manufacturerName: manufacturerCnt.text,
+          expiryDate: expiryDateController.text,
+          visibility: stockVisibility,
+          minimumAvailability: minAvailCnt.text,
+          maximumAvailability: maxAvailCnt.text,
+          nearestDurationDay: nearestDurationDayController.text,
+          brandName: brandNameCnt.text,
+          purchasingPerson: purchasePersonCnt.text,
+          containsMedicine: containsMedicineCnt.text,
+          dateOfPurchase: dateOfPurchaseController.text,
+          quantityMedicine: quntMedicineCnt.text,
+          quantityBox: quntBoxCnt.text,
+          quantityTablets: quntTabletCnt.text,
+          formType: typeOfForm,
+          colorOfContent: colorContentCnt.text,
+          posContentSize: getListOfTextEditController(posSizeListController),
+          posContentName: getListOfTextEditController(posNameListController),
+          rateOfPurchase: ratePurchaseCnt.text,
+          mrp: mrpCnt.text,
+        ),
+        docId,
+        successCallback,
+        errorCallback,
+      );
       clearData();
       clearPowerOfSize();
     } catch (e, stack) {
@@ -128,37 +137,40 @@ class StockInwardViewmodel with ChangeNotifier {
     }
   }
 
-  Future<void> addNewStockData(String typeOfStock, Function successCallback,
-      Function errorCallback) async {
+  Future<void> addNewStockData(
+    String typeOfStock,
+    Function successCallback,
+    Function errorCallback,
+  ) async {
     try {
       await _fireStoreService.addNewStock(
-          StockModel(
-              typeOfStock: typeOfStock,
-              billNumber: billNoCnt.text,
-              shortName: shortNameCnt.text,
-              manufacturerName: manufacturerCnt.text,
-              expiryDate: expiryDateController.text,
-              visibility: stockVisibility,
-              minimumAvailability: minAvailCnt.text,
-              maximumAvailability: maxAvailCnt.text,
-              nearestDurationDay: nearestDurationDayController.text,
-              brandName: brandNameCnt.text,
-              purchasingPerson: purchasePersonCnt.text,
-              containsMedicine: containsMedicineCnt.text,
-              dateOfPurchase: dateOfPurchaseController.text,
-              quantityMedicine: quntMedicineCnt.text,
-              quantityBox: quntBoxCnt.text,
-              quantityTablets: quntTabletCnt.text,
-              formType: typeOfForm,
-              colorOfContent: colorContentCnt.text,
-              posContentSize:
-                  getListOfTextEditController(posSizeListController),
-              posContentName:
-                  getListOfTextEditController(posNameListController),
-              rateOfPurchase: ratePurchaseCnt.text,
-              mrp: mrpCnt.text),
-          successCallback,
-          errorCallback);
+        StockModel(
+          typeOfStock: typeOfStock,
+          billNumber: billNoCnt.text,
+          shortName: shortNameCnt.text,
+          manufacturerName: manufacturerCnt.text,
+          expiryDate: expiryDateController.text,
+          visibility: stockVisibility,
+          minimumAvailability: minAvailCnt.text,
+          maximumAvailability: maxAvailCnt.text,
+          nearestDurationDay: nearestDurationDayController.text,
+          brandName: brandNameCnt.text,
+          purchasingPerson: purchasePersonCnt.text,
+          containsMedicine: containsMedicineCnt.text,
+          dateOfPurchase: dateOfPurchaseController.text,
+          quantityMedicine: quntMedicineCnt.text,
+          quantityBox: quntBoxCnt.text,
+          quantityTablets: quntTabletCnt.text,
+          formType: typeOfForm,
+          colorOfContent: colorContentCnt.text,
+          posContentSize: getListOfTextEditController(posSizeListController),
+          posContentName: getListOfTextEditController(posNameListController),
+          rateOfPurchase: ratePurchaseCnt.text,
+          mrp: mrpCnt.text,
+        ),
+        successCallback,
+        errorCallback,
+      );
       clearData();
       clearPowerOfSize();
     } catch (e) {
@@ -223,7 +235,9 @@ class StockInwardViewmodel with ChangeNotifier {
   }
 
   Future<void> selectDate(
-      BuildContext context, TextEditingController controller) async {
+    BuildContext context,
+    TextEditingController controller,
+  ) async {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
