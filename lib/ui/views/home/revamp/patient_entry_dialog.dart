@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../l10n/ui_text.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../data/datasources/patient_intake.dart';
@@ -122,6 +123,25 @@ class PatientEntryDialog extends StatefulWidget {
 }
 
 class _PatientEntryDialogState extends State<PatientEntryDialog> {
+  Widget _sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          text,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Divider(height: 1),
+      ],
+    ),
+  );
+
   int _draftRevision = 0;
   final _form = GlobalKey<FormState>();
   final _existingPanel = GlobalKey();
@@ -415,7 +435,11 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
       controller: controller,
       enabled: !_busy,
       keyboardType: type,
-      decoration: InputDecoration(labelText: label, hintText: hint),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
       validator: validate,
     );
     String? required(String? value) =>
@@ -426,6 +450,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children:
             [
+                  _sectionTitle(context.tr('register', 'personalContact')),
                   field(_name, '${s.patientName} *', validate: required),
                   field(
                     _email,
@@ -487,6 +512,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                         ? null
                         : l.text('invalidAbha'),
                   ),
+                  _sectionTitle(context.tr('register', 'ageSex')),
                   Text(s.age),
                   Wrap(
                     spacing: 4,
@@ -583,6 +609,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                         ? null
                         : (value) => setState(() => _gender = value ?? ''),
                   ),
+                  _sectionTitle(context.tr('register', 'healthHistory')),
                   Text(l.text('allergies')),
                   Wrap(
                     spacing: 6,
@@ -647,6 +674,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                         ),
                       ],
                     ),
+                  _sectionTitle(context.tr('register', 'consent')),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l.text('consent')),
@@ -893,11 +921,11 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: 640,
+                maxWidth: 720,
                 maxHeight: size.height * .92,
               ),
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -906,8 +934,11 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                         Expanded(
                           child: Text(
                             _booking ? s.bookAppointment : l.text('addPatient'),
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         IconButton(
