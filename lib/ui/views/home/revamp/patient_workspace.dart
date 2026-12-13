@@ -85,6 +85,21 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
             ? TabNewPrescription(
                 initialPatient: widget.patient,
                 sourceClinicId: _clinic,
+                practitionerName: session.displayName,
+                history:
+                    (snapshot.data ?? const <PrescriptionModel>[])
+                        .where(
+                          (v) =>
+                              widget.patient.id.isNotEmpty &&
+                              v.patient.id == widget.patient.id,
+                        )
+                        .toList()
+                      ..sort(
+                        (a, b) => (b.visitDate ?? b.createdAt ?? DateTime(1970))
+                            .compareTo(
+                              a.visitDate ?? a.createdAt ?? DateTime(1970),
+                            ),
+                      ),
               )
             : null,
         treatment: session.can(AppFeature.treatmentPlans)
