@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../l10n/app_languages.dart';
+import 'app_theme.dart';
 
 /// Figma tokens: opt-in until a feature completes its visual migration.
 abstract final class UviloTheme {
-  static const primary = Color(0xFF007C83);
-  static const ink = Color(0xFF1F3A3D);
-  static const muted = Color(0xFF536D72);
-  static const canvas = Color(0xFFF4FBFB);
-  static const border = Color(0xFFB9DDE0);
-  static const soft = Color(0xFFE5F3F4);
+  static const primary = AppColors.primary;
+  static const ink = AppColors.ink;
+  static const muted = AppColors.inkMuted;
+  static const canvas = AppColors.canvas;
+  static const border = AppColors.line;
+  static const soft = AppColors.soft;
   static ThemeData get light {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(8),
@@ -16,7 +17,7 @@ abstract final class UviloTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Inter',
-      fontFamilyFallback: ['Noto Sans', ...AppLanguages.fallbackFamilies],
+      fontFamilyFallback: AppLanguages.fallbackFamilies,
       colorScheme: ColorScheme.fromSeed(seedColor: primary).copyWith(
         primary: primary,
         onPrimary: Colors.white,
