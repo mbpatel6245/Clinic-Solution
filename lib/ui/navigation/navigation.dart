@@ -6,6 +6,7 @@ import '../../services/session_controller.dart';
 import 'package:provider/provider.dart';
 import '../../features/account/presentation/email_action_screen.dart';
 import '../../features/public_site/presentation/public_clinic_screens.dart';
+import '../../features/public_site/presentation/system_pages.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,10 +24,22 @@ NoTransitionPage<void> _page(GoRouterState state, Widget child) {
   return NoTransitionPage<void>(key: state.pageKey, child: child);
 }
 
+final _knownTopLevel = <String>{
+  '',
+  Constants.navLogin,
+  'staff',
+  Constants.navRegister,
+  Constants.navForgot,
+  Constants.navHome,
+  Constants.navAppointment,
+  'account-security',
+};
+
 final GoRouter router = GoRouter(
   navigatorKey: navigatorKey,
   initialLocation: initialClinicLocation(web: kIsWeb, uri: Uri.base),
   overridePlatformDefaultLocation: kIsWeb,
+  errorPageBuilder: (context, state) => _page(state, const NotFoundScreen()),
   redirect: (context, state) {
     final isLoggedIn = ClinicAuth.instance.currentUser != null;
     final isAuthenticationRoute = <String>{
@@ -44,8 +57,14 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/privacy' ||
         state.matchedLocation == '/terms' ||
         state.matchedLocation == '/refunds' ||
+        state.matchedLocation == '/contact' ||
         state.matchedLocation.startsWith('/c/');
     if (isPublicRoute) return null;
+    // An unknown address shows the public "page not found" page to
+    // everyone; it never reveals anything private.
+    if (!_knownTopLevel.contains(state.uri.pathSegments.firstOrNull ?? '')) {
+      return null;
+    }
 
     if (!isLoggedIn && !isAuthenticationRoute) {
       return '/${Constants.navLogin}';
@@ -121,6 +140,10 @@ final GoRouter router = GoRouter(
           },
         ),
       ),
+    ),
+    GoRoute(
+      path: '/contact',
+      pageBuilder: (context, state) => _page(state, const ContactScreen()),
     ),
     GoRoute(
       path: '/find',

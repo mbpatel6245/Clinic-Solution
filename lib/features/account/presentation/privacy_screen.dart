@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/app_theme.dart';
+import '../../../ui/widgets/app_design.dart';
+import '../../public_site/presentation/system_pages.dart';
 import 'email_action_screen.dart';
 
 /// The company that provides Uvilo.
@@ -268,38 +270,44 @@ class LegalScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(accountText(context, titleKey)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/login'),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+    return PublicShell(
+      maxWidth: 820,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppPageHeading(
+            title: accountText(context, titleKey),
+            introduction:
+                'Uvilo by $companyLegalName · Last updated $legalUpdated',
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Uvilo by $companyLegalName · Last updated $legalUpdated',
-                  style: theme.bodySmall,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                for (final (title, body) in sections) ...[
-                  Text(title, style: theme.titleMedium),
+                for (final (i, (title, body)) in sections.indexed) ...[
+                  if (i > 0) const Divider(height: AppSpacing.xl),
+                  Text(
+                    title,
+                    style: theme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.xs),
-                  SelectableText(body),
-                  const SizedBox(height: AppSpacing.md),
+                  SelectableText(body, style: theme.bodyMedium),
                 ],
-                const LegalLinks(),
               ],
             ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          const LegalLinks(),
+        ],
       ),
     );
   }
