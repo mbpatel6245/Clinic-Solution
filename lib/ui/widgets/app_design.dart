@@ -295,46 +295,65 @@ class WorkspaceTabs extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final List<IconData>? icons;
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final (index, label) in labels.indexed)
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Semantics(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.line)),
+    ),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (index, label) in labels.indexed)
+            Semantics(
               selected: index == selected,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: index == selected
-                      ? AppColors.primary
-                      : AppColors.inkMuted,
-                  backgroundColor: index == selected
-                      ? AppColors.soft
-                      : Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              button: true,
+              child: InkWell(
+                onTap: () => onSelected(index),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(2, 14, 2, 12),
+                  margin: const EdgeInsets.only(right: 26),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        width: 2,
+                        color: index == selected
+                            ? AppColors.primary
+                            : Colors.transparent,
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                ),
-                onPressed: () => onSelected(index),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icons != null) ...[
-                      Icon(icons![index], size: 18),
-                      const SizedBox(width: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icons != null) ...[
+                        Icon(
+                          icons![index],
+                          size: 16,
+                          color: index == selected
+                              ? AppColors.primary
+                              : AppColors.inkMuted,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: index == selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: index == selected
+                              ? AppColors.primary
+                              : AppColors.inkMuted,
+                        ),
+                      ),
                     ],
-                    Text(label),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }

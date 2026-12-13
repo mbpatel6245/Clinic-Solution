@@ -71,3 +71,52 @@ List<AppointmentModel> reviewAppointments() {
       ),
   ];
 }
+
+/// Three synthetic visits for the first review patient, newest first.
+List<PrescriptionModel> reviewVisits() {
+  final patient = reviewPatients().first;
+  return [
+    PrescriptionModel(
+      id: 'rx-3',
+      patient: patient,
+      diagnoses: const ['Type 2 diabetes mellitus', 'Essential hypertension'],
+      complaints: 'Routine review, occasional headaches',
+      vitals: 'BP 128/82, Pulse 76, Wt 78.4 kg, SpO2 98',
+      advice: 'Continue medicines, walk 30 minutes daily',
+      medicines: const [
+        MedicineLine(
+          name: 'Metformin 500 mg',
+          dosage: 'Tablet',
+          frequency: '1-0-1',
+          duration: '30 days',
+          instructions: 'After meals',
+        ),
+        MedicineLine(
+          name: 'Telmisartan 40 mg',
+          dosage: 'Tablet',
+          frequency: '1-0-0',
+          duration: '30 days',
+          instructions: 'Morning, before breakfast',
+        ),
+      ],
+      visitDate: reviewNow.subtract(const Duration(days: 4)),
+      followUpDate: reviewNow.add(const Duration(days: 26)),
+    ),
+    PrescriptionModel(
+      id: 'rx-2',
+      patient: patient,
+      diagnoses: const ['Acute pharyngitis'],
+      complaints: 'Sore throat for three days',
+      vitals: 'BP 132/84, Pulse 82, Temp 99.1',
+      advice: 'Warm saline gargles',
+      visitDate: reviewNow.subtract(const Duration(days: 52)),
+    ),
+    PrescriptionModel(
+      id: 'rx-1',
+      patient: patient,
+      diagnoses: const ['Type 2 diabetes mellitus'],
+      complaints: 'New patient assessment',
+      visitDate: reviewNow.subtract(const Duration(days: 140)),
+    ),
+  ];
+}

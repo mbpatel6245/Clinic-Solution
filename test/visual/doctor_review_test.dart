@@ -1,6 +1,4 @@
 import 'package:clinic_solution/core/auth/app_role.dart';
-import 'package:clinic_solution/data/datasources/clinical_models.dart';
-import 'package:clinic_solution/data/datasources/enterprise_models.dart';
 import 'package:clinic_solution/features/doctor/presentation/doctor_my_day.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
