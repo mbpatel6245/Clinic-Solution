@@ -200,6 +200,16 @@ class PaymentsRepository {
       .snapshots()
       .map((d) => d.exists ? ClinicSubscription.fromMap(d.data()!) : null);
 
+  /// Clinical records counted this month (UTC), as the server counts them.
+  Stream<int> usage([DateTime? now]) {
+    final d = (now ?? DateTime.now()).toUtc();
+    return _clinic
+        .collection('usage')
+        .doc('${d.year * 100 + d.month}')
+        .snapshots()
+        .map((s) => _int(s.data()?['clinical_records']));
+  }
+
   /// Returns the Razorpay checkout address for the chosen plan.
   Future<String> startPlan(String planCode) async =>
       '${(await _run({'action': 'startSubscription', 'planCode': planCode}))['url']}';

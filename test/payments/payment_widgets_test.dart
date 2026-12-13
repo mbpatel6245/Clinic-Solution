@@ -19,6 +19,8 @@ class _Repo extends PaymentsRepository {
   Stream<ClinicSubscription?> subscription() => sub.stream;
   @override
   Stream<List<BillingPlan>> plans() => planList.stream;
+  @override
+  Stream<int> usage([DateTime? now]) => Stream.value(63);
 }
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -195,7 +197,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('On the Free plan'), findsOneWidget);
     expect(
-      find.textContaining('100 records a month · Doctors: 1 · Staff accounts: 2'),
+      find.textContaining(
+        '100 records a month · Doctors: 1 · Staff accounts: 2',
+      ),
       findsOneWidget,
     );
     expect(find.text('Current plan'), findsOneWidget);

@@ -258,8 +258,45 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         _t(label).replaceAll('{count}', '${p.limits[key]}'),
   ];
 
-  String _price(BillingPlan p) =>
-      '${formatPaise(p.amountPaise)} / ${_t(p.interval == 'yearly' ? 'perYear' : 'perMonth')}';
+  String _price(BillingPlan p) {
+    final rupee = NumberFormat.simpleCurrency(
+      name: 'INR',
+      decimalDigits: p.amountPaise % 100 == 0 ? 0 : 2,
+    ).format(rupees(p.amountPaise));
+    if (p.isFree) return rupee;
+    return '$rupee / ${_t(p.interval == 'yearly' ? 'perYear' : 'perMonth')}';
+  }
+
+  late final Stream<int> _usage = _repo.usage();
+  String _interval = 'monthly';
+
+  bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) {
+    final paidActive = sub?.active == true;
+    if (plan.isFree) return !paidActive;
+    return paidActive && sub!.planCode == plan.code && !sub.cancelAtCycleEnd;
+  }
+
+  String _stateLine(ClinicSubscription? sub, List<BillingPlan> plans) {
+    final until = sub?.currentEnd == null
+        ? ''
+        : DateFormat.yMMMd().format(sub!.currentEnd!);
+    if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
+      if (plans.any((p) => p.isFree)) return _t('onFreePlan');
+      return sub == null || sub.status.isEmpty
+          ? _t('noPlan')
+          : '${sub.planName}: ${_t('planEnded')}';
+    }
+    if (sub.awaitingCheckout) {
+      return '${sub.planName}: ${_t('checkoutPending')}';
+    }
+    if (sub.cancelAtCycleEnd) return '${sub.planName}: ${_t('endsOn')} $until';
+    if (sub.status == 'pending') {
+      return '${sub.planName}: ${_t('renewalFailed')}';
+    }
+    return until.isEmpty
+        ? '${sub.planName}: ${_t('planActive')}'
+        : '${sub.planName}: ${_t('renewsOn')} $until';
+  }
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<BillingPlan>>(
@@ -268,37 +305,37 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       stream: _subscription,
       builder: (context, subSnap) {
         final sub = subSnap.data;
-        final until = sub?.currentEnd == null
-            ? ''
-            : DateFormat.yMMMd().format(sub!.currentEnd!);
-        final String state;
-        if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
-          final onFree = (plansSnap.data ?? const <BillingPlan>[]).any(
-            (p) => p.isFree,
-          );
-          state = onFree
-              ? _t('onFreePlan')
-              : sub == null || sub.status.isEmpty
-              ? _t('noPlan')
-              : '${sub.planName}: ${_t('planEnded')}';
-        } else if (sub.awaitingCheckout) {
-          state = '${sub.planName}: ${_t('checkoutPending')}';
-        } else if (sub.cancelAtCycleEnd) {
-          state = '${sub.planName}: ${_t('endsOn')} $until';
-        } else if (sub.status == 'pending') {
-          state = '${sub.planName}: ${_t('renewalFailed')}';
-        } else {
-          state = until.isEmpty
-              ? '${sub.planName}: ${_t('planActive')}'
-              : '${sub.planName}: ${_t('renewsOn')} $until';
-        }
+        final plans = plansSnap.data ?? const <BillingPlan>[];
         final canChoose = sub == null || !sub.active || sub.cancelAtCycleEnd;
+        final hasYearly = plans.any((p) => p.interval == 'yearly');
+        final hasMonthly = plans.any(
+          (p) => !p.isFree && p.interval != 'yearly',
+        );
+        final interval = hasYearly && hasMonthly
+            ? _interval
+            : (hasYearly ? 'yearly' : 'monthly');
+        final shown = [
+          for (final p in plans)
+            if (p.isFree || (p.interval == 'yearly') == (interval == 'yearly'))
+              p,
+        ];
+        final current = plans.where((p) => _isCurrent(p, sub)).firstOrNull;
+        final recordLimit = current?.limits['clinical_records_per_month'];
+        final theme = Theme.of(context);
         return AppSection(
           title: _t('planTitle'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(state, style: Theme.of(context).textTheme.titleMedium),
+              Text(_stateLine(sub, plans), style: theme.textTheme.titleMedium),
+              if (sub != null && sub.active && !sub.cancelAtCycleEnd)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _busy ? null : _cancel,
+                    child: Text(_t('cancelPlan')),
+                  ),
+                ),
               if (sub != null &&
                   sub.awaitingCheckout &&
                   sub.checkoutUrl.isNotEmpty)
@@ -310,52 +347,87 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                     child: Text(_t('openCheckout')),
                   ),
                 ),
-              const SizedBox(height: AppSpacing.sm),
-              Builder(
-                builder: (context) {
-                  final plans = plansSnap.data ?? const <BillingPlan>[];
-                  if (plans.isEmpty) return Text(_t('noPlansYet'));
-                  return Column(
-                    children: [
-                      for (final plan in plans)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(plan.name),
-                          subtitle: Text(
-                            [
-                              plan.isFree ? _t('freePrice') : _price(plan),
-                              ..._limits(plan),
-                              if (plan.features['ai_drafts'] == true)
-                                _t('includesAiDrafts'),
-                            ].join(' · '),
-                          ),
-                          trailing: plan.isFree
-                              ? (sub?.active == true
-                                    ? null
-                                    : Text(_t('currentPlan')))
-                              : sub?.active == true &&
-                                    sub!.planCode == plan.code &&
-                                    !sub.cancelAtCycleEnd
-                              ? Text(_t('currentPlan'))
-                              : FilledButton(
-                                  onPressed: _busy || !canChoose
-                                      ? null
-                                      : () => _choose(plan),
-                                  child: Text(_t('choosePlan')),
-                                ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              if (sub != null && sub.active && !sub.cancelAtCycleEnd)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: _busy ? null : _cancel,
-                    child: Text(_t('cancelPlan')),
+              if (recordLimit != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                StreamBuilder<int>(
+                  stream: _usage,
+                  builder: (context, snap) => _UsageCard(
+                    used: snap.data ?? 0,
+                    limit: recordLimit,
+                    t: _t,
                   ),
                 ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              if (plans.isEmpty)
+                Text(_t('noPlansYet'))
+              else ...[
+                if (hasYearly && hasMonthly)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: 'monthly',
+                            label: Text(_t('monthly')),
+                          ),
+                          ButtonSegment(
+                            value: 'yearly',
+                            label: Text(_t('yearly')),
+                          ),
+                        ],
+                        selected: {interval},
+                        onSelectionChanged: (v) =>
+                            setState(() => _interval = v.first),
+                      ),
+                    ),
+                  ),
+                ResponsiveGrid(
+                  minimumItemWidth: 260,
+                  children: [
+                    for (final plan in shown)
+                      _PlanCard(
+                        plan: plan,
+                        price: _price(plan),
+                        details: [
+                          ..._limits(plan),
+                          if (plan.features['ai_drafts'] == true)
+                            _t('includesAiDrafts'),
+                        ].join(' · '),
+                        badge: plan.interval == 'yearly' && !plan.isFree
+                            ? _t('yearlySaving')
+                            : null,
+                        current: _isCurrent(plan, sub),
+                        currentLabel: _t('currentPlan'),
+                        action: plan.isFree || _isCurrent(plan, sub)
+                            ? null
+                            : FilledButton(
+                                onPressed: _busy || !canChoose
+                                    ? null
+                                    : () => _choose(plan),
+                                child: Text(_t('choosePlan')),
+                              ),
+                      ),
+                    _PlanCard(
+                      name: _t('network'),
+                      price: _t('custom'),
+                      details: _t('networkBody'),
+                      action: OutlinedButton(
+                        onPressed: () =>
+                            launchUrl(Uri.parse('mailto:inquiry@orbyteza.com')),
+                        child: Text(_t('talkToSales')),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(_t('pricesBeforeTax'), style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.lg),
+                _PlanComparison(plans: shown, t: _t),
+              ],
               if (_message.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -367,6 +439,247 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       },
     ),
   );
+}
+
+BoxDecoration _panel({Color color = AppColors.surface}) => BoxDecoration(
+  color: color,
+  borderRadius: BorderRadius.circular(AppRadius.lg),
+  border: Border.all(color: AppColors.line),
+);
+
+/// Figma 24: "This month's clinical records" with a slim progress bar.
+class _UsageCard extends StatelessWidget {
+  const _UsageCard({required this.used, required this.limit, required this.t});
+  final int used, limit;
+  final String Function(String) t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reached = used >= limit;
+    final remaining = (limit - used).clamp(0, limit);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('usageTitle'),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Text(
+                '$used / $limit',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              AppStatusPill(
+                reached
+                    ? t('limitReachedTitle')
+                    : t('remaining').replaceAll('{count}', '$remaining'),
+                tone: reached ? AppStatusTone.warning : AppStatusTone.positive,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: limit == 0 ? 1 : (used / limit).clamp(0, 1).toDouble(),
+              minHeight: 6,
+              backgroundColor: AppColors.soft,
+              color: reached ? AppColors.warning : AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            reached ? t('limitReachedBody') : t('usageNote'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One plan as a Figma pricing card.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    this.plan,
+    this.name,
+    required this.price,
+    required this.details,
+    this.badge,
+    this.current = false,
+    this.currentLabel = '',
+    this.action,
+  });
+  final BillingPlan? plan;
+  final String? name;
+  final String price, details, currentLabel;
+  final String? badge;
+  final bool current;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(color: current ? AppColors.soft : AppColors.surface),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            plan?.name ?? name ?? '',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (badge != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppStatusPill(badge!),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            price,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(details, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.md),
+          if (current)
+            OutlinedButton(onPressed: null, child: Text(currentLabel))
+          else
+            ?action,
+        ],
+      ),
+    );
+  }
+}
+
+/// Figma 24: "What each plan includes".
+class _PlanComparison extends StatelessWidget {
+  const _PlanComparison({required this.plans, required this.t});
+  final List<BillingPlan> plans;
+  final String Function(String) t;
+
+  String _limit(BillingPlan p, String key) =>
+      p.limits[key]?.toString() ?? t('unlimited');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final head = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      letterSpacing: 0.4,
+    );
+    final cell = theme.textTheme.bodySmall?.copyWith(color: AppColors.ink);
+    final rows = <(String, List<String>, String)>[
+      (
+        t('clinicalRecords'),
+        [for (final p in plans) _limit(p, 'clinical_records_per_month')],
+        t('custom'),
+      ),
+      (
+        t('doctors'),
+        [for (final p in plans) _limit(p, 'doctors')],
+        t('negotiated'),
+      ),
+      (
+        t('staffAccounts'),
+        [for (final p in plans) _limit(p, 'staff')],
+        t('negotiated'),
+      ),
+      (
+        t('locations'),
+        [for (final p in plans) _limit(p, 'locations')],
+        t('negotiated'),
+      ),
+      (
+        t('aiAssistance'),
+        [
+          for (final p in plans)
+            p.features['ai_drafts'] == true ? t('included') : t('notIncluded'),
+        ],
+        t('included'),
+      ),
+    ];
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 10,
+      ),
+      child: child,
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('includesTitle'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: box.maxWidth < 560 ? 560 : box.maxWidth,
+                ),
+                child: Table(
+                  defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                  columnWidths: const {0: IntrinsicColumnWidth(flex: 2)},
+                  border: const TableBorder(
+                    horizontalInside: BorderSide(color: AppColors.softLine),
+                  ),
+                  children: [
+                    TableRow(
+                      decoration: const BoxDecoration(color: AppColors.canvas),
+                      children: [
+                        pad(Text(t('feature').toUpperCase(), style: head)),
+                        for (final p in plans)
+                          pad(Text(p.name.toUpperCase(), style: head)),
+                        pad(Text(t('network').toUpperCase(), style: head)),
+                      ],
+                    ),
+                    for (final (label, values, network) in rows)
+                      TableRow(
+                        children: [
+                          pad(Text(label, style: cell)),
+                          for (final v in values) pad(Text(v, style: cell)),
+                          pad(Text(network, style: cell)),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Patients: their own invoices at this clinic, with "Pay" for any balance.
