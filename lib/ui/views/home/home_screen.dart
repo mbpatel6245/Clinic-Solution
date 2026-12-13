@@ -203,6 +203,8 @@ class _HomeScreenState extends State<HomeScreen> {
           feature: AppFeature.dashboard,
           label: isFrontDeskOnly(session.roles)
               ? DeskLabels.of(context)('frontDesk')
+              : session.roles.contains(AppRole.doctor) && !session.isAllClinics
+              ? context.tr('doctor', 'navMyDay')
               : strings.overview,
           icon: Icons.space_dashboard_outlined,
           selectedIcon: Icons.space_dashboard,
@@ -212,6 +214,15 @@ class _HomeScreenState extends State<HomeScreen> {
               ? const PatientPortalScreen()
               : PracticeDashboard(
                   onOpen: (feature) => _selectFeature(destinations, feature),
+                  onStartConsultation: (appointment) {
+                    final patient = appointment.patient;
+                    if (patient == null) {
+                      _selectFeature(destinations, AppFeature.reception);
+                      return;
+                    }
+                    startNewVisit(patient);
+                    setState(() => _queueAppointmentId = appointment.id);
+                  },
                 ),
         ),
       if (session.can(AppFeature.patients))
