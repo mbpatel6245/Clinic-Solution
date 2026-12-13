@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import '../../../core/design/uvilo_theme.dart';
+import '../../../core/design/app_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../domain/patient_directory.dart';
@@ -79,7 +80,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                   Text(
                     value,
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -348,9 +349,31 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.all(10),
-                                    child: TextButton(
-                                      onPressed: () => widget.onOpen(p),
-                                      child: Text(l('manage')),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: TextButton(
+                                        onPressed: () => widget.onOpen(p),
+                                        style: TextButton.styleFrom(
+                                          backgroundColor: AppColors.soft,
+                                          minimumSize: const Size(0, 26),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.xs,
+                                            ),
+                                          ),
+                                          textStyle: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        child: Text(l('manage')),
+                                      ),
                                     ),
                                   ),
                                 ],
