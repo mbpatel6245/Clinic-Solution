@@ -1,4 +1,5 @@
 import '../../../../features/payments/data/payments_repository.dart';
+import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
 import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
@@ -148,6 +149,12 @@ class ClinicSetupScreen extends StatelessWidget {
                     final main = Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (clinicSetupIncomplete(clinic)) ...[
+                          _SetupBanner(
+                            onContinue: () => _openOnboarding(context, clinic),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
                         ClinicProfileCard(
                           clinic: clinic,
                           actions: Wrap(
@@ -360,6 +367,35 @@ class ClinicSetupScreen extends StatelessWidget {
     );
     if (context.mounted) {
       await context.read<SessionController>().selectClinic(id);
+    }
+  }
+
+  Future<void> _openOnboarding(
+    BuildContext context,
+    ClinicProfile clinic,
+  ) async {
+    final service = context.read<FirebaseFireStore>();
+    final locale = Localizations.localeOf(context).languageCode;
+    final launched = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ClinicOnboardingScreen(
+          clinic: clinic,
+          onSave: service.saveClinic,
+          onInvite: (email, role) => service.inviteTeamMember(
+            email,
+            role,
+            clinicId: clinic.id,
+            roles: [role],
+            locale: locale,
+          ),
+        ),
+      ),
+    );
+    if (launched == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('onboard', 'launched'))),
+      );
     }
   }
 
@@ -2719,3 +2755,49 @@ Future<bool> _formDialog(
       ),
     ) ??
     false;
+
+/// Figma 28: "New clinic, setup not completed".
+class _SetupBanner extends StatelessWidget {
+  const _SetupBanner({required this.onContinue});
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    decoration: BoxDecoration(
+      color: AppColors.warningSoft,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      border: Border.all(color: AppColors.line),
+    ),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.sm,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('onboard', 'bannerTitle'),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                context.tr('onboard', 'bannerBody'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        FilledButton(
+          onPressed: onContinue,
+          child: Text(context.tr('onboard', 'continueSetup')),
+        ),
+      ],
+    ),
+  );
+}
