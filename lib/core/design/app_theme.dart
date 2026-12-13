@@ -102,8 +102,21 @@ abstract final class AppTheme {
         displayMedium: readable(textTheme.displayMedium),
         displaySmall: readable(textTheme.displaySmall),
         headlineLarge: readable(textTheme.headlineLarge),
-        headlineMedium: readable(textTheme.headlineMedium),
-        headlineSmall: readable(textTheme.headlineSmall),
+        // Figma page titles: 30/600 ink; section titles 24/600.
+        headlineMedium: readable(
+          textTheme.headlineMedium?.copyWith(
+            fontSize: 30,
+            fontWeight: FontWeight.w600,
+            color: AppColors.ink,
+          ),
+        ),
+        headlineSmall: readable(
+          textTheme.headlineSmall?.copyWith(
+            fontSize: 26,
+            fontWeight: FontWeight.w600,
+            color: AppColors.ink,
+          ),
+        ),
         titleLarge: readable(textTheme.titleLarge),
         titleMedium: readable(textTheme.titleMedium),
         titleSmall: readable(textTheme.titleSmall),
