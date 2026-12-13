@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/design/uvilo_theme.dart';
+import '../../../core/design/app_theme.dart';
+import '../../../l10n/ui_text.dart';
+import '../../../ui/widgets/app_design.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'clinical_components.dart';
@@ -34,81 +37,183 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
   @override
   Widget build(BuildContext context) {
     final l = ClinicalLabels.of(context), s = AppLocalizations.of(context)!;
+    String x(String key) => context.tr('rx', key);
     final r = widget.record;
-    Widget textSection(String title, String body) => Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(body.trim().isEmpty ? l('noData') : body),
-        ],
-      ),
+    final locale = Localizations.localeOf(context).toString();
+    String date(DateTime? value) => value == null
+        ? l('noData')
+        : DateFormat('d MMM y', locale).format(value);
+    const label = TextStyle(
+      color: AppColors.inkMuted,
+      fontSize: 9,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.3,
     );
-    final summary = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    const value = TextStyle(
+      color: AppColors.ink,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      height: 1.4,
+    );
+    Widget field(String title, String body) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClinicalCard(
-          title:
-              r.clinicalPrintContext['name']?.toString() ?? widget.clinicName,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (r.clinicalPrintContext['clinician_name']
-                      ?.toString()
-                      .isNotEmpty ==
-                  true)
-                Text(r.clinicalPrintContext['clinician_name'].toString()),
-              if (r.visitDate != null)
-                Text(
-                  DateFormat.yMMMd(
-                    Localizations.localeOf(context).toString(),
-                  ).format(r.visitDate!),
-                ),
-              const Divider(height: 30),
-              textSection(s.chiefComplaints, r.complaints),
-              textSection(s.vitals, r.vitals),
-              textSection(s.diagnosis, r.diagnoses.join(', ')),
-              textSection(s.investigation, r.investigation),
-              ClinicalAllergyBanner(allergies: r.patient.allergies),
-              const SizedBox(height: 20),
-              Text(
-                s.medicines,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              if (r.medicines.where((m) => !m.isEmpty).isEmpty)
-                Text(l('noData')),
-              for (final m in r.medicines.where((m) => !m.isEmpty)) ...[
-                Text(
-                  m.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  [
-                    m.dosage,
-                    m.frequency,
-                    m.duration,
-                  ].where((v) => v.isNotEmpty).join(' · '),
-                ),
-                if (m.instructions.isNotEmpty) Text(m.instructions),
-                const Divider(height: 24),
-              ],
-              const SizedBox(height: 12),
-              textSection(s.advice, r.advice),
-              textSection(
-                s.followUpDate,
-                r.followUpDate == null
-                    ? ''
-                    : DateFormat.yMMMd(
-                        Localizations.localeOf(context).toString(),
-                      ).format(r.followUpDate!),
-              ),
-            ],
-          ),
-        ),
+        Text(title.toUpperCase(), style: label),
+        const SizedBox(height: 5),
+        Text(body.trim().isEmpty ? l('noData') : body, style: value),
       ],
+    );
+    Widget row(List<Widget> children) => Wrap(
+      spacing: 32,
+      runSpacing: 16,
+      children: [
+        for (final child in children)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 150, maxWidth: 260),
+            child: child,
+          ),
+      ],
+    );
+    final clinician =
+        r.clinicalPrintContext['clinician_name']?.toString() ?? '';
+    final medicines = r.medicines.where((m) => !m.isEmpty).toList();
+    final summary = Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.line),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 24,
+              runSpacing: 12,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.clinicalPrintContext['name']?.toString() ??
+                          widget.clinicName,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (r.clinicalPrintContext['address']
+                            ?.toString()
+                            .isNotEmpty ==
+                        true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          r.clinicalPrintContext['address'].toString(),
+                          style: const TextStyle(
+                            color: AppColors.inkMuted,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (clinician.isNotEmpty)
+                  Text(
+                    clinician,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            const Divider(height: 40),
+            row([
+              field(
+                x('patient'),
+                [
+                  r.patient.fullName,
+                  if (r.patient.age != null) '${r.patient.age}',
+                ].join(' · '),
+              ),
+              field(x('patientId'), r.patient.id),
+              field(x('prescribedOn'), date(r.visitDate ?? r.createdAt)),
+            ]),
+            const SizedBox(height: 20),
+            field(x('clinicalAssessment'), r.diagnoses.join(' · ')),
+            if (r.complaints.trim().isNotEmpty) ...[
+              const SizedBox(height: 16),
+              field(s.chiefComplaints, r.complaints),
+            ],
+            if (r.vitals.trim().isNotEmpty) ...[
+              const SizedBox(height: 16),
+              field(s.vitals, r.vitals),
+            ],
+            if (r.investigation.trim().isNotEmpty) ...[
+              const SizedBox(height: 16),
+              field(s.investigation, r.investigation),
+            ],
+            const SizedBox(height: 20),
+            ClinicalAllergyBanner(allergies: r.patient.allergies),
+            const SizedBox(height: 20),
+            if (medicines.isEmpty)
+              Text(l('noData'), style: value)
+            else
+              _MedicineTable(
+                medicines: medicines,
+                headings: (
+                  x('medication'),
+                  x('form'),
+                  x('dose'),
+                  x('instructions'),
+                ),
+              ),
+            const Divider(height: 36),
+            field(x('adviceFollowUp'), r.advice),
+            const SizedBox(height: 16),
+            row([
+              field(
+                x('nextAppointment'),
+                r.followUpDate == null ? '' : date(r.followUpDate),
+              ),
+              field(
+                x('clinic'),
+                r.clinicalPrintContext['name']?.toString() ?? widget.clinicName,
+              ),
+            ]),
+            const Divider(height: 36),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (clinician.isNotEmpty)
+                    Text(
+                      clinician,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  Text(
+                    widget.signed ? x('signedOff') : x('awaitingSignoff'),
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
     final review = ClinicalCard(
       title: l(
@@ -122,11 +227,15 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Chip(
-            label: Text(
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppStatusPill(
               widget.signed
                   ? '${l('signedRecord')} · ${r.clinicalVersion}'
                   : l('draft'),
+              tone: widget.signed
+                  ? AppStatusTone.positive
+                  : AppStatusTone.warning,
             ),
           ),
           const SizedBox(height: 12),
@@ -136,8 +245,11 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 key: ValueKey('clinical-review-$i'),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                visualDensity: VisualDensity.compact,
                 title: Text(
                   l(['identity', 'medication', 'plan', 'signAck'][i]),
+                  style: const TextStyle(color: AppColors.ink, fontSize: 12),
                 ),
                 value: _checked.contains(i),
                 onChanged: (value) => setState(() {
@@ -151,7 +263,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           const SizedBox(height: 12),
           Text(
             l(widget.signing || widget.signed ? 'signHint' : 'saveHint'),
-            style: const TextStyle(color: UviloTheme.muted, fontSize: 13),
+            style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
           ),
           const SizedBox(height: 20),
           if (widget.notice != null) widget.notice!,
@@ -177,17 +289,8 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
     return Theme(
       data: UviloTheme.light,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            l(
-              widget.signing
-                  ? 'finalReview'
-                  : widget.signed
-                  ? 'signedRecord'
-                  : 'review',
-            ),
-          ),
-        ),
+        // The page heading names the screen, as in Figma.
+        appBar: AppBar(),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Center(
@@ -196,9 +299,27 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  AppPageHeading(
+                    title: l(
+                      widget.signing
+                          ? 'finalReview'
+                          : widget.signed
+                          ? 'signedRecord'
+                          : 'review',
+                    ),
+                    introduction: [
+                      if (r.diagnoses.isNotEmpty) r.diagnoses.join(' & '),
+                      date(r.visitDate ?? r.createdAt),
+                    ].join(' · '),
+                  ),
+                  const SizedBox(height: 20),
                   ClinicalPatientBanner(
                     patient: r.patient,
                     encounter: r.appointmentId,
+                    practitioner: clinician,
+                    status: widget.signed
+                        ? x('signedStatus')
+                        : x('readyForReview'),
                   ),
                   const SizedBox(height: 20),
                   LayoutBuilder(
@@ -209,7 +330,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                             children: [
                               Expanded(child: summary),
                               const SizedBox(width: 20),
-                              SizedBox(width: 320, child: review),
+                              SizedBox(width: 290, child: review),
                             ],
                           )
                         : Column(
@@ -229,4 +350,97 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
       ),
     );
   }
+}
+
+class _MedicineTable extends StatelessWidget {
+  const _MedicineTable({required this.medicines, required this.headings});
+  final List<MedicineLine> medicines;
+  final (String, String, String, String) headings;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      const head = TextStyle(color: AppColors.inkMuted, fontSize: 9);
+      const cell = TextStyle(color: AppColors.inkMuted, fontSize: 11);
+      const name = TextStyle(
+        color: AppColors.ink,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+      );
+      if (box.maxWidth < 560) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final m in medicines)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.line)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(m.name, style: name),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        m.dosage,
+                        m.frequency,
+                        m.duration,
+                        m.instructions,
+                      ].where((v) => v.isNotEmpty).join(' · '),
+                      style: cell,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      }
+      Widget line(List<Widget> cells) => Row(
+        children: [
+          Expanded(flex: 3, child: cells[0]),
+          Expanded(flex: 2, child: cells[1]),
+          Expanded(flex: 3, child: cells[2]),
+          Expanded(flex: 3, child: cells[3]),
+        ],
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.canvas,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: line([
+              Text(headings.$1.toUpperCase(), style: head),
+              Text(headings.$2.toUpperCase(), style: head),
+              Text(headings.$3.toUpperCase(), style: head),
+              Text(headings.$4.toUpperCase(), style: head),
+            ]),
+          ),
+          for (final m in medicines)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.line)),
+              ),
+              child: line([
+                Text(m.name, style: name),
+                Text(m.dosage, style: cell),
+                Text(
+                  [
+                    m.frequency,
+                    m.duration,
+                  ].where((v) => v.isNotEmpty).join(' · '),
+                  style: cell,
+                ),
+                Text(m.instructions, style: cell),
+              ]),
+            ),
+        ],
+      );
+    },
+  );
 }
