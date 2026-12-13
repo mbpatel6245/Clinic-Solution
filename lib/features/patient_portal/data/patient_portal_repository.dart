@@ -85,6 +85,7 @@ class PortalRequest {
     this.appointmentId = '',
     this.originalStart,
     this.proposedStart,
+    this.offeredStart,
     this.field = '',
     this.proposedValue = '',
     this.reason = '',
@@ -102,6 +103,7 @@ class PortalRequest {
         appointmentId: '${data['appointment_id'] ?? ''}',
         originalStart: _date(data['original_start']),
         proposedStart: _date(data['proposed_start']),
+        offeredStart: _date(data['offered_start']),
         field: '${data['field'] ?? ''}',
         proposedValue: '${data['proposed_value'] ?? ''}',
         reason: '${data['reason'] ?? ''}',
@@ -110,8 +112,14 @@ class PortalRequest {
       );
   final String id, kind, scope, status, patientId, patientName;
   final String appointmentId, field, proposedValue, reason, reviewNote;
-  final DateTime? originalStart, proposedStart, createdAt;
+  final DateTime? originalStart, proposedStart, offeredStart, createdAt;
   bool get pending => status == 'pending';
+
+  /// The clinic offered another time; the patient has not answered yet.
+  bool get offered => status == 'offered';
+
+  /// Still waiting on someone: the clinic or the patient.
+  bool get open => pending || offered;
 }
 
 class PortalConsents {
@@ -323,6 +331,30 @@ class PatientPortalRepository {
     'requestId': requestId,
     'decision': approve ? 'approve' : 'decline',
     'note': note.trim(),
+  });
+
+  /// Figma 58: offer the patient another time instead of the one they asked.
+  /// The booking does not move until the patient accepts (59).
+  Future<void> offer({
+    required String operationId,
+    required String requestId,
+    required DateTime start,
+    required String note,
+  }) => _run('reviewRequest', operationId, {
+    'requestId': requestId,
+    'decision': 'offer',
+    'start': start.toUtc().toIso8601String(),
+    'note': note.trim(),
+  });
+
+  /// Figma 59: the patient accepts or declines the clinic's offered time.
+  Future<void> respondOffer({
+    required String operationId,
+    required String requestId,
+    required bool accept,
+  }) => _run('respondOffer', operationId, {
+    'requestId': requestId,
+    'accept': accept,
   });
 
   Future<void> requestCorrection({

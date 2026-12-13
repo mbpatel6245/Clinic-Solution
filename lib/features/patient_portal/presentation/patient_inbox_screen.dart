@@ -9,6 +9,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../data/patient_portal_repository.dart';
 import 'patient_portal_sections.dart';
 import 'portal_chat.dart';
+import 'request_review_pages.dart';
 
 /// Reception sees logistics only; clinicians and administrators see all.
 bool portalLogisticsOnly(Set<AppRole> roles) => !roles.any(
@@ -555,57 +556,14 @@ class _Requests extends StatelessWidget {
   );
 }
 
-class _RequestCard extends StatefulWidget {
+class _RequestCard extends StatelessWidget {
   const _RequestCard({required this.repository, required this.request});
   final PatientPortalRepository repository;
   final PortalRequest request;
-  @override
-  State<_RequestCard> createState() => _RequestCardState();
-}
-
-class _RequestCardState extends State<_RequestCard> {
-  final _note = TextEditingController();
-  final Map<bool, String> _operations = {};
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _decide(bool approve) async {
-    if (!approve && _note.text.trim().length < 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(portalText(context, 'declineNeedsNote'))),
-      );
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      await widget.repository.review(
-        operationId: _operations.putIfAbsent(
-          approve,
-          widget.repository.newOperationId,
-        ),
-        requestId: widget.request.id,
-        approve: approve,
-        note: _note.text,
-      );
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(portalError(context, error))));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.request;
+    final r = request;
     final locale = Localizations.localeOf(context).toString();
     String when(DateTime? d) =>
         d == null ? '' : DateFormat.yMMMd(locale).add_jm().format(d);
@@ -631,31 +589,20 @@ class _RequestCardState extends State<_RequestCard> {
             Text('${portalText(context, 'newValue')}: ${r.proposedValue}'),
           if (r.reason.isNotEmpty)
             Text('${portalText(context, 'reasonLabel')}: ${r.reason}'),
-          if (r.kind == 'correction' && r.scope == 'clinical')
-            Text(
-              portalText(context, 'clinicalApproveHint'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           const SizedBox(height: AppSpacing.sm),
-          TextField(
-            controller: _note,
-            maxLength: 500,
-            decoration: InputDecoration(
-              labelText: portalText(context, 'noteToPatient'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<bool>(
+                  builder: (_) => StaffRequestReviewPage(
+                    repository: repository,
+                    request: r,
+                  ),
+                ),
+              ),
+              child: Text(reviewText(context, 'openReview')),
             ),
-          ),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              FilledButton(
-                onPressed: _saving ? null : () => _decide(true),
-                child: Text(portalText(context, 'approve')),
-              ),
-              OutlinedButton(
-                onPressed: _saving ? null : () => _decide(false),
-                child: Text(portalText(context, 'decline')),
-              ),
-            ],
           ),
         ],
       ),

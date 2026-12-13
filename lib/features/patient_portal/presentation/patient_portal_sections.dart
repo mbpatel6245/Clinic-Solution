@@ -7,6 +7,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../payments/presentation/payment_widgets.dart';
 import '../data/patient_portal_repository.dart';
 import 'portal_chat.dart';
+import 'request_review_pages.dart';
 
 String portalFieldLabel(BuildContext context, String field) =>
     portalText(context, switch (field) {
@@ -25,6 +26,8 @@ String portalStatusLabel(BuildContext context, String status) =>
       'approved' => 'statusApproved',
       'declined' => 'statusDeclined',
       'withdrawn' => 'statusWithdrawn',
+      'offered' => 'statusOffered',
+      'offer_declined' => 'statusOfferDeclined',
       _ => 'statusPending',
     });
 
@@ -278,8 +281,18 @@ class PortalRequestsSection extends StatelessWidget {
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PatientRequestPage(
+                            repository: repository,
+                            request: r,
+                          ),
+                        ),
+                      ),
                       leading: Icon(
-                        r.pending
+                        r.offered
+                            ? Icons.event_repeat
+                            : r.pending
                             ? Icons.hourglass_top
                             : r.status == 'approved'
                             ? Icons.check_circle_outline
@@ -289,12 +302,26 @@ class PortalRequestsSection extends StatelessWidget {
                       subtitle: Text(
                         [
                           portalStatusLabel(context, r.status),
-                          if (r.proposedStart != null)
+                          if (r.offered && r.offeredStart != null)
+                            '${reviewText(context, 'offeredTime')}: ${_when(context, r.offeredStart)}'
+                          else if (r.proposedStart != null)
                             '${portalText(context, 'requestedTime')}: ${_when(context, r.proposedStart)}',
                           if (r.reviewNote.isNotEmpty) r.reviewNote,
                         ].join(' · '),
                       ),
-                      trailing: r.pending
+                      trailing: r.offered
+                          ? FilledButton.tonal(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PatientRequestPage(
+                                    repository: repository,
+                                    request: r,
+                                  ),
+                                ),
+                              ),
+                              child: Text(reviewText(context, 'reviewOffer')),
+                            )
+                          : r.pending
                           ? TextButton(
                               onPressed: () async {
                                 try {

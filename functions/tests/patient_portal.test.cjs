@@ -74,6 +74,31 @@ test('reschedule keeps the original booking until approved and rejects clashes',
   await assert.rejects(f.reception({kind:'reviewRequest',operationId:'a4',requestId:'q3',decision:'approve'}),e=>e.code==='failed-precondition');
 });
 
+test('a clinic offer moves the visit only when the patient accepts a still-free slot',async()=>{
+  const f=await setup();
+  const visit=db.doc(`clinics/${f.clinicId}/appointments/visit`);
+  const start=async()=>(await visit.get()).data().scheduled_at.toDate().toISOString();
+  await f.patient({kind:'requestChange',operationId:'o1',appointmentId:'visit',change:'reschedule',start:'2026-11-02T05:05:00Z',reason:'Work meeting'});
+  await assert.rejects(f.reception({kind:'reviewRequest',operationId:'r0',requestId:'o1',decision:'offer',start:'2026-11-02T06:00:00Z'}),e=>e.code==='invalid-argument');
+  await assert.rejects(f.patient({kind:'respondOffer',operationId:'p0',requestId:'o1',accept:true}),e=>e.code==='failed-precondition');
+  // An offer of a taken slot is refused when the patient accepts it.
+  await f.reception({kind:'reviewRequest',operationId:'r1',requestId:'o1',decision:'offer',start:'2026-11-02T05:05:00Z',note:'Closest time we have'});
+  assert.equal((await db.doc(`clinics/${f.clinicId}/patient_requests/o1`).get()).data().status,'offered');
+  await assert.rejects(f.other({kind:'respondOffer',operationId:'p1',requestId:'o1',accept:true}),e=>e.code==='not-found');
+  await assert.rejects(f.patient({kind:'respondOffer',operationId:'p2',requestId:'o1',accept:true}),e=>e.code==='already-exists');
+  assert.equal(await start(),'2026-11-02T04:00:00.000Z');
+  await f.patient({kind:'respondOffer',operationId:'p3',requestId:'o1',accept:false});
+  assert.equal((await db.doc(`clinics/${f.clinicId}/patient_requests/o1`).get()).data().status,'offer_declined');
+  assert.equal(await start(),'2026-11-02T04:00:00.000Z');
+  // A free slot moves the visit once accepted.
+  await f.patient({kind:'requestChange',operationId:'o2',appointmentId:'visit',change:'reschedule',start:'2026-11-02T05:05:00Z',reason:'Work meeting'});
+  await f.reception({kind:'reviewRequest',operationId:'r2',requestId:'o2',decision:'offer',start:'2026-11-02T06:00:00Z',note:'Is this better?'});
+  assert.equal(await start(),'2026-11-02T04:00:00.000Z');
+  await f.patient({kind:'respondOffer',operationId:'p4',requestId:'o2',accept:true});
+  assert.equal(await start(),'2026-11-02T06:00:00.000Z');
+  assert.equal((await db.doc(`clinics/${f.clinicId}/patient_requests/o2`).get()).data().status,'approved');
+});
+
 test('cancel requests can be withdrawn only by their owner',async()=>{
   const f=await setup();
   await f.patient({kind:'requestChange',operationId:'c1',appointmentId:'visit',change:'cancel',reason:'Feeling better'});
