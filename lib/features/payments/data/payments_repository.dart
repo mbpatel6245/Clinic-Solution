@@ -80,6 +80,31 @@ List<BillingPlan> plansFrom(Map<String, dynamic>? data) {
   return result;
 }
 
+/// One Razorpay renewal charge, recorded by the server webhook.
+@immutable
+class PlanPayment {
+  const PlanPayment({
+    required this.id,
+    required this.planCode,
+    required this.amountPaise,
+    this.method = '',
+    this.receivedAt,
+  });
+  factory PlanPayment.fromMap(Map<String, dynamic> m, String id) {
+    final at = m['received_at'];
+    return PlanPayment(
+      id: id,
+      planCode: '${m['plan_code'] ?? ''}',
+      amountPaise: _int(m['amount_paise']),
+      method: '${m['method'] ?? ''}',
+      receivedAt: at is Timestamp ? at.toDate() : null,
+    );
+  }
+  final String id, planCode, method;
+  final int amountPaise;
+  final DateTime? receivedAt;
+}
+
 @immutable
 class ClinicSubscription {
   const ClinicSubscription({
@@ -199,6 +224,16 @@ class PaymentsRepository {
       .doc('subscription')
       .snapshots()
       .map((d) => d.exists ? ClinicSubscription.fromMap(d.data()!) : null);
+
+  /// The clinic's latest plan payments, newest first.
+  Stream<List<PlanPayment>> planPayments() => _clinic
+      .collection('billing_payments')
+      .orderBy('received_at', descending: true)
+      .limit(24)
+      .snapshots()
+      .map(
+        (q) => [for (final d in q.docs) PlanPayment.fromMap(d.data(), d.id)],
+      );
 
   /// Clinical records counted this month (UTC), as the server counts them.
   Stream<int> usage([DateTime? now]) {

@@ -50,6 +50,16 @@ class _Repo extends PaymentsRepository {
   Stream<ClinicSubscription?> subscription() => Stream.value(null);
   @override
   Stream<int> usage([DateTime? now]) => Stream.value(63);
+  @override
+  Stream<List<PlanPayment>> planPayments() => Stream.value([
+    PlanPayment(
+      id: 'pay_1',
+      planCode: 'solo_monthly',
+      amountPaise: 149900,
+      method: 'upi',
+      receivedAt: DateTime(2026, 11, 20),
+    ),
+  ]);
 }
 
 void main() {

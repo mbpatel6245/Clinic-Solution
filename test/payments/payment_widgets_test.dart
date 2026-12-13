@@ -21,6 +21,8 @@ class _Repo extends PaymentsRepository {
   Stream<List<BillingPlan>> plans() => planList.stream;
   @override
   Stream<int> usage([DateTime? now]) => Stream.value(63);
+  @override
+  Stream<List<PlanPayment>> planPayments() => Stream.value(const []);
 }
 
 Widget _wrap(Widget child) => MaterialApp(

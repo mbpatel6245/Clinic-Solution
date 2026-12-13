@@ -286,6 +286,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
   }
 
   late final Stream<int> _usage = _repo.usage();
+  late final Stream<List<PlanPayment>> _payments = _repo.planPayments();
   String _interval = 'monthly';
 
   bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) {
@@ -448,6 +449,15 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                 const SizedBox(height: AppSpacing.lg),
                 _PlanComparison(plans: shown, t: _t),
               ],
+              const SizedBox(height: AppSpacing.lg),
+              StreamBuilder<List<PlanPayment>>(
+                stream: _payments,
+                builder: (context, snap) => _PlanPayments(
+                  payments: snap.data ?? const [],
+                  planNames: {for (final p in plans) p.code: p.name},
+                  t: _t,
+                ),
+              ),
               if (_message.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -459,6 +469,128 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       },
     ),
   );
+}
+
+/// Figma 52: subscription payments, separate from patient bills.
+class _PlanPayments extends StatelessWidget {
+  const _PlanPayments({
+    required this.payments,
+    required this.planNames,
+    required this.t,
+  });
+  final List<PlanPayment> payments;
+  final Map<String, String> planNames;
+  final String Function(String) t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final head = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      letterSpacing: 0.4,
+    );
+    final cell = theme.textTheme.bodySmall?.copyWith(color: AppColors.ink);
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      child: child,
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('planPaymentsTitle'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (payments.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.soft,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Text(
+                t('noPlanPayments'),
+                style: theme.textTheme.bodySmall,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: box.maxWidth < 480 ? 480 : box.maxWidth,
+                  ),
+                  child: Table(
+                    defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                    border: const TableBorder(
+                      horizontalInside: BorderSide(color: AppColors.softLine),
+                    ),
+                    children: [
+                      TableRow(
+                        decoration: const BoxDecoration(
+                          color: AppColors.canvas,
+                        ),
+                        children: [
+                          for (final k in const [
+                            'paidOn',
+                            'plan',
+                            'amount',
+                            'method',
+                            'status',
+                          ])
+                            pad(Text(t(k).toUpperCase(), style: head)),
+                        ],
+                      ),
+                      for (final p in payments)
+                        TableRow(
+                          children: [
+                            pad(
+                              Text(
+                                p.receivedAt == null
+                                    ? '—'
+                                    : DateFormat.yMMMd().format(p.receivedAt!),
+                                style: cell,
+                              ),
+                            ),
+                            pad(
+                              Text(
+                                planNames[p.planCode] ?? p.planCode,
+                                style: cell,
+                              ),
+                            ),
+                            pad(Text(formatPaise(p.amountPaise), style: cell)),
+                            pad(
+                              Text(
+                                p.method.isEmpty ? '—' : p.method.toUpperCase(),
+                                style: cell,
+                              ),
+                            ),
+                            pad(
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: AppStatusPill(t('billPaid')),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(t('planPaymentsNote'), style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
 }
 
 /// Figma 51: review the plan change before the Razorpay checkout opens.
