@@ -217,7 +217,25 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
     }
   }
 
-  Future<void> _choose(BillingPlan plan) => _act(() async {
+  Future<void> _choose(BillingPlan plan) async {
+    final sub = _lastSub;
+    final current = _lastPlans.where((p) => _isCurrent(p, sub)).firstOrNull;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PlanReviewDialog(
+        current: current,
+        selected: plan,
+        price: _price(plan),
+        t: _t,
+      ),
+    );
+    if (go == true) await _start(plan);
+  }
+
+  ClinicSubscription? _lastSub;
+  List<BillingPlan> _lastPlans = const [];
+
+  Future<void> _start(BillingPlan plan) => _act(() async {
     final url = await _repo.startPlan(plan.code);
     await openPaymentPage(url, opener: widget.opener);
     if (mounted) setState(() => _message = _t('finishCheckout'));
@@ -305,7 +323,9 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       stream: _subscription,
       builder: (context, subSnap) {
         final sub = subSnap.data;
+        _lastSub = sub;
         final plans = plansSnap.data ?? const <BillingPlan>[];
+        _lastPlans = plans;
         final canChoose = sub == null || !sub.active || sub.cancelAtCycleEnd;
         final hasYearly = plans.any((p) => p.interval == 'yearly');
         final hasMonthly = plans.any(
@@ -439,6 +459,140 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       },
     ),
   );
+}
+
+/// Figma 51: review the plan change before the Razorpay checkout opens.
+class _PlanReviewDialog extends StatelessWidget {
+  const _PlanReviewDialog({
+    required this.current,
+    required this.selected,
+    required this.price,
+    required this.t,
+  });
+  final BillingPlan? current;
+  final BillingPlan selected;
+  final String price;
+  final String Function(String) t;
+
+  String _limit(BillingPlan? p, String key) =>
+      p == null ? '—' : p.limits[key]?.toString() ?? t('unlimited');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final head = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      letterSpacing: 0.4,
+    );
+    final cell = theme.textTheme.bodySmall?.copyWith(color: AppColors.ink);
+    final rows = <(String, String, String)>[
+      for (final (key, label) in const [
+        ('clinical_records_per_month', 'clinicalRecords'),
+        ('doctors', 'doctors'),
+        ('staff', 'staffAccounts'),
+        ('locations', 'locations'),
+      ])
+        (t(label), _limit(current, key), _limit(selected, key)),
+      (
+        t('aiAssistance'),
+        current?.features['ai_drafts'] == true
+            ? t('included')
+            : t('notIncluded'),
+        selected.features['ai_drafts'] == true
+            ? t('included')
+            : t('notIncluded'),
+      ),
+    ];
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: child,
+    );
+    return AlertDialog(
+      title: Text(t('reviewPlanTitle').replaceAll('{plan}', selected.name)),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Table(
+                defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                columnWidths: const {0: IntrinsicColumnWidth(flex: 2)},
+                border: const TableBorder(
+                  horizontalInside: BorderSide(color: AppColors.softLine),
+                ),
+                children: [
+                  TableRow(
+                    decoration: const BoxDecoration(color: AppColors.canvas),
+                    children: [
+                      pad(Text(t('feature').toUpperCase(), style: head)),
+                      pad(
+                        Text(
+                          '${current?.name ?? '—'} · ${t('currentShort')}'
+                              .toUpperCase(),
+                          style: head,
+                        ),
+                      ),
+                      pad(
+                        Text(
+                          '${selected.name} · ${t('selectedShort')}'
+                              .toUpperCase(),
+                          style: head,
+                        ),
+                      ),
+                    ],
+                  ),
+                  for (final (label, a, b) in rows)
+                    TableRow(
+                      children: [
+                        pad(Text(label, style: cell)),
+                        pad(Text(a, style: cell)),
+                        pad(Text(b, style: cell)),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: _panel(color: AppColors.soft),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(t('subtotal'), style: cell)),
+                        Text(
+                          price,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(t('reviewTaxNote'), style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(t('stayOnCurrent')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(t('continueToPayment')),
+        ),
+      ],
+    );
+  }
 }
 
 BoxDecoration _panel({Color color = AppColors.surface}) => BoxDecoration(

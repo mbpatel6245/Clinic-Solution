@@ -145,6 +145,10 @@ void main() {
     expect(find.text('No plan yet'), findsOneWidget);
     await tester.tap(find.text('Choose'));
     await tester.pumpAndSettle();
+    expect(inputs, isEmpty, reason: 'the review comes before checkout');
+    expect(find.text('Review the Clinic plan'), findsOneWidget);
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
     expect(inputs.last, {'action': 'startSubscription', 'planCode': 'clinic'});
     expect(opened.single.toString(), 'https://rzp.io/s/1');
 
