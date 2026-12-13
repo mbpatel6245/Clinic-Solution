@@ -1673,86 +1673,43 @@ class BillingScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _heading(
-                    context,
-                    context.tr('admin', 'billingPayments'),
-                    context.tr('admin', 'splitDoctorClinicPharmacyAnd'),
-                  ),
-                ),
+            AppPageHeading(
+              title: context.tr('admin', 'billingPayments'),
+              introduction: context.tr('admin', 'splitDoctorClinicPharmacyAnd'),
+              actions: [
                 FilledButton.icon(
                   onPressed: () => _invoiceDialog(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add, size: 16),
                   label: Text(context.tr('admin', 'newInvoice')),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            if (!frontDesk)
+            if (!frontDesk) ...[
               ResponsiveGrid(
                 children: [
                   AppMetricCard(
                     label: context.tr('admin', 'billed'),
                     value: _money(context, billed),
-                    icon: Icons.receipt_long_outlined,
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'collected'),
                     value: _money(context, collected),
-                    icon: Icons.payments_outlined,
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'outstanding'),
                     value: _money(context, billed - collected),
-                    icon: Icons.pending_actions_outlined,
                   ),
                 ],
               ),
-            const SizedBox(height: AppSpacing.lg),
-            if (invoices.isEmpty)
-              AppSection(child: Text(context.tr('admin', 'noInvoicesFound')))
-            else
-              ...invoices.map(
-                (invoice) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.receipt_outlined),
-                      ),
-                      title: Text(invoice.patientName),
-                      subtitle: Text(
-                        '${DateFormat.yMMMd().format(invoice.issuedAt)} • ${invoice.status.name} • Paid ${_money(context, invoice.amountPaid)}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _money(context, invoice.total),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          if (invoice.balance >= 1 && invoice.id.isNotEmpty)
-                            IconButton(
-                              tooltip: context.tr('payments', 'collectOnline'),
-                              icon: const Icon(Icons.qr_code_2),
-                              onPressed: () => showInvoicePaymentSheet(
-                                context,
-                                repository: PaymentsRepository(
-                                  context
-                                      .read<SessionController>()
-                                      .activeClinicId,
-                                ),
-                                invoiceId: invoice.id,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            AppSection(
+              title: context.tr('admin', 'billingPayments'),
+              child: invoices.isEmpty
+                  ? Text(context.tr('admin', 'noInvoicesFound'))
+                  : _InvoiceTable(invoices: invoices, money: _money),
+            ),
           ],
         ),
       );
@@ -1811,6 +1768,146 @@ class BillingScreen extends StatelessWidget {
         ),
       );
     }
+  }
+}
+
+/// Figma encounter-billing table: patient, date, totals and status.
+class _InvoiceTable extends StatelessWidget {
+  const _InvoiceTable({required this.invoices, required this.money});
+  final List<ClinicInvoice> invoices;
+  final String Function(BuildContext, double) money;
+
+  @override
+  Widget build(BuildContext context) {
+    const head = TextStyle(
+      color: AppColors.inkMuted,
+      fontSize: 10,
+      fontWeight: FontWeight.w500,
+    );
+    const cell = TextStyle(color: AppColors.ink, fontSize: 12);
+    AppStatusPill pill(ClinicInvoice i) => AppStatusPill(
+      switch (i.status) {
+        InvoiceStatus.paid => context.tr('admin', 'paid'),
+        InvoiceStatus.partiallyPaid => context.tr('admin', 'partiallyPaid'),
+        _ => context.tr('admin', 'unpaid'),
+      },
+      tone: switch (i.status) {
+        InvoiceStatus.paid => AppStatusTone.positive,
+        InvoiceStatus.partiallyPaid => AppStatusTone.warning,
+        _ => AppStatusTone.danger,
+      },
+    );
+    Widget? collect(ClinicInvoice invoice) =>
+        invoice.balance >= 1 && invoice.id.isNotEmpty
+        ? TextButton.icon(
+            icon: const Icon(Icons.qr_code_2, size: 16),
+            label: Text(context.tr('payments', 'collectOnline')),
+            onPressed: () => showInvoicePaymentSheet(
+              context,
+              repository: PaymentsRepository(
+                context.read<SessionController>().activeClinicId,
+              ),
+              invoiceId: invoice.id,
+            ),
+          )
+        : null;
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 700) {
+          return Column(
+            children: [
+              for (final invoice in invoices)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              invoice.patientName,
+                              style: cell.copyWith(fontWeight: FontWeight.w500),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${DateFormat.yMMMd().format(invoice.issuedAt)} · ${money(context, invoice.total)}',
+                              style: head,
+                            ),
+                            ?collect(invoice),
+                          ],
+                        ),
+                      ),
+                      pill(invoice),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        }
+        Widget row(List<Widget> cells, {Color? color}) => Container(
+          color: color,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(flex: 3, child: cells[0]),
+              Expanded(flex: 2, child: cells[1]),
+              Expanded(flex: 2, child: cells[2]),
+              Expanded(flex: 2, child: cells[3]),
+              Expanded(flex: 2, child: cells[4]),
+              Expanded(flex: 3, child: cells[5]),
+            ],
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row([
+              Text(
+                context.tr('admin', 'patientName').toUpperCase(),
+                style: head,
+              ),
+              Text(context.tr('admin', 'date').toUpperCase(), style: head),
+              Text(context.tr('admin', 'billed').toUpperCase(), style: head),
+              Text(context.tr('admin', 'collected').toUpperCase(), style: head),
+              Text(
+                context.tr('admin', 'outstanding').toUpperCase(),
+                style: head,
+              ),
+              const SizedBox.shrink(),
+            ], color: AppColors.canvas),
+            for (final invoice in invoices)
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.line)),
+                ),
+                child: row([
+                  Text(
+                    invoice.patientName,
+                    style: cell.copyWith(fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    DateFormat.yMMMd().format(invoice.issuedAt),
+                    style: cell,
+                  ),
+                  Text(money(context, invoice.total), style: cell),
+                  Text(money(context, invoice.amountPaid), style: cell),
+                  Text(money(context, invoice.balance), style: cell),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [pill(invoice), ?collect(invoice)],
+                  ),
+                ]),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 
