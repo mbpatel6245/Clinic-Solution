@@ -131,10 +131,7 @@ class _PatientCopyViewState extends State<_PatientCopyView> {
                                   build: (_) async {
                                     if (!mounted ||
                                         !identical(_current, copy) ||
-                                        ClinicAuth
-                                                .instance
-                                                .currentUser
-                                                ?.uid !=
+                                        ClinicAuth.instance.currentUser?.uid !=
                                             widget.userId) {
                                       throw StateError('Access changed');
                                     }
@@ -147,10 +144,7 @@ class _PatientCopyViewState extends State<_PatientCopyView> {
                                         );
                                     if (!mounted ||
                                         !identical(_current, copy) ||
-                                        ClinicAuth
-                                                .instance
-                                                .currentUser
-                                                ?.uid !=
+                                        ClinicAuth.instance.currentUser?.uid !=
                                             widget.userId) {
                                       throw StateError('Access changed');
                                     }

@@ -10,7 +10,7 @@ class CommonRadioGroup<T> extends StatefulWidget {
   final List<T> options;
   final T? selectedValue;
   final ValueChanged<T?> onChanged;
- // final List<String> labels;
+  // final List<String> labels;
   final String title;
 
   const CommonRadioGroup({
@@ -37,7 +37,7 @@ class _CommonRadioGroupState<T> extends State<CommonRadioGroup<T>> {
         Padding(
           padding: const EdgeInsets.only(left: 8.0),
           child: CommonText(
-            text:widget.title,
+            text: widget.title,
             fontSize: getSize(16),
             height: getSize(25),
           ),
@@ -60,8 +60,9 @@ class _CommonRadioGroupState<T> extends State<CommonRadioGroup<T>> {
                   Text(
                     widget.options[index].toString(),
                     style: AppTextStyles.getRegularTextStyle(
-                        localeProvider.locale,
-                        fontSize: 14),
+                      localeProvider.locale,
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),

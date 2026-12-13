@@ -16,8 +16,9 @@ class Validator {
 
   String? validatePassword(String? value) {
     if (value == null || value.isEmpty) {
-      return AppLocalizations.of(navigatorKey.currentContext!)!
-          .passwordRequired;
+      return AppLocalizations.of(
+        navigatorKey.currentContext!,
+      )!.passwordRequired;
     }
     if (value.length < 6) {
       return AppLocalizations.of(navigatorKey.currentContext!)!.validPassword;
@@ -36,7 +37,7 @@ class Validator {
     return null;
   }
 
-  String? validateName(String? value){
+  String? validateName(String? value) {
     if (value == null || value.isEmpty) {
       return AppLocalizations.of(navigatorKey.currentContext!)!.nameRequired;
     }

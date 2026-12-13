@@ -48,8 +48,7 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
     final session = context.watch<SessionController>();
     final l = RevampLabels.of(context);
     if (session.activeClinicId != _clinic ||
-        (_userId != null &&
-            ClinicAuth.instance.currentUser?.uid != _userId) ||
+        (_userId != null && ClinicAuth.instance.currentUser?.uid != _userId) ||
         !session.can(AppFeature.patients)) {
       return Scaffold(
         appBar: AppBar(),
@@ -82,7 +81,10 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
         canReadHistory: session.can(AppFeature.prescriptionList),
         onPreview: (visit) => showPrescriptionPreview(context, visit),
         consultation: session.can(AppFeature.createPrescription)
-            ? TabNewPrescription(initialPatient: widget.patient, sourceClinicId: _clinic)
+            ? TabNewPrescription(
+                initialPatient: widget.patient,
+                sourceClinicId: _clinic,
+              )
             : null,
         treatment: session.can(AppFeature.treatmentPlans)
             ? TreatmentPlansScreen(patient: widget.patient)

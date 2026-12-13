@@ -47,11 +47,7 @@ Future<PatientEntryResult?> showPatientEntry(
             ClinicAuth.instance.currentUser?.uid == userId &&
             session.can(AppFeature.patients),
         draftScope: mode == PatientEntryMode.registration && userId != null
-            ? RegistrationDraftStore.scope(
-                AppBackend.projectId,
-                userId,
-                clinic,
-              )
+            ? RegistrationDraftStore.scope(AppBackend.projectId, userId, clinic)
             : null,
         slot: slot,
         slotLabel: slotLabel,

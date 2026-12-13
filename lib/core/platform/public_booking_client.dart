@@ -33,6 +33,7 @@ class PublicBookingClient {
   static Map<String, Object?> payload(
     AppointmentModel appointment, {
     String clinicId = '',
+    String doctorId = '',
   }) => {
     'patientName': appointment.patientName.trim(),
     'phone': appointment.phone.trim(),
@@ -43,11 +44,13 @@ class PublicBookingClient {
     'reason': appointment.reason.trim(),
     'notes': appointment.notes.trim(),
     if (clinicId.isNotEmpty) 'clinicId': clinicId,
+    if (clinicId.isNotEmpty && doctorId.isNotEmpty) 'doctorId': doctorId,
   };
 
   Future<String> submit(
     AppointmentModel appointment, {
     String clinicId = '',
+    String doctorId = '',
   }) async {
     final project = _projectId ?? AppBackend.projectId;
     String? appCheck;
@@ -70,7 +73,11 @@ class PublicBookingClient {
                 'X-Firebase-AppCheck': appCheck,
             },
             body: jsonEncode({
-              'data': payload(appointment, clinicId: clinicId),
+              'data': payload(
+                appointment,
+                clinicId: clinicId,
+                doctorId: doctorId,
+              ),
             }),
           )
           .timeout(const Duration(seconds: 20));

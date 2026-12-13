@@ -7,14 +7,18 @@ import '../../ui/themes/text_styles.dart';
 import 'locale_provider.dart';
 
 showToast(String message) {
-  var localeProvider =
-      Provider.of<LocaleProvider>(navigatorKey.currentContext!, listen: false);
+  var localeProvider = Provider.of<LocaleProvider>(
+    navigatorKey.currentContext!,
+    listen: false,
+  );
   ScaffoldMessenger.of(navigatorKey.currentContext!).showSnackBar(
     SnackBar(
       content: Text(
         message,
-        style: AppTextStyles.getRegularTextStyle(localeProvider.locale,
-            fontSize: getSize(20),).copyWith(color: Colors.white),
+        style: AppTextStyles.getRegularTextStyle(
+          localeProvider.locale,
+          fontSize: getSize(20),
+        ).copyWith(color: Colors.white),
       ),
     ),
   );

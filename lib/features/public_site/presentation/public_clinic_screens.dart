@@ -224,6 +224,7 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                           final saved = await showPublicBookingForm(
                             context,
                             clinicId: clinic.id,
+                            doctors: clinic.doctors,
                           );
                           if (saved == true && mounted) {
                             setState(() => _booked = true);
