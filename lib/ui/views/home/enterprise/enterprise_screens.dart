@@ -20,6 +20,8 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../features/clinical/presentation/clinical_record_overview.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../data/datasources/enterprise_models.dart';
@@ -855,7 +857,10 @@ class PlatformOverviewScreen extends StatelessWidget {
 }
 
 class PatientPortalScreen extends StatelessWidget {
-  const PatientPortalScreen({super.key});
+  const PatientPortalScreen({super.key, this.onBook});
+
+  /// Opens the appointment booking screen.
+  final VoidCallback? onBook;
 
   @override
   Widget build(BuildContext context) {
@@ -873,10 +878,50 @@ class PatientPortalScreen extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _heading(
-                context,
-                context.tr('admin', 'myCare'),
-                context.tr('admin', 'chooseAClinicBookAppointments'),
+              _PortalHeader(name: session.displayName, onBook: onBook),
+              const SizedBox(height: AppSpacing.lg),
+              StreamBuilder<List<PrescriptionModel>>(
+                stream: service.streamPatientPrescriptions(userId),
+                builder: (context, records) =>
+                    StreamBuilder<List<AppointmentModel>>(
+                      stream: service.streamAppointmentsForUser(userId),
+                      builder: (context, visits) {
+                        final shared =
+                            [
+                              ...records.data ?? const <PrescriptionModel>[],
+                            ]..sort(
+                              (a, b) =>
+                                  b.visitTimestamp.compareTo(a.visitTimestamp),
+                            );
+                        final now = DateTime.now();
+                        final upcoming =
+                            (visits.data ?? const <AppointmentModel>[])
+                                .where(
+                                  (v) =>
+                                      v.scheduledAt.isAfter(now) &&
+                                      !{
+                                        'cancelled',
+                                        'no_show',
+                                        'completed',
+                                      }.contains(v.status),
+                                )
+                                .toList()
+                              ..sort(
+                                (a, b) =>
+                                    a.scheduledAt.compareTo(b.scheduledAt),
+                              );
+                        return ClinicalRecordOverview(
+                          patient: shared.isNotEmpty
+                              ? shared.first.patient
+                              : PatientModel(
+                                  id: userId,
+                                  firstName: session.displayName,
+                                ),
+                          visits: shared,
+                          upcoming: upcoming.firstOrNull,
+                        );
+                      },
+                    ),
               ),
               const SizedBox(height: AppSpacing.lg),
               AppSection(
@@ -1009,60 +1054,84 @@ class PatientPortalScreen extends StatelessWidget {
               ],
               const SizedBox(height: AppSpacing.lg),
               PatientClinicalCopies(key: ValueKey(userId), userId: userId),
-              const SizedBox(height: AppSpacing.lg),
-              StreamBuilder<List<PrescriptionModel>>(
-                stream: service.streamPatientPrescriptions(userId),
-                builder: (context, snapshot) {
-                  final prescriptions =
-                      snapshot.data ?? const <PrescriptionModel>[];
-                  return AppSection(
-                    title: context.tr('admin', 'sharedPrescriptionsMedicines'),
-                    child: prescriptions.isEmpty
-                        ? Text(
-                            context.tr(
-                              'admin',
-                              'noPrescriptionsHaveBeenShared',
-                            ),
-                          )
-                        : Column(
-                            children: prescriptions
-                                .map(
-                                  (prescription) => ListTile(
-                                    dense: true,
-                                    leading: const Icon(
-                                      Icons.medication_outlined,
-                                    ),
-                                    title: Text(
-                                      prescription.medicines.isEmpty
-                                          ? context.tr('admin', 'prescription')
-                                          : prescription.medicines
-                                                .map(
-                                                  (medicine) => medicine.name,
-                                                )
-                                                .where(
-                                                  (name) => name.isNotEmpty,
-                                                )
-                                                .join(', '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      '${clinicNames[prescription.clinicId] ?? context.tr('admin', 'clinic')} • ${DateFormat.yMMMd().format(prescription.visitTimestamp)}'
-                                      '${prescription.diagnoses.isEmpty ? '' : ' • ${prescription.diagnoses.join(', ')}'}',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                  );
-                },
-              ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Figma "Patient portal · Home" header.
+class _PortalHeader extends StatelessWidget {
+  const _PortalHeader({required this.name, this.onBook});
+  final String name;
+  final VoidCallback? onBook;
+  @override
+  Widget build(BuildContext context) {
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p.characters.first.toUpperCase())
+        .join();
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 16,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: AppColors.soft,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                initials.isEmpty ? '?' : initials,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Flexible(
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    name.isEmpty ? context.tr('admin', 'myCare') : name,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  AppStatusPill(
+                    context.tr('admin', 'myCare'),
+                    tone: AppStatusTone.positive,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (onBook != null)
+          FilledButton.icon(
+            onPressed: onBook,
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(AppLocalizations.of(context)!.bookAppointment),
+          ),
+      ],
     );
   }
 }

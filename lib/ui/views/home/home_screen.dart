@@ -211,7 +211,14 @@ class _HomeScreenState extends State<HomeScreen> {
           page: session.isAllClinics
               ? const PlatformOverviewScreen()
               : session.role == AppRole.patient
-              ? const PatientPortalScreen()
+              ? PatientPortalScreen(
+                  onBook: session.can(AppFeature.appointments)
+                      ? () => _selectFeature(
+                          destinations,
+                          AppFeature.appointments,
+                        )
+                      : null,
+                )
               : PracticeDashboard(
                   onOpen: (feature) => _selectFeature(destinations, feature),
                   onStartConsultation: (appointment) {
