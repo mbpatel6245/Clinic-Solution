@@ -60,7 +60,7 @@ export function createClinicalHandler(db: Firestore) {
       const roles = (user.clinic_role_lists?.[clinicId] ?? [user.clinic_roles?.[clinicId] ?? user.role]).map(normalize);
       if (!actor.exists || user.status !== "approved" || !(user.clinic_ids ?? []).includes(clinicId) || !roles.some((r: string) => ["doctor", "physician"].includes(r)) || clinic.active === false || !clinicDoc.exists ||
           (platform.data()?.disabled_modules ?? []).includes("clinical") || (clinic.enabled_modules?.length && !clinic.enabled_modules.includes("clinical"))) return fail("permission-denied", "Practitioner access is unavailable");
-      if (clinic.clinical_v3 !== true) return fail("failed-precondition", "Clinical migration is not enabled");
+      if (clinic.clinical_v3 === false) return fail("failed-precondition", "Clinical migration is not enabled");
       const e = encounterDoc.data();
       if (e && e.author_id !== uid) return fail("permission-denied", "Only the responsible practitioner can change this encounter");
       if (e && ((input.patientId !== undefined && input.patientId !== e.patient_id) || (input.appointmentId !== undefined && input.appointmentId !== e.appointment_id))) return fail("permission-denied", "Encounter identity cannot be changed");

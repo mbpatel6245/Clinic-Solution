@@ -226,7 +226,7 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
                 const a = doc.data();
                 if (doc.id === appointmentRef.id || ["cancelled", "no_show", "completed"].includes(a.status)) return false;
                 if (practitioner && a.practitioner_id && a.practitioner_id !== practitioner) return false;
-                if (!practitioner && clinic.operational_v2 !== true) return false;
+                if (!practitioner && clinic.operational_v2 === false) return false;
                 const s = a.scheduled_at.toMillis();
                 return overlaps(start.getTime(), start.getTime() + duration * 60000, s, s + Number(a.duration_minutes ?? 15) * 60000);
               });

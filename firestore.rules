@@ -6,9 +6,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // The Figma flows are on for every clinic unless a flag is set to false.
     function operationalV2(clinicId) {
       return exists(/databases/$(database)/documents/clinics/$(clinicId)) &&
-        get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('operational_v2', false) == true;
+        get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('operational_v2', true) != false;
     }
 
     // Set by the server when a clinic reaches its plan's monthly record limit.
@@ -18,7 +19,7 @@ service cloud.firestore {
     }
 
     function clinicalV3(clinicId) {
-      return get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('clinical_v3', false) == true;
+      return get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('clinical_v3', true) != false;
     }
     function clinicAllowsArtifactSharing(clinicId) {
       return get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('share_clinical_artifacts_with_patients',false) == true;
@@ -128,6 +129,14 @@ service cloud.firestore {
         request.resource.data.status in [
           'booked', 'cancelled', 'confirmed', 'completed'
         ];
+    }
+
+    function patientSelfBooking() {
+      return globalRole() == 'patient' &&
+        request.resource.data.status == 'booked' &&
+        request.resource.data.get('patient_id', '') == request.auth.uid &&
+        request.resource.data.get('practitioner_id', '') == '' &&
+        request.resource.data.get('arrival_at', null) == null;
     }
 
     function validReminderCreate() {
@@ -404,7 +413,10 @@ service cloud.firestore {
       match /clinical_order_keys/{keyId} { allow read, write: if false; }
 
       match /appointments/{appointmentId} {
-        allow create: if !operationalV2(clinicId) && (moduleAvailable('appointments') || moduleAvailable('reception')) &&
+        // Migrated clinics (the default) book through operationalSchedulingCommand;
+        // a signed-in patient may still request an unassigned visit for themself.
+        allow create: if (!operationalV2(clinicId) || patientSelfBooking()) &&
+          (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           validAppointment() && (
           belongsTo(clinicId) &&
             request.resource.data.created_by == request.auth.uid

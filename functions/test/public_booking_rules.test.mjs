@@ -17,8 +17,12 @@ before(async () => {
   });
   await env.withSecurityRulesDisabled(async (context) => {
     const store = context.firestore();
-    await setDoc(doc(store, 'clinics/default-clinic'), {active: true});
+    await setDoc(doc(store, 'clinics/default-clinic'), {active: true, operational_v2: false});
     await setDoc(doc(store, 'users/member'), {role: 'receptionist', status: 'approved', clinic_ids: ['default-clinic']});
+    // A clinic with no flags uses the Figma flows: bookings go through the server.
+    await setDoc(doc(store, 'clinics/figma'), {active: true});
+    await setDoc(doc(store, 'users/figma-staff'), {role: 'receptionist', status: 'approved', clinic_ids: ['figma']});
+    await setDoc(doc(store, 'users/figma-patient'), {role: 'patient', status: 'approved', clinic_ids: ['figma']});
   });
 });
 after(() => env?.cleanup());
@@ -32,6 +36,17 @@ test('signed-out visitors can no longer write appointments directly', async () =
 test('clinic members still book for their clinic', async () => {
   const member = env.authenticatedContext('member').firestore();
   await assertSucceeds(setDoc(doc(member, 'clinics/default-clinic/appointments/ok'), booking('member')));
+});
+
+test('clinics without flags use the new flows; patients may still request a visit', async () => {
+  const staff = env.authenticatedContext('figma-staff').firestore();
+  await assertFails(setDoc(doc(staff, 'clinics/figma/appointments/direct'), booking('figma-staff')));
+  const patient = env.authenticatedContext('figma-patient').firestore();
+  const own = {...booking('figma-patient'), patient_id: 'figma-patient'};
+  await assertSucceeds(setDoc(doc(patient, 'clinics/figma/appointments/mine'), own));
+  await assertFails(setDoc(doc(patient, 'clinics/figma/appointments/doctor'), {...own, practitioner_id: 'doc'}));
+  await assertFails(setDoc(doc(patient, 'clinics/figma/appointments/other'), {...own, patient_id: 'someone'}));
+  await assertFails(setDoc(doc(patient, 'clinics/figma/appointments/confirmed'), {...own, status: 'confirmed'}));
 });
 
 test('rate-limit counters are private to the server', async () => {

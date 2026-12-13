@@ -36,7 +36,7 @@ before(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
-    for (const id of ['a','b']) await setDoc(doc(db,`clinics/${id}`),{active:true,share_prescriptions_with_patients:true});
+    for (const id of ['a','b']) await setDoc(doc(db,`clinics/${id}`),{active:true,share_prescriptions_with_patients:true,operational_v2:false,clinical_v3:false});
     for (const [uid,role,clinic] of [['doctor','doctor','a'],['staff','receptionist','a'],['patient','patient','a'],['outsider','doctor','b'],['nurse','nurse','a'],['admin','clinic_admin','a']]) {
       await setDoc(doc(db,`users/${uid}`),{role,status:'approved',active_clinic_id:clinic,clinic_ids:[clinic],clinic_roles:{[clinic]:role}});
     }
