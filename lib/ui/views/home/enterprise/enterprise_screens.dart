@@ -1871,6 +1871,19 @@ class _InvoiceTable extends StatelessWidget {
         _ => AppStatusTone.danger,
       },
     );
+    Widget? record(ClinicInvoice invoice) =>
+        invoice.balance >= 1 && invoice.id.isNotEmpty
+        ? TextButton.icon(
+            icon: const Icon(Icons.payments_outlined, size: 16),
+            label: Text(context.tr('payments', 'recordPayment')),
+            onPressed: () => showRecordPaymentDialog(
+              context,
+              invoice: invoice,
+              recordedBy: context.read<SessionController>().displayName,
+              save: context.read<FirebaseFireStore>().saveInvoice,
+            ),
+          )
+        : null;
     Widget? collect(ClinicInvoice invoice) =>
         invoice.balance >= 1 && invoice.id.isNotEmpty
         ? TextButton.icon(
@@ -1912,6 +1925,7 @@ class _InvoiceTable extends StatelessWidget {
                               style: head,
                             ),
                             ?collect(invoice),
+                            ?record(invoice),
                           ],
                         ),
                       ),
@@ -1974,7 +1988,11 @@ class _InvoiceTable extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [pill(invoice), ?collect(invoice)],
+                    children: [
+                      pill(invoice),
+                      ?collect(invoice),
+                      ?record(invoice),
+                    ],
                   ),
                 ]),
               ),

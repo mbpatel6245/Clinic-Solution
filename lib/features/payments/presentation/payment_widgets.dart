@@ -1391,3 +1391,356 @@ class _BillDetail extends StatelessWidget {
     );
   }
 }
+
+/// Figma 44 "Payment verification and receipt": staff record money the
+/// clinic received outside Uvilo (cash, UPI, card or bank), after checking
+/// it, then see a receipt summary. Online payments are recorded by the
+/// Razorpay webhook instead, never here.
+Future<void> showRecordPaymentDialog(
+  BuildContext context, {
+  required ClinicInvoice invoice,
+  required Future<void> Function(ClinicInvoice updated) save,
+  String recordedBy = '',
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _RecordPaymentDialog(
+    invoice: invoice,
+    save: save,
+    recordedBy: recordedBy,
+  ),
+);
+
+class _RecordPaymentDialog extends StatefulWidget {
+  const _RecordPaymentDialog({
+    required this.invoice,
+    required this.save,
+    required this.recordedBy,
+  });
+  final ClinicInvoice invoice;
+  final Future<void> Function(ClinicInvoice updated) save;
+  final String recordedBy;
+
+  @override
+  State<_RecordPaymentDialog> createState() => _RecordPaymentDialogState();
+}
+
+enum _RecordStep { enter, confirm, receipt }
+
+class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
+  static const methods = ['cash', 'upi', 'card', 'bank'];
+  late final _amount = TextEditingController(
+    text: widget.invoice.balance.toStringAsFixed(
+      widget.invoice.balance.truncateToDouble() == widget.invoice.balance
+          ? 0
+          : 2,
+    ),
+  );
+  final _reference = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  String _method = 'cash';
+  bool _checkedReceipt = false;
+  bool _checkedNoDuplicate = false;
+  _RecordStep _step = _RecordStep.enter;
+  bool _saving = false;
+  String _error = '';
+  DateTime? _recordedAt;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  double get _value => double.tryParse(_amount.text.trim()) ?? 0;
+
+  String _money(double v) => formatPaise((v * 100).round());
+
+  void _review() {
+    if (!_form.currentState!.validate()) return;
+    if (!_checkedReceipt || !_checkedNoDuplicate) {
+      setState(() => _error = paymentText(context, 'recordTickBoth'));
+      return;
+    }
+    setState(() {
+      _error = '';
+      _step = _RecordStep.confirm;
+    });
+  }
+
+  Future<void> _confirm() async {
+    final i = widget.invoice;
+    final paid = i.amountPaid + _value;
+    final now = DateTime.now();
+    final line = [
+      'Received ${_money(_value)}',
+      _method.toUpperCase(),
+      if (_reference.text.trim().isNotEmpty) 'ref ${_reference.text.trim()}',
+      DateFormat('d MMM y HH:mm').format(now),
+      if (widget.recordedBy.isNotEmpty) 'by ${widget.recordedBy}',
+    ].join(' · ');
+    final updated = ClinicInvoice(
+      id: i.id,
+      patientId: i.patientId,
+      patientName: i.patientName,
+      lines: i.lines,
+      issuedAt: i.issuedAt,
+      amountPaid: paid,
+      status: paid >= i.total
+          ? InvoiceStatus.paid
+          : paid > 0
+          ? InvoiceStatus.partiallyPaid
+          : InvoiceStatus.unpaid,
+      paymentMethod: _method,
+      notes: [if (i.notes.trim().isNotEmpty) i.notes.trim(), line].join('\n'),
+    );
+    setState(() => _saving = true);
+    try {
+      await widget.save(updated);
+      if (!mounted) return;
+      setState(() {
+        _recordedAt = now;
+        _step = _RecordStep.receipt;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = paymentText(context, 'recordFailed'));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    final text = Theme.of(context).textTheme;
+    final i = widget.invoice;
+    final locale = Localizations.localeOf(context).toString();
+    Widget summary() => Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            i.patientName,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          Text(
+            DateFormat.yMMMd(locale).add_jm().format(i.issuedAt),
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (final line in i.lines)
+            Row(
+              children: [
+                Expanded(child: Text(line.description, style: text.bodySmall)),
+                Text(_money(line.amount), style: text.bodySmall),
+              ],
+            ),
+          const Divider(color: AppColors.line),
+          Row(
+            children: [
+              Expanded(child: Text(t('total'), style: text.bodyMedium)),
+              Text(_money(i.total), style: text.bodyMedium),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('balanceDue'),
+                  style: text.bodyMedium?.copyWith(color: AppColors.primary),
+                ),
+              ),
+              Text(
+                _money(i.balance),
+                style: text.bodyMedium?.copyWith(color: AppColors.primary),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    final Widget body;
+    final List<Widget> actions;
+    switch (_step) {
+      case _RecordStep.enter:
+        body = Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              summary(),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: t('recordAmount'),
+                  prefixText: '₹ ',
+                ),
+                validator: (_) => _value <= 0 || _value > i.balance + 0.001
+                    ? t(
+                        'recordAmountRule',
+                      ).replaceAll('{max}', _money(i.balance))
+                    : null,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<String>(
+                initialValue: _method,
+                decoration: InputDecoration(labelText: t('method')),
+                items: [
+                  for (final m in methods)
+                    DropdownMenuItem(value: m, child: Text(t('method_$m'))),
+                ],
+                onChanged: (v) => setState(() => _method = v ?? _method),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                controller: _reference,
+                decoration: InputDecoration(
+                  labelText: t('recordReference'),
+                  helperText: t('recordReferenceHelp'),
+                ),
+                validator: (v) => _method != 'cash' && (v ?? '').trim().isEmpty
+                    ? t('recordReferenceNeeded')
+                    : null,
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _checkedReceipt,
+                onChanged: (v) => setState(() => _checkedReceipt = v ?? false),
+                title: Text(t('recordCheckReceived'), style: text.bodySmall),
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _checkedNoDuplicate,
+                onChanged: (v) =>
+                    setState(() => _checkedNoDuplicate = v ?? false),
+                title: Text(t('recordCheckNoDuplicate'), style: text.bodySmall),
+              ),
+            ],
+          ),
+        );
+        actions = [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t('close')),
+          ),
+          FilledButton(onPressed: _review, child: Text(t('recordReview'))),
+        ];
+      case _RecordStep.confirm:
+        body = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t('recordConfirmTitle').replaceAll('{amount}', _money(_value)),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppDetail(
+              label: t('method'),
+              value: [
+                t('method_$_method'),
+                if (_reference.text.trim().isNotEmpty) _reference.text.trim(),
+              ].join(' · '),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(t('recordConfirmBody'), style: text.bodySmall),
+          ],
+        );
+        actions = [
+          TextButton(
+            onPressed: _saving
+                ? null
+                : () => setState(() => _step = _RecordStep.enter),
+            child: Text(t('recordBack')),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _confirm,
+            child: Text(t('recordConfirm')),
+          ),
+        ];
+      case _RecordStep.receipt:
+        final paid = i.amountPaid + _value;
+        body = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppStatusPill(t('recordDone'), tone: AppStatusTone.positive),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              t('recordReceiptTitle').replaceAll('{amount}', _money(_value)),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppDetail(label: t('patient'), value: i.patientName),
+            const SizedBox(height: AppSpacing.xs),
+            AppDetail(
+              label: t('recordReceivedDue'),
+              value:
+                  '${_money(paid)} · ${_money((i.total - paid).clamp(0, double.infinity))}',
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppDetail(
+              label: t('method'),
+              value: [
+                t('method_$_method'),
+                if (_reference.text.trim().isNotEmpty) _reference.text.trim(),
+              ].join(' · '),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppDetail(
+              label: t('recordRecordedAt'),
+              value: [
+                if (widget.recordedBy.isNotEmpty) widget.recordedBy,
+                DateFormat.yMMMd(locale).add_jm().format(_recordedAt!),
+              ].join(' · '),
+            ),
+          ],
+        );
+        actions = [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t('close')),
+          ),
+        ];
+    }
+    return AlertDialog(
+      title: Text(t('recordTitle')),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              body,
+              if (_error.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _error,
+                  style: text.bodySmall?.copyWith(color: AppColors.danger),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: actions,
+    );
+  }
+}
