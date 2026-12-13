@@ -158,4 +158,18 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
    `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Testers must reinstall once
    when the signing key changes.
 
+## 7. Owner dashboard
+
+1. Deploy the new function: `firebase deploy --only functions:ownerDashboard`.
+   The web app deploys from `main` as usual.
+2. Give your own account the owner role once: in Firestore, open
+   `users/<your uid>` and set `role` to `platform_owner` and `status` to
+   `approved`. Sign out and in again.
+3. In the app, open the clinic switcher and pick **All clinics**. The
+   **Platform statistics** section shows totals, a row per clinic (plan,
+   records used this month, patients, staff, bookings, web requests, billing)
+   and open account deletion requests.
+4. For a deletion request: delete the user in Firebase Authentication and
+   their `users/<uid>` profile, then press **Mark done**.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

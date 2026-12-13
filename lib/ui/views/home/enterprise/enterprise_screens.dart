@@ -4,6 +4,7 @@ import '../../../../features/clinical/presentation/clinical_artifact_labels.dart
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
 import '../../../../features/public_site/presentation/clinic_page_publisher.dart';
+import '../../../../features/owner/presentation/owner_dashboard.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -833,6 +834,8 @@ class PlatformOverviewScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpacing.lg),
+            const OwnerDashboard(),
             const SizedBox(height: AppSpacing.lg),
             AppSection(
               title: context.tr('admin', 'clinicDirectory'),
