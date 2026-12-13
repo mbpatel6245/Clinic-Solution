@@ -7,6 +7,7 @@ import '../../../data/datasources/patient_intake.dart';
 import '../domain/clinical_artifact.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_components.dart';
+import '../../../ui/widgets/app_design.dart';
 
 class ClinicalArtifactIcon extends StatelessWidget {
   const ClinicalArtifactIcon(this.name, {super.key});
@@ -220,9 +221,12 @@ class _ResultTable extends StatelessWidget {
         ? r['text_result'].toString()
         : '${r['value']} ${r['unit']}';
     Widget flag(Map<String, dynamic> r) => artifactOutside(r)
-        ? Text(
-            l('outsideRange'),
-            style: const TextStyle(color: Color(0xFF996016)),
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: AppStatusPill(
+              l('outsideRange'),
+              tone: AppStatusTone.warning,
+            ),
           )
         : const SizedBox.shrink();
     Widget cell(String text, {bool bold = false}) => Padding(
