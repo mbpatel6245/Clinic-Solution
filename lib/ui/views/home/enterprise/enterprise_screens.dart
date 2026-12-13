@@ -1628,6 +1628,7 @@ class ReceptionScreen extends StatelessWidget {
     if (action == 'no_show') {
       final reason = await reviewNoShow(
         context,
+        appointment: appointment,
         changes: context.read<SessionController>(),
         authorized: () =>
             ClinicAuth.instance.currentUser?.uid == actorId &&
