@@ -46,12 +46,17 @@ Future<void> captureScreen(
   Widget child, {
   double width = 1512,
   double height = 1300,
+  Future<void> Function(WidgetTester tester)? beforeCapture,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   final key = GlobalKey();
   await tester.pumpWidget(RepaintBoundary(key: key, child: child));
   await tester.pumpAndSettle();
+  if (beforeCapture != null) {
+    await beforeCapture(tester);
+    await tester.pumpAndSettle();
+  }
   await saveCapture(tester, key, name);
 }
 

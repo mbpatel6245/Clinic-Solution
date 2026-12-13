@@ -52,7 +52,22 @@ class _PatientInboxScreenState extends State<PatientInboxScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              0,
+            ),
+            child: AppPageHeading(
+              title: portalText(context, 'inboxTitle'),
+              introduction: portalText(context, 'inboxIntro'),
+            ),
+          ),
+          const _EmergencyNotice(),
           TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: portalText(context, 'conversations')),
               Tab(text: portalText(context, 'patientRequests')),
@@ -83,16 +98,102 @@ class _PatientInboxScreenState extends State<PatientInboxScreen> {
   }
 }
 
-class _Conversations extends StatelessWidget {
+class _EmergencyNotice extends StatelessWidget {
+  const _EmergencyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.warningSoft,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  portalText(context, 'emergencyTitle'),
+                  style: text.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  portalText(context, 'emergencyBody'),
+                  style: text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Conversations extends StatefulWidget {
   const _Conversations({required this.repository, required this.logisticsOnly});
   final PatientPortalRepository repository;
   final bool logisticsOnly;
 
   @override
+  State<_Conversations> createState() => _ConversationsState();
+}
+
+class _ConversationsState extends State<_Conversations> {
+  late Stream<List<PortalConversation>> _stream;
+  String _query = '';
+  bool _unreadOnly = false;
+  String? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = widget.repository.conversations();
+  }
+
+  @override
+  void didUpdateWidget(_Conversations oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository) {
+      _stream = widget.repository.conversations();
+      _selected = null;
+    }
+  }
+
+  String _name(PortalConversation c) =>
+      c.patientName.isEmpty ? portalText(context, 'patient') : c.patientName;
+
+  void _open(PortalConversation c, bool wide) {
+    if (wide) {
+      setState(() => _selected = c.patientId);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PortalChatScreen(
+          repository: widget.repository,
+          patientId: c.patientId,
+          title: _name(c),
+          staff: true,
+          logisticsOnly: widget.logisticsOnly,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).toString();
     return StreamBuilder<List<PortalConversation>>(
-      stream: repository.conversations(),
+      stream: _stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text(portalText(context, 'loadError')));
@@ -100,54 +201,326 @@ class _Conversations extends StatelessWidget {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final items = snapshot.data!;
-        if (items.isEmpty) {
+        final all = snapshot.data!;
+        if (all.isEmpty) {
           return Center(child: Text(portalText(context, 'noConversations')));
         }
-        return ListView.separated(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
-          itemBuilder: (context, index) {
-            final c = items[index];
-            final name = c.patientName.isEmpty
-                ? portalText(context, 'patient')
-                : c.patientName;
-            return Card(
-              child: ListTile(
-                leading: Badge(
-                  isLabelVisible: c.unreadForStaff > 0,
-                  label: Text('${c.unreadForStaff}'),
-                  child: const Icon(Icons.person_outline),
-                ),
-                title: Text(name),
-                subtitle: Text(
-                  [
-                    if (c.lastMessageAt != null)
-                      DateFormat.MMMd(locale).add_jm().format(c.lastMessageAt!),
-                    portalText(
-                      context,
-                      c.lastFromPatient ? 'awaitingReply' : 'replied',
+        final query = _query.trim().toLowerCase();
+        final items = [
+          for (final c in all)
+            if ((!_unreadOnly || c.unreadForStaff > 0) &&
+                (query.isEmpty || _name(c).toLowerCase().contains(query)))
+              c,
+        ];
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900;
+            final list = _ConversationList(
+              items: items,
+              unreadCount: all.where((c) => c.unreadForStaff > 0).length,
+              total: all.length,
+              unreadOnly: _unreadOnly,
+              selected: wide ? _selected : null,
+              name: _name,
+              onQuery: (v) => setState(() => _query = v),
+              onFilter: (v) => setState(() => _unreadOnly = v),
+              onOpen: (c) => _open(c, wide),
+            );
+            if (!wide) return list;
+            PortalConversation? current;
+            for (final c in all) {
+              if (c.patientId == _selected) current = c;
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: 360, child: list),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
                     ),
-                    if (c.hasClinical) portalText(context, 'topicClinical'),
-                  ].join(' · '),
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PortalChatScreen(
-                      repository: repository,
-                      patientId: c.patientId,
-                      title: name,
-                      staff: true,
-                      logisticsOnly: logisticsOnly,
+                    child: _ThreadPanel(
+                      conversation: current,
+                      title: current == null ? '' : _name(current),
+                      repository: widget.repository,
+                      logisticsOnly: widget.logisticsOnly,
                     ),
                   ),
                 ),
-              ),
+              ],
             );
           },
         );
       },
+    );
+  }
+}
+
+class _ConversationList extends StatelessWidget {
+  const _ConversationList({
+    required this.items,
+    required this.unreadCount,
+    required this.total,
+    required this.unreadOnly,
+    required this.selected,
+    required this.name,
+    required this.onQuery,
+    required this.onFilter,
+    required this.onOpen,
+  });
+  final List<PortalConversation> items;
+  final int unreadCount, total;
+  final bool unreadOnly;
+  final String? selected;
+  final String Function(PortalConversation) name;
+  final ValueChanged<String> onQuery;
+  final ValueChanged<bool> onFilter;
+  final ValueChanged<PortalConversation> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      children: [
+        Text(portalText(context, 'assignedTitle'), style: text.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          onChanged: onQuery,
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            hintText: portalText(context, 'searchPatients'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.xs,
+          children: [
+            ChoiceChip(
+              label: Text('${portalText(context, 'filterAll')} ($total)'),
+              selected: !unreadOnly,
+              onSelected: (_) => onFilter(false),
+            ),
+            ChoiceChip(
+              label: Text(
+                '${portalText(context, 'filterUnread')} ($unreadCount)',
+              ),
+              selected: unreadOnly,
+              onSelected: (_) => onFilter(true),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text(
+              portalText(context, 'noMatches'),
+              style: text.bodySmall,
+            ),
+          ),
+        for (final c in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: _ConversationTile(
+              conversation: c,
+              name: name(c),
+              selected: c.patientId == selected,
+              when: c.lastMessageAt == null
+                  ? ''
+                  : DateFormat.MMMd(locale).add_jm().format(c.lastMessageAt!),
+              onTap: () => onOpen(c),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ConversationTile extends StatelessWidget {
+  const _ConversationTile({
+    required this.conversation,
+    required this.name,
+    required this.selected,
+    required this.when,
+    required this.onTap,
+  });
+  final PortalConversation conversation;
+  final String name, when;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conversation;
+    final text = Theme.of(context).textTheme;
+    final unread = c.unreadForStaff > 0;
+    return Material(
+      color: selected ? AppColors.soft : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: selected ? AppColors.primary : AppColors.line),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: AppColors.softLine,
+                foregroundColor: AppColors.primary,
+                child: Text(
+                  name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: unread
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (when.isNotEmpty)
+                          Text(
+                            when,
+                            style: text.bodySmall?.copyWith(
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        AppStatusPill(
+                          portalText(
+                            context,
+                            c.lastFromPatient ? 'awaitingReply' : 'replied',
+                          ),
+                          tone: c.lastFromPatient
+                              ? AppStatusTone.warning
+                              : AppStatusTone.positive,
+                        ),
+                        if (c.hasClinical)
+                          AppStatusPill(
+                            portalText(context, 'topicClinical'),
+                            tone: AppStatusTone.info,
+                          ),
+                        if (unread)
+                          AppStatusPill(
+                            '${c.unreadForStaff} ${portalText(context, 'unreadSuffix')}',
+                            tone: AppStatusTone.danger,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThreadPanel extends StatelessWidget {
+  const _ThreadPanel({
+    required this.conversation,
+    required this.title,
+    required this.repository,
+    required this.logisticsOnly,
+  });
+  final PortalConversation? conversation;
+  final String title;
+  final PatientPortalRepository repository;
+  final bool logisticsOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final c = conversation;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: c == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.forum_outlined,
+                      size: 40,
+                      color: AppColors.inkMuted,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      portalText(context, 'pickConversation'),
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(title, style: text.titleMedium)),
+                      if (c.hasClinical)
+                        AppStatusPill(
+                          portalText(context, 'topicClinical'),
+                          tone: AppStatusTone.info,
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.line),
+                Expanded(
+                  child: PortalChatView(
+                    key: ValueKey(c.patientId),
+                    repository: repository,
+                    patientId: c.patientId,
+                    staff: true,
+                    logisticsOnly: logisticsOnly,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
