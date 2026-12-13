@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/design/clinic_brand.dart';
+import 'app_design.dart';
 
 const authTeal = AppColors.primary;
 const authInk = AppColors.ink;
@@ -12,92 +13,66 @@ class AuthLayout extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF0F6F5),
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 900;
-              return SingleChildScrollView(
-                padding: EdgeInsets.all(wide ? 40 : 20),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (constraints.maxHeight - (wide ? 80 : 40)).clamp(
-                      0,
-                      double.infinity,
-                    ),
-                  ),
-                  child: Center(
-                    child: Container(
-                      constraints: BoxConstraints(maxWidth: wide ? 1080 : 520),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0D17383D),
-                            blurRadius: 40,
-                            offset: Offset(0, 16),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: wide
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Expanded(child: _WelcomePanel()),
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(40),
-                                    child: child,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const _Brand(),
-                                  const SizedBox(height: 32),
-                                  child,
-                                ],
-                              ),
-                            ),
-                    ),
-                  ),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.canvas,
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 1000;
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: wide ? 48 : 20,
+              vertical: wide ? 40 : 20,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 1300 : 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _Brand(),
+                    SizedBox(height: wide ? 40 : 28),
+                    if (wide)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Expanded(flex: 6, child: _WelcomePanel()),
+                            const SizedBox(width: 80),
+                            Expanded(flex: 5, child: child),
+                          ],
+                        ),
+                      )
+                    else
+                      child,
+                  ],
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Brand extends StatelessWidget {
-  const _Brand({this.inverse = false});
-  final bool inverse;
+  const _Brand();
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      ClinicLogo(size: 46, inverse: inverse),
-      const SizedBox(width: 12),
+      const ClinicLogo(size: 29),
+      const SizedBox(width: 9),
       Expanded(
         child: Text(
           ClinicBrand.name,
           style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: inverse ? Colors.white : authInk,
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.8,
+            color: authInk,
           ),
         ),
       ),
@@ -105,112 +80,84 @@ class _Brand extends StatelessWidget {
   );
 }
 
+/// Figma sign-in welcome panel: a soft card with the brand mark, the
+/// welcome message and the privacy note.
 class _WelcomePanel extends StatelessWidget {
   const _WelcomePanel();
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 700),
-    padding: const EdgeInsets.all(40),
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF075D64), Color(0xFF109A95)],
-      ),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: AppColors.navigation,
+      borderRadius: BorderRadius.circular(20),
     ),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Brand(inverse: true),
-        const SizedBox(height: 64),
-        const Text(
-          'Better care.\nSimpler days.',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 42,
-            height: 1.15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1.2,
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'A little less admin.\nMore time for the people who matter.',
-          style: TextStyle(color: Color(0xFFD2EFEB), fontSize: 17, height: 1.6),
-        ),
-        const SizedBox(height: 40),
         Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white.withAlpha(22),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white24),
+          height: 300,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFDDF0F1), Color(0xFFC9E6E8)],
+            ),
           ),
-          child: const Column(
+          child: const ClinicLogo(size: 96),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Feature(
-                Icons.calendar_month_outlined,
-                'Appointments, made simple',
-                'Plan visits and keep your day organised.',
+              const AppStatusPill(
+                'CONNECTED CARE, EVERY DAY',
+                tone: AppStatusTone.positive,
               ),
-              SizedBox(height: 24),
-              _Feature(
-                Icons.favorite_border_rounded,
-                'People at the centre',
-                'Connect patients with their clinic.',
+              const SizedBox(height: 20),
+              const Text(
+                'A familiar place for\nyour next step.',
+                style: TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 36,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              SizedBox(height: 24),
-              _Feature(
-                Icons.apartment_rounded,
-                'Your practice, connected',
-                'One place to start your clinic day.',
+              const SizedBox(height: 20),
+              const Text(
+                'One platform for your clinic team and your patients. '
+                'Sign in to the workspace that\u2019s right for you.',
+                style: TextStyle(
+                  color: AppColors.inkMuted,
+                  fontSize: 15,
+                  height: 1.6,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: const [
+                  Icon(
+                    Icons.verified_user_outlined,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Designed for thoughtful handling of health information',
+                      style: TextStyle(color: AppColors.primary, fontSize: 11),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ],
     ),
-  );
-}
-
-class _Feature extends StatelessWidget {
-  const _Feature(this.icon, this.title, this.description);
-  final IconData icon;
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(icon, color: const Color(0xFFBCEDE0), size: 24),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              description,
-              style: const TextStyle(
-                color: Color(0xFFD2EFEB),
-                height: 1.5,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
   );
 }
 
