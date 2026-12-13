@@ -44,6 +44,7 @@ export {patientPortalCommand} from "./patient_portal.js";
 export {publicClinicCommand} from "./public_clinics.js";
 export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
+export {ownerDashboard} from "./owner_dashboard.js";
 export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";
 export {requestPasswordReset, requestEmailVerification} from "./auth_emails.js";
