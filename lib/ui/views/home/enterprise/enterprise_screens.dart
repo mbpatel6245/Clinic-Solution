@@ -2247,9 +2247,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
               const SizedBox(height: AppSpacing.lg),
               AppSection(
                 title: context.tr('admin', 'collectionPerformance'),
-                child: LinearProgressIndicator(
-                  value: sales == 0 ? 0 : (collected / sales).clamp(0, 1),
-                  minHeight: 16,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${sales == 0 ? 0 : (collected / sales * 100).clamp(0, 100).round()}%',
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: sales == 0 ? 0 : (collected / sales).clamp(0, 1),
+                        minHeight: 8,
+                        backgroundColor: AppColors.soft,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -2610,19 +2628,9 @@ Map<String, dynamic> _restoreDates(Map<String, dynamic> data) => data.map((
   return MapEntry(key, parsed == null ? value : Timestamp.fromDate(parsed));
 });
 
-Widget _heading(BuildContext context, String title, String subtitle) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Text(title, style: Theme.of(context).textTheme.headlineSmall),
-    const SizedBox(height: 4),
-    Text(
-      subtitle,
-      style: Theme.of(
-        context,
-      ).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
-    ),
-  ],
-);
+/// Figma page heading: 30/600 title with a muted introduction.
+Widget _heading(BuildContext context, String title, String subtitle) =>
+    AppPageHeading(title: title, introduction: subtitle);
 
 Widget _field(
   TextEditingController controller,
