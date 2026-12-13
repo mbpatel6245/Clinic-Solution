@@ -12,6 +12,8 @@ import '../../../../features/public_site/data/public_clinic_repository.dart';
 import '../../../../l10n/ui_text.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../revamp/appointment_booking.dart';
+import '../../../../core/design/app_theme.dart';
+import '../../../widgets/app_design.dart';
 
 class TabAppointments extends StatefulWidget {
   const TabAppointments({
@@ -338,14 +340,30 @@ Future<bool?> showPublicBookingForm(
       _AppointmentForm(publicClinicId: clinicId, publicDoctors: doctors),
 );
 
+/// The booking dialog (Figma 15 and 16) with a stand-in save, for tests.
+@visibleForTesting
+Widget bookingFormForTesting({
+  required Future<void> Function(AppointmentModel appointment) submit,
+  String clinicId = '',
+  List<PublicDoctor> doctors = const [],
+}) => _AppointmentForm(
+  publicClinicId: clinicId,
+  publicDoctors: doctors,
+  submit: submit,
+);
+
 class _AppointmentForm extends StatefulWidget {
   const _AppointmentForm({
     this.appointment,
     this.publicClinicId = '',
     this.publicDoctors = const [],
+    this.submit,
   });
 
   final AppointmentModel? appointment;
+
+  /// Tests replace the network or Firestore save with this.
+  final Future<void> Function(AppointmentModel appointment)? submit;
   final String publicClinicId;
 
   /// Doctors listed on the clinic's public page. The patient may pick one;
@@ -368,6 +386,9 @@ class _AppointmentFormState extends State<_AppointmentForm> {
   late TimeOfDay _time;
   String _doctorId = '';
   bool _saving = false;
+
+  /// A new booking shows the Figma 16 confirmation before closing.
+  bool _done = false;
 
   @override
   void initState() {
@@ -434,7 +455,9 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         arrivalAt: widget.appointment?.arrivalAt,
         arrivalBy: widget.appointment?.arrivalBy ?? '',
       );
-      if (ClinicAuth.instance.currentUser == null ||
+      if (widget.submit != null) {
+        await widget.submit!(appointment);
+      } else if (ClinicAuth.instance.currentUser == null ||
           widget.publicClinicId.isNotEmpty) {
         final client = PublicBookingClient(appCheckToken: AppCheckSetup.token);
         try {
@@ -449,7 +472,15 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       } else {
         await context.read<FirebaseFireStore>().saveAppointment(appointment);
       }
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      if (widget.appointment == null) {
+        setState(() {
+          _saving = false;
+          _done = true;
+        });
+      } else {
+        Navigator.pop(context, true);
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -459,169 +490,602 @@ class _AppointmentFormState extends State<_AppointmentForm> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(strings.bookAppointment),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+  String _t(String key) => context.tr('portal', key);
+
+  /// The quick visit-reason choices from Figma 15.
+  static const _reasonKeys = [
+    'bookReasonConsultation',
+    'bookReasonFollowUp',
+    'bookReasonCheckUp',
+    'bookReasonVaccination',
+  ];
+
+  Widget _section(String number, String title, List<Widget> children) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: InputDecoration(labelText: strings.patientName),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? strings.requiredField
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(labelText: strings.phone),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? strings.requiredField
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email for appointment updates (optional)',
-                  ),
-                  validator: (value) =>
-                      value != null &&
-                          value.trim().isNotEmpty &&
-                          !RegExp(
-                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                          ).hasMatch(value.trim())
-                      ? 'Enter a valid email.'
-                      : null,
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Send appointment updates by SMS and email',
-                  ),
-                  subtitle: const Text(
-                    'The patient agrees to receive updates at these contact details.',
-                  ),
-                  value: _notificationConsent,
-                  onChanged: (value) =>
-                      setState(() => _notificationConsent = value ?? false),
-                ),
-                if (widget.publicClinicId.isNotEmpty &&
-                    widget.publicDoctors.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('public-booking-doctor'),
-                    initialValue: _doctorId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: context.tr('public', 'preferredDoctor'),
+                CircleAvatar(
+                  radius: 12,
+                  backgroundColor: AppColors.soft,
+                  child: Text(
+                    number,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
                     ),
-                    items: [
-                      DropdownMenuItem(
-                        value: '',
-                        child: Text(context.tr('public', 'anyDoctor')),
-                      ),
-                      for (final d in widget.publicDoctors)
-                        DropdownMenuItem(
-                          value: d.id,
-                          child: Text(
-                            d.specialty.isEmpty
-                                ? d.name
-                                : '${d.name} · ${d.specialty}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _doctorId = value ?? ''),
                   ),
-                ],
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _PickerField(
-                        label: strings.appointmentDate,
-                        value: DateFormat.yMMMd(
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ...children,
+          ],
+        ),
+      );
+
+  List<Widget> _formSections(AppLocalizations strings) {
+    final locale = Localizations.localeOf(context).toString();
+    final doctors = widget.publicClinicId.isNotEmpty
+        ? widget.publicDoctors
+        : const <PublicDoctor>[];
+    return [
+      _section('1', _t('bookYourDetails'), [
+        TextFormField(
+          controller: _name,
+          decoration: InputDecoration(labelText: strings.patientName),
+          validator: (value) => value == null || value.trim().isEmpty
+              ? strings.requiredField
+              : null,
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _phone,
+          keyboardType: TextInputType.phone,
+          decoration: InputDecoration(labelText: strings.phone),
+          validator: (value) => value == null || value.trim().isEmpty
+              ? strings.requiredField
+              : null,
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(labelText: _t('bookEmail')),
+          validator: (value) =>
+              value != null &&
+                  value.trim().isNotEmpty &&
+                  !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())
+              ? _t('bookEmailInvalid')
+              : null,
+        ),
+        Material(
+          type: MaterialType.transparency,
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(_t('bookConsent')),
+            subtitle: Text(_t('bookConsentHint')),
+            value: _notificationConsent,
+            onChanged: (value) =>
+                setState(() => _notificationConsent = value ?? false),
+          ),
+        ),
+      ]),
+      if (doctors.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.md),
+        _section('2', _t('bookDoctor'), [
+          DropdownButtonFormField<String>(
+            key: const ValueKey('public-booking-doctor'),
+            initialValue: _doctorId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: context.tr('public', 'preferredDoctor'),
+            ),
+            items: [
+              DropdownMenuItem(
+                value: '',
+                child: Text(context.tr('public', 'anyDoctor')),
+              ),
+              for (final d in doctors)
+                DropdownMenuItem(
+                  value: d.id,
+                  child: Text(
+                    d.specialty.isEmpty ? d.name : '${d.name} · ${d.specialty}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) => setState(() => _doctorId = value ?? ''),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            _t('bookDoctorHint'),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
+          ),
+        ]),
+      ],
+      const SizedBox(height: AppSpacing.md),
+      _section(doctors.isNotEmpty ? '3' : '2', _t('bookWhen'), [
+        Row(
+          children: [
+            Expanded(
+              child: _PickerField(
+                label: strings.appointmentDate,
+                value: DateFormat.yMMMEd(locale).format(_date),
+                onTap: () async {
+                  final value = await showDatePicker(
+                    context: context,
+                    initialDate: _date,
+                    firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                    lastDate: DateTime.now().add(const Duration(days: 730)),
+                  );
+                  if (value != null && mounted) setState(() => _date = value);
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _PickerField(
+                label: strings.time,
+                value: _time.format(context),
+                onTap: () async {
+                  final value = await showTimePicker(
+                    context: context,
+                    initialTime: _time,
+                  );
+                  if (value != null && mounted) setState(() => _time = value);
+                },
+              ),
+            ),
+          ],
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      _section(doctors.isNotEmpty ? '4' : '3', _t('bookReason'), [
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final key in _reasonKeys)
+              ChoiceChip(
+                label: Text(_t(key)),
+                selected: _reason.text == _t(key),
+                onSelected: (_) => setState(() => _reason.text = _t(key)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _reason,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: strings.reason),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _notes,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(labelText: strings.notes),
+        ),
+      ]),
+    ];
+  }
+
+  String _doctorName() {
+    if (_doctorId.isEmpty) {
+      return widget.appointment?.practitionerName.isNotEmpty == true
+          ? widget.appointment!.practitionerName
+          : context.tr('public', 'anyDoctor');
+    }
+    for (final d in widget.publicDoctors) {
+      if (d.id == _doctorId) return d.name;
+    }
+    return context.tr('public', 'anyDoctor');
+  }
+
+  Widget _summaryRows({bool withWhen = true}) {
+    final locale = Localizations.localeOf(context).toString();
+    final strings = AppLocalizations.of(context)!;
+    String orDash(TextEditingController c) =>
+        c.text.trim().isEmpty ? '—' : c.text.trim();
+    return Column(
+      children: [
+        _SummaryRow(label: _t('bookDoctor'), value: _doctorName()),
+        if (withWhen) ...[
+          _SummaryRow(
+            label: strings.appointmentDate,
+            value: DateFormat.yMMMEd(locale).format(_date),
+          ),
+          _SummaryRow(label: strings.time, value: _time.format(context)),
+        ],
+        _SummaryRow(label: strings.patientName, value: orDash(_name)),
+        _SummaryRow(label: strings.reason, value: orDash(_reason)),
+      ],
+    );
+  }
+
+  Widget _summary(AppLocalizations strings) {
+    final editing = widget.appointment != null;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _t('bookSummary'),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.soft,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Row(
+              children: [
+                _BookingDate(date: _date),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        DateFormat.yMMMMEEEEd(
                           Localizations.localeOf(context).toString(),
                         ).format(_date),
-                        onTap: () async {
-                          final value = await showDatePicker(
-                            context: context,
-                            initialDate: _date,
-                            firstDate: DateTime.now().subtract(
-                              const Duration(days: 1),
-                            ),
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 730),
-                            ),
-                          );
-                          if (value != null && mounted) {
-                            setState(() => _date = value);
-                          }
-                        },
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _PickerField(
-                        label: strings.time,
-                        value: _time.format(context),
-                        onTap: () async {
-                          final value = await showTimePicker(
-                            context: context,
-                            initialTime: _time,
-                          );
-                          if (value != null && mounted) {
-                            setState(() => _time = value);
-                          }
-                        },
+                      Text(
+                        _time.format(context),
+                        style: const TextStyle(color: AppColors.inkMuted),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _reason,
-                  decoration: InputDecoration(labelText: strings.reason),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _notes,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: InputDecoration(labelText: strings.notes),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          _summaryRows(),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            _t('bookSummaryNote'),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(editing ? strings.save : _t('bookConfirm')),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(strings.cancel),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(strings.cancel),
+    );
+  }
+
+  /// Figma 16: what the patient sees once the booking is saved.
+  Widget _confirmation(AppLocalizations strings) {
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    final steps = [
+      ('bookBefore1', 'bookBefore1Hint'),
+      ('bookBefore2', 'bookBefore2Hint'),
+      ('bookBefore3', 'bookBefore3Hint'),
+    ];
+    return Column(
+      key: const ValueKey('booking-confirmation'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _t('bookDoneTitle'),
+          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(strings.save),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          _t('bookDoneIntro')
+              .replaceAll('{date}', DateFormat.yMMMMEEEEd(locale).format(_date))
+              .replaceAll('{time}', _time.format(context)),
+          style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: AppColors.soft,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.softLine),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _t('bookDoneCard'),
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  AppStatusPill(strings.booked, tone: AppStatusTone.info),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  _BookingDate(date: _date),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DateFormat.yMMMMEEEEd(locale).format(_date),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          '${_time.format(context)} · ${_doctorName()}',
+                          style: const TextStyle(color: AppColors.inkMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _summaryRows(withWhen: false),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _t('bookBefore'),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final (title, hint) in steps)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.check_circle_outline,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _t(title),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              _t(hint),
+                              style: text.bodySmall?.copyWith(
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_t('bookDone')),
+          ),
         ),
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final text = Theme.of(context).textTheme;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    return Dialog(
+      backgroundColor: AppColors.canvas,
+      insetPadding: EdgeInsets.all(narrow ? AppSpacing.sm : AppSpacing.lg),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 980),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(narrow ? AppSpacing.md : AppSpacing.xl),
+          child: _done
+              ? _confirmation(strings)
+              : Form(
+                  key: _formKey,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 760;
+                      final form = Column(children: _formSections(strings));
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      widget.appointment == null
+                                          ? strings.bookAppointment
+                                          : _t('bookEditTitle'),
+                                      style: text.headlineSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Text(
+                                      _t('bookIntro'),
+                                      style: text.bodyMedium?.copyWith(
+                                        color: AppColors.inkMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: strings.cancel,
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          if (wide)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: form),
+                                const SizedBox(width: AppSpacing.lg),
+                                SizedBox(width: 320, child: _summary(strings)),
+                              ],
+                            )
+                          else ...[
+                            form,
+                            const SizedBox(height: AppSpacing.md),
+                            _summary(strings),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.label, required this.value});
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: text.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BookingDate extends StatelessWidget {
+  const _BookingDate({required this.date});
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: 56,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        children: [
+          Text(
+            DateFormat.MMM(locale).format(date).toUpperCase(),
+            style: text.labelSmall?.copyWith(color: AppColors.primary),
+          ),
+          Text(
+            '${date.day}',
+            style: text.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

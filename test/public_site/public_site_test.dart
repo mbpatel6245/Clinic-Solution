@@ -67,6 +67,9 @@ void main() {
   testWidgets('clinic booking offers its doctors, any doctor by default', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final clinic = PublicClinic.fromMap(page, 'c1');
     await tester.pumpWidget(
       MaterialApp(
@@ -87,7 +90,13 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('Preferred doctor'), findsOneWidget);
-    expect(find.text('Any available doctor'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('public-booking-doctor')),
+        matching: find.text('Any available doctor'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('public-booking-doctor')));
     await tester.pumpAndSettle();
     expect(find.text('Dr Mehta · Paediatrics'), findsWidgets);
