@@ -367,10 +367,13 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                               AppRadius.xs,
                                             ),
                                           ),
-                                          textStyle: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                          ),
+                                          textStyle: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w500,
+                                              ),
                                         ),
                                         child: Text(l('manage')),
                                       ),
