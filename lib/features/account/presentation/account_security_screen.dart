@@ -1,9 +1,13 @@
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/design/app_theme.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
+import '../../../core/utils/locale_provider.dart';
+import '../../../l10n/app_languages.dart';
+import '../../../ui/widgets/app_design.dart';
 import 'email_action_screen.dart';
 import 'privacy_screen.dart';
 import '../../../core/platform/account_email_requests.dart';
@@ -206,100 +210,192 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     }
   }
 
+  LocaleProvider? _localeProvider(BuildContext context) {
+    try {
+      return Provider.of<LocaleProvider>(context);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _auth.currentUser;
-    final section = Theme.of(context).textTheme.titleMedium;
+    final text = Theme.of(context).textTheme;
+    final locale = _localeProvider(context);
+    Widget card(String title, List<Widget> children, {Color? color}) =>
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: color ?? AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ...children,
+            ],
+          ),
+        );
+    final main = <Widget>[
+      if (locale != null)
+        card(_t('prefsLanguageTitle'), [
+          DropdownButtonFormField<String>(
+            initialValue: AppLanguages.normalize(locale.locale.languageCode),
+            decoration: InputDecoration(labelText: _t('prefsLanguageTitle')),
+            items: [
+              for (final language in AppLanguages.all)
+                DropdownMenuItem(
+                  value: language.code,
+                  child: Text(language.nativeName),
+                ),
+            ],
+            onChanged: (code) {
+              if (code != null) locale.setLocale(Locale(code));
+            },
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(_t('prefsLanguageBody'), style: text.bodySmall),
+        ]),
+      card(_t('securityEmail'), [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(user?.email ?? '', style: text.bodyMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  AppStatusPill(
+                    user?.emailVerified == true
+                        ? _t('emailVerified')
+                        : _t('securityEmailNotVerified'),
+                    tone: user?.emailVerified == true
+                        ? AppStatusTone.positive
+                        : AppStatusTone.warning,
+                  ),
+                ],
+              ),
+            ),
+            if (user != null && !user.emailVerified)
+              OutlinedButton(
+                onPressed: _busy ? null : _verifyEmail,
+                child: Text(_t('securitySendVerification')),
+              ),
+          ],
+        ),
+      ]),
+      card(_t('securityPassword'), [
+        TextField(
+          controller: _current,
+          obscureText: true,
+          autofillHints: const [AutofillHints.password],
+          decoration: InputDecoration(labelText: _t('securityCurrentPassword')),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ResponsiveGrid(
+          minimumItemWidth: 220,
+          children: [
+            TextField(
+              controller: _next,
+              obscureText: true,
+              autofillHints: const [AutofillHints.newPassword],
+              decoration: InputDecoration(
+                labelText: _t('newPassword'),
+                helperText: _t('passwordRule'),
+              ),
+            ),
+            TextField(
+              controller: _confirm,
+              obscureText: true,
+              decoration: InputDecoration(labelText: _t('confirmPassword')),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            onPressed: _busy ? null : _changePassword,
+            child: Text(_t('savePassword')),
+          ),
+        ),
+      ]),
+      card(_t('securitySessions'), [
+        Text(_t('securitySessionsBody'), style: text.bodySmall),
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : _signOutEverywhere,
+            icon: const Icon(Icons.devices_other_outlined),
+            label: Text(_t('securitySignOutAll')),
+          ),
+        ),
+      ]),
+      card(_t('deleteAccount'), [
+        Text(_t('deleteAccountIntro'), style: text.bodySmall),
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : _requestDeletion,
+            icon: const Icon(Icons.person_remove_outlined),
+            label: Text(_t('deleteAccount')),
+          ),
+        ),
+      ]),
+      if (_message.isNotEmpty) Text(_message),
+    ];
+    final side = <Widget>[
+      card(_t('prefsSharedTitle'), [
+        Text(_t('prefsSharedBody'), style: text.bodySmall),
+      ], color: AppColors.soft),
+      card(_t('prefsPoliciesTitle'), const [LegalLinks()]),
+    ];
+    Widget column(List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, w) in children.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.md),
+          w,
+        ],
+      ],
+    );
     return Scaffold(
       appBar: AppBar(title: Text(_t('securityTitle'))),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 1100),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(_t('securityEmail'), style: section),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(user?.email ?? ''),
-                    subtitle: Text(
-                      user?.emailVerified == true
-                          ? _t('emailVerified')
-                          : _t('securityEmailNotVerified'),
-                    ),
-                    trailing: user == null || user.emailVerified
-                        ? const Icon(Icons.verified_outlined)
-                        : TextButton(
-                            onPressed: _busy ? null : _verifyEmail,
-                            child: Text(_t('securitySendVerification')),
+                  AppPageHeading(
+                    title: _t('prefsTitle'),
+                    introduction: _t('prefsIntro'),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  LayoutBuilder(
+                    builder: (context, c) => c.maxWidth < 860
+                        ? column([...main, ...side])
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: column(main)),
+                              const SizedBox(width: AppSpacing.md),
+                              SizedBox(width: 320, child: column(side)),
+                            ],
                           ),
                   ),
-                  const Divider(height: AppSpacing.xl),
-                  Text(_t('securityPassword'), style: section),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: _current,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: _t('securityCurrentPassword'),
-                    ),
-                  ),
-                  TextField(
-                    controller: _next,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.newPassword],
-                    decoration: InputDecoration(
-                      labelText: _t('newPassword'),
-                      helperText: _t('passwordRule'),
-                    ),
-                  ),
-                  TextField(
-                    controller: _confirm,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: _t('confirmPassword'),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    onPressed: _busy ? null : _changePassword,
-                    child: Text(_t('savePassword')),
-                  ),
-                  const Divider(height: AppSpacing.xl),
-                  Text(_t('securitySessions'), style: section),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(_t('securitySessionsBody')),
-                  const SizedBox(height: AppSpacing.sm),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _signOutEverywhere,
-                    icon: const Icon(Icons.devices_other_outlined),
-                    label: Text(_t('securitySignOutAll')),
-                  ),
-                  const Divider(height: AppSpacing.xl),
-                  Text(_t('deleteAccount'), style: section),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(_t('deleteAccountIntro')),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _requestDeletion,
-                        icon: const Icon(Icons.person_remove_outlined),
-                        label: Text(_t('deleteAccount')),
-                      ),
-                      const LegalLinks(),
-                    ],
-                  ),
-                  if (_message.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.md),
-                      child: Text(_message),
-                    ),
                 ],
               ),
             ),
