@@ -305,8 +305,6 @@ class LegalScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          const LegalLinks(),
         ],
       ),
     );

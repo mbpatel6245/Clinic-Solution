@@ -6,6 +6,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../shared/presentation/adaptive_workspace.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../../account/presentation/email_action_screen.dart';
 import '../../account/presentation/privacy_screen.dart';
 
 /// Figma public system pages: 53 contact and support, 56 page not found,
@@ -78,11 +79,20 @@ class PublicShell extends StatelessWidget {
                           spacing: AppSpacing.sm,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            for (final (path, key) in const [
-                              ('/privacy', 'privacy'),
-                              ('/terms', 'terms'),
-                              ('/refunds', 'refunds'),
-                              ('/contact', 'contact'),
+                            for (final (path, label) in [
+                              (
+                                '/privacy',
+                                accountText(context, 'privacyPolicy'),
+                              ),
+                              (
+                                '/terms',
+                                accountText(context, 'termsOfService'),
+                              ),
+                              (
+                                '/refunds',
+                                accountText(context, 'refundPolicy'),
+                              ),
+                              ('/contact', systemText(context, 'contact')),
                             ])
                               TextButton(
                                 style: TextButton.styleFrom(
@@ -90,7 +100,7 @@ class PublicShell extends StatelessWidget {
                                   textStyle: text.bodySmall,
                                 ),
                                 onPressed: () => context.go(path),
-                                child: Text(systemText(context, key)),
+                                child: Text(label),
                               ),
                             Text(
                               'Uvilo · $companyLegalName',
