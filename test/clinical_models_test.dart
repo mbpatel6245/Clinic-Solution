@@ -141,7 +141,18 @@ void main() {
     test(
       'clinic admin can access clinic profile without module purchasing',
       () {
-        expect(AppRole.platformOwner.features, containsAll(AppFeature.values));
+        // Every staff page; the patient portal pages belong to patients.
+        expect(
+          AppRole.platformOwner.features,
+          containsAll(
+            AppFeature.values.where((f) => !patientPortalFeatures.contains(f)),
+          ),
+        );
+        expect(
+          AppRole.platformOwner.features.intersection(patientPortalFeatures),
+          isEmpty,
+        );
+        expect(AppRole.patient.features, containsAll(patientPortalFeatures));
         expect(AppRole.clinicAdmin.can(AppFeature.dashboard), isTrue);
         expect(AppRole.clinicAdmin.can(AppFeature.clinicSetup), isTrue);
         expect(

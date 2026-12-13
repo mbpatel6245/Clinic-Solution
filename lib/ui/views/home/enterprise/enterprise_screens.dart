@@ -1121,19 +1121,13 @@ class PatientPortalScreen extends StatelessWidget {
                   );
                 },
               ),
-              if (session.activeClinicId.isNotEmpty && userId.isNotEmpty) ...[
+              // Messages, bills, profile and records have their own pages
+              // once a clinic is chosen; before that, released copies
+              // stay reachable here.
+              if (session.activeClinicId.isEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
-                PatientPortalClinicSections(
-                  key: ValueKey('${session.activeClinicId}/$userId'),
-                  clinicId: session.activeClinicId,
-                  clinicName:
-                      clinicNames[session.activeClinicId] ??
-                      context.tr('admin', 'clinic'),
-                  patientId: userId,
-                ),
+                PatientClinicalCopies(key: ValueKey(userId), userId: userId),
               ],
-              const SizedBox(height: AppSpacing.lg),
-              PatientClinicalCopies(key: ValueKey(userId), userId: userId),
             ],
           );
         },

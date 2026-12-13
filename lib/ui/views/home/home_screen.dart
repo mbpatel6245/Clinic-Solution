@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../../core/auth/app_role.dart';
 import '../../../core/auth/login_portal.dart';
 import '../../../features/patient_portal/presentation/patient_inbox_screen.dart';
+import '../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../../../core/constants/locale_key.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../core/utils/locale_provider.dart';
@@ -296,6 +297,41 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? () => _selectFeature(destinations, AppFeature.clinicSetup)
                 : null,
           ),
+        ),
+      if (session.can(AppFeature.patientRecords))
+        _WorkspaceDestination(
+          feature: AppFeature.patientRecords,
+          label: context.tr('portal', 'recordsTitle'),
+          icon: Icons.description_outlined,
+          selectedIcon: Icons.description,
+          page: PatientRecordsPage(
+            onRequestCorrection: () =>
+                _selectFeature(destinations, AppFeature.patientProfile),
+          ),
+        ),
+      if (session.can(AppFeature.patientBilling))
+        _WorkspaceDestination(
+          feature: AppFeature.patientBilling,
+          label: context.tr('portal', 'billingTitle'),
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long,
+          page: const PatientBillingPage(),
+        ),
+      if (session.can(AppFeature.patientMessages))
+        _WorkspaceDestination(
+          feature: AppFeature.patientMessages,
+          label: context.tr('portal', 'messagesTitle'),
+          icon: Icons.chat_bubble_outline,
+          selectedIcon: Icons.chat_bubble,
+          page: const PatientMessagesPage(),
+        ),
+      if (session.can(AppFeature.patientProfile))
+        _WorkspaceDestination(
+          feature: AppFeature.patientProfile,
+          label: context.tr('portal', 'profileTitle'),
+          icon: Icons.person_outline,
+          selectedIcon: Icons.person,
+          page: const PatientProfilePage(),
         ),
       if (session.can(AppFeature.reception))
         _WorkspaceDestination(

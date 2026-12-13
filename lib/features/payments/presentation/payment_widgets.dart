@@ -1027,49 +1027,367 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
     }
   }
 
+  String? _selectedId;
+
   @override
   Widget build(BuildContext context) {
     String t(String key) => paymentText(context, key);
+    String money(double value) => formatPaise((value * 100).round());
     return StreamBuilder<List<ClinicInvoice>>(
       stream: _invoices,
       builder: (context, snapshot) {
         final invoices = snapshot.data ?? const <ClinicInvoice>[];
-        return AppSection(
-          title: t('myBills'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (invoices.isEmpty) Text(t('noBills')),
-              for (final invoice in invoices)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    '${DateFormat.yMMMd().format(invoice.issuedAt)} · '
-                    '${formatPaise((invoice.total * 100).round())}',
+        final unpaid = invoices.where((i) => i.balance >= 1).toList();
+        final year = DateTime.now().year;
+        final paidThisYear = invoices
+            .where((i) => i.issuedAt.year == year)
+            .fold<double>(0, (sum, i) => sum + i.amountPaid);
+        ClinicInvoice? selected;
+        for (final i in invoices) {
+          if (i.id == _selectedId) selected = i;
+        }
+        selected ??= unpaid.firstOrNull ?? invoices.firstOrNull;
+        final summary = ResponsiveGrid(
+          minimumItemWidth: 240,
+          children: [
+            _BillTotalCard(
+              label: t('outstanding'),
+              value: money(unpaid.fold<double>(0, (s, i) => s + i.balance)),
+              badge: t('unpaidCount').replaceAll('{count}', '${unpaid.length}'),
+              tone: unpaid.isEmpty
+                  ? AppStatusTone.positive
+                  : AppStatusTone.warning,
+            ),
+            _BillTotalCard(
+              label: t('paidThisYear'),
+              value: money(paidThisYear),
+              tone: AppStatusTone.positive,
+            ),
+          ],
+        );
+        final history = _BillHistory(
+          invoices: invoices,
+          selectedId: selected?.id,
+          busyId: _busyId,
+          money: money,
+          onSelect: (i) => setState(() => _selectedId = i.id),
+          onPay: _pay,
+        );
+        final detail = selected == null
+            ? null
+            : _BillDetail(invoice: selected, money: money);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900;
+            final main = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                summary,
+                const SizedBox(height: AppSpacing.md),
+                history,
+                if (_message.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(_message),
                   ),
-                  subtitle: Text(
-                    invoice.balance <= 0
-                        ? t('billPaid')
-                        : '${t('balanceDue')}: ${formatPaise((invoice.balance * 100).round())}',
-                  ),
-                  trailing: invoice.balance >= 1
-                      ? FilledButton(
-                          onPressed: _busyId == null
-                              ? () => _pay(invoice)
-                              : null,
-                          child: Text(t('payNow')),
-                        )
-                      : const Icon(Icons.check_circle_outline),
-                ),
-              if (_message.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(_message),
-                ),
-            ],
-          ),
+              ],
+            );
+            if (detail == null) return main;
+            if (!wide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  main,
+                  const SizedBox(height: AppSpacing.md),
+                  detail,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: main),
+                const SizedBox(width: AppSpacing.md),
+                SizedBox(width: 320, child: detail),
+              ],
+            );
+          },
         );
       },
+    );
+  }
+}
+
+BoxDecoration _billPanel() => BoxDecoration(
+  color: AppColors.surface,
+  borderRadius: BorderRadius.circular(AppRadius.lg),
+  border: Border.all(color: AppColors.line),
+);
+
+class _BillTotalCard extends StatelessWidget {
+  const _BillTotalCard({
+    required this.label,
+    required this.value,
+    required this.tone,
+    this.badge,
+  });
+  final String label, value;
+  final String? badge;
+  final AppStatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _billPanel(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: text.labelSmall?.copyWith(color: AppColors.inkMuted),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  value,
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (badge != null) AppStatusPill(badge!, tone: tone),
+        ],
+      ),
+    );
+  }
+}
+
+class _BillHistory extends StatelessWidget {
+  const _BillHistory({
+    required this.invoices,
+    required this.selectedId,
+    required this.busyId,
+    required this.money,
+    required this.onSelect,
+    required this.onPay,
+  });
+  final List<ClinicInvoice> invoices;
+  final String? selectedId, busyId;
+  final String Function(double) money;
+  final ValueChanged<ClinicInvoice> onSelect, onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    final muted = text.labelSmall?.copyWith(color: AppColors.inkMuted);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _billPanel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('myBills'),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (invoices.isEmpty)
+            Text(t('noBills'))
+          else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 6,
+              ),
+              color: AppColors.canvas,
+              child: Row(
+                children: [
+                  Expanded(flex: 3, child: Text(t('billDate'), style: muted)),
+                  Expanded(flex: 2, child: Text(t('status'), style: muted)),
+                  Expanded(flex: 2, child: Text(t('amount'), style: muted)),
+                  const SizedBox(width: 110),
+                ],
+              ),
+            ),
+            for (final invoice in invoices)
+              InkWell(
+                onTap: () => onSelect(invoice),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: invoice.id == selectedId ? AppColors.soft : null,
+                    border: const Border(
+                      bottom: BorderSide(color: AppColors.line),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          DateFormat.yMMMd(locale).format(invoice.issuedAt),
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _BillStatusPill(invoice: invoice),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          money(invoice.total),
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 110,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: invoice.balance >= 1
+                              ? OutlinedButton(
+                                  onPressed: busyId == null
+                                      ? () => onPay(invoice)
+                                      : null,
+                                  child: Text(t('payNow')),
+                                )
+                              : TextButton(
+                                  onPressed: () => onSelect(invoice),
+                                  child: Text(t('viewBill')),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BillStatusPill extends StatelessWidget {
+  const _BillStatusPill({required this.invoice});
+  final ClinicInvoice invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    if (invoice.balance < 1) {
+      return AppStatusPill(t('billPaid'), tone: AppStatusTone.positive);
+    }
+    return AppStatusPill(
+      t(invoice.amountPaid > 0 ? 'partPaid' : 'unpaid'),
+      tone: AppStatusTone.warning,
+    );
+  }
+}
+
+class _BillDetail extends StatelessWidget {
+  const _BillDetail({required this.invoice, required this.money});
+  final ClinicInvoice invoice;
+  final String Function(double) money;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    Widget line(String label, String value, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style ?? text.bodySmall)),
+          Text(value, style: style ?? text.bodySmall),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _billPanel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('selectedBill'),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              _BillStatusPill(invoice: invoice),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppDetail(
+            label: t('billDate'),
+            value: DateFormat.yMMMd(locale).format(invoice.issuedAt),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t('lineItems').toUpperCase(),
+            style: text.labelSmall?.copyWith(color: AppColors.inkMuted),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (final item in invoice.lines)
+            Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.description.isEmpty ? item.type : item.description,
+                      style: text.bodySmall,
+                    ),
+                  ),
+                  Text(money(item.amount), style: text.bodySmall),
+                ],
+              ),
+            ),
+          const Divider(color: AppColors.line),
+          line(
+            t('total'),
+            money(invoice.total),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (invoice.amountPaid > 0)
+            line(t('amountPaid'), money(invoice.amountPaid)),
+          if (invoice.balance >= 1)
+            line(
+              t('balanceDue'),
+              money(invoice.balance),
+              style: text.titleSmall?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
