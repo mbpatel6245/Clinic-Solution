@@ -1,4 +1,5 @@
 import '../../../../features/payments/data/payments_repository.dart';
+import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
@@ -69,8 +70,8 @@ class ClinicSetupScreen extends StatelessWidget {
                   Expanded(
                     child: _heading(
                       context,
-                      context.tr('admin', 'clinicSetup'),
-                      context.tr('admin', 'configureThisClinicAndEnable'),
+                      context.tr('settings', 'title'),
+                      context.tr('settings', 'intro'),
                     ),
                   ),
                   if (isOwner)
@@ -141,39 +142,82 @@ class ClinicSetupScreen extends StatelessWidget {
                 ),
               ] else ...[
                 const SizedBox(height: AppSpacing.lg),
-                AppSection(
-                  title: selectedClinic.name,
-                  trailing: Wrap(
-                    spacing: AppSpacing.xs,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => _editClinic(context, selectedClinic!),
-                        icon: const Icon(Icons.edit_outlined),
-                        label: Text(context.tr('admin', 'editProfile')),
-                      ),
-                      if (isOwner)
-                        IconButton(
-                          tooltip: context.tr('admin', 'deleteClinic'),
-                          onPressed: () =>
-                              _deleteClinic(context, selectedClinic!),
-                          icon: const Icon(Icons.delete_outline),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final clinic = selectedClinic!;
+                    final main = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ClinicProfileCard(
+                          clinic: clinic,
+                          actions: Wrap(
+                            spacing: AppSpacing.xs,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    _editClinic(context, selectedClinic!),
+                                icon: const Icon(Icons.edit_outlined),
+                                label: Text(context.tr('admin', 'editProfile')),
+                              ),
+                              if (isOwner)
+                                IconButton(
+                                  tooltip: context.tr('admin', 'deleteClinic'),
+                                  onPressed: () =>
+                                      _deleteClinic(context, selectedClinic!),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                            ],
+                          ),
                         ),
-                    ],
-                  ),
-                  child: Wrap(
-                    spacing: 24,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        'Code: ${selectedClinic.code.isEmpty ? '—' : selectedClinic.code}',
-                      ),
-                      Text(
-                        'Phone: ${selectedClinic.phone.isEmpty ? '—' : selectedClinic.phone}',
-                      ),
-                      Text('Currency: ${selectedClinic.currency}'),
-                      Text('Timezone: ${selectedClinic.timezone}'),
-                    ],
-                  ),
+                        const SizedBox(height: AppSpacing.md),
+                        OperatingHoursCard(
+                          clinic: clinic,
+                          onEdit: () => _editClinic(context, clinic),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        const RoleAccessMatrix(),
+                      ],
+                    );
+                    final side = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ClinicOverviewCard(
+                          clinic: clinic,
+                          enabledModules: ClinicModule.values
+                              .where(
+                                (m) =>
+                                    session.platformEnabledModules.contains(
+                                      m,
+                                    ) &&
+                                    (m == ClinicModule.patients ||
+                                        m == ClinicModule.clinical ||
+                                        clinic.enabledModules.contains(m)),
+                              )
+                              .length,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        ClinicPrivacyCard(clinic: clinic),
+                      ],
+                    );
+                    if (box.maxWidth < 1000) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          main,
+                          const SizedBox(height: AppSpacing.md),
+                          side,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: main),
+                        const SizedBox(width: AppSpacing.md),
+                        SizedBox(width: 300, child: side),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppSection(
