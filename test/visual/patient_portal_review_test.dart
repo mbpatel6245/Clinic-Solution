@@ -62,6 +62,9 @@ class _Repo extends PatientPortalRepository {
   ]);
   @override
   Future<void> markRead({String? patientId}) async {}
+  @override
+  Stream<List<PortalRequest>> requestsForPatient(String patientId) =>
+      Stream.value(const []);
 }
 
 void main() {
@@ -143,6 +146,41 @@ void main() {
         ),
         width: width,
         height: width > 500 ? 900 : 1500,
+      );
+      final now = DateTime.now();
+      await captureScreen(
+        tester,
+        '21-appointments-${width.toInt()}',
+        wrap(
+          PatientAppointmentsPage(
+            onBook: () {},
+            onOpenMessages: () {},
+            repository: _Repo(),
+            visits: Stream.value([
+              AppointmentModel(
+                id: 'a1',
+                patientName: 'Rajesh Kumar',
+                phone: '',
+                scheduledAt: DateTime(now.year + 1, 11, 9, 10, 30),
+                reason: 'Diabetes follow-up',
+                status: 'confirmed',
+                practitionerName: 'Dr. Ananya Mehta',
+                durationMinutes: 20,
+              ),
+              AppointmentModel(
+                id: 'a0',
+                patientName: 'Rajesh Kumar',
+                phone: '',
+                scheduledAt: DateTime(now.year - 1, 10, 12, 11),
+                reason: 'Diabetes and hypertension follow-up',
+                status: 'completed',
+                practitionerName: 'Dr. Ananya Mehta',
+              ),
+            ]),
+          ),
+        ),
+        width: width,
+        height: width > 500 ? 1000 : 1900,
       );
     }
   });

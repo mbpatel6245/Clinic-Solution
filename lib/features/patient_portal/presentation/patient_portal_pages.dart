@@ -872,3 +872,364 @@ class _PatientProfilePageState extends State<PatientProfilePage>
     );
   }
 }
+
+// ------------------------------------------------------------ appointments
+
+/// Figma 21 "My appointments", with change requests (45, 46) tracked
+/// beside it. A request never changes the booking until the clinic
+/// accepts it.
+class PatientAppointmentsPage extends StatefulWidget {
+  const PatientAppointmentsPage({
+    super.key,
+    this.onBook,
+    this.onOpenMessages,
+    this.visits,
+    this.repository,
+  });
+  final VoidCallback? onBook;
+  final VoidCallback? onOpenMessages;
+
+  /// For tests.
+  final Stream<List<AppointmentModel>>? visits;
+  final PatientPortalRepository? repository;
+
+  @override
+  State<PatientAppointmentsPage> createState() =>
+      _PatientAppointmentsPageState();
+}
+
+class _PatientAppointmentsPageState extends State<PatientAppointmentsPage>
+    with _ClinicRepository {
+  Stream<List<AppointmentModel>>? _visits;
+  String _visitsUser = '';
+
+  static const _closed = {'cancelled', 'no_show', 'completed'};
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = _scope(context);
+    if (_visits == null || _visitsUser != scope.patientId) {
+      _visitsUser = scope.patientId;
+      _visits =
+          widget.visits ??
+          context.read<FirebaseFireStore>().streamAppointmentsForUser(
+            scope.patientId,
+          );
+    }
+    final repository = widget.repository ?? repositoryFor(scope.clinicId);
+    final strings = AppLocalizations.of(context)!;
+    return AppPage(
+      child: StreamBuilder<List<AppointmentModel>>(
+        stream: _visits,
+        builder: (context, snapshot) {
+          final now = DateTime.now();
+          final all = snapshot.data ?? const <AppointmentModel>[];
+          final upcoming =
+              all
+                  .where(
+                    (v) =>
+                        v.scheduledAt.isAfter(now) &&
+                        !_closed.contains(v.status),
+                  )
+                  .toList()
+                ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+          final past = all.where((v) => !upcoming.contains(v)).toList()
+            ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppPageHeading(
+                title: portalText(context, 'myAppointmentsTitle'),
+                introduction: portalText(context, 'myAppointmentsIntro'),
+                actions: [
+                  if (widget.onBook != null)
+                    FilledButton.icon(
+                      onPressed: widget.onBook,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: Text(strings.bookAppointment),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              if (snapshot.hasError)
+                Text(portalText(context, 'loadError'))
+              else if (!snapshot.hasData)
+                const Center(child: CircularProgressIndicator())
+              else
+                _Columns(
+                  main: [
+                    if (upcoming.isEmpty)
+                      PortalCard(
+                        title: portalText(context, 'upcomingVisit'),
+                        child: Text(
+                          portalText(context, 'noUpcomingVisit'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      )
+                    else ...[
+                      _NextVisitCard(visit: upcoming.first),
+                      if (upcoming.length > 1)
+                        _VisitList(
+                          title: portalText(context, 'laterVisits'),
+                          visits: upcoming.skip(1).toList(),
+                          changeable: true,
+                        ),
+                    ],
+                    _VisitList(
+                      title: portalText(context, 'pastVisits'),
+                      visits: past.take(20).toList(),
+                      empty: portalText(context, 'noPastVisits'),
+                    ),
+                  ],
+                  side: [
+                    if (scope.clinicId.isNotEmpty)
+                      PortalRequestsSection(
+                        key: ValueKey('${scope.clinicId}/${scope.patientId}'),
+                        repository: repository,
+                        patientId: scope.patientId,
+                      ),
+                    PortalCard(
+                      title: portalText(context, 'needHelpTitle'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _clinic(context, 'needHelpBody', scope.clinicName),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          if (widget.onOpenMessages != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            OutlinedButton.icon(
+                              onPressed: widget.onOpenMessages,
+                              icon: const Icon(
+                                Icons.chat_bubble_outline,
+                                size: 16,
+                              ),
+                              label: Text(portalText(context, 'messageClinic')),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+String _visitStatus(BuildContext context, String status) {
+  final strings = AppLocalizations.of(context)!;
+  return switch (status) {
+    'confirmed' => strings.confirmed,
+    'completed' => strings.completed,
+    'cancelled' => strings.cancelled,
+    'no_show' => portalText(context, 'statusNoShow'),
+    _ => strings.booked,
+  };
+}
+
+AppStatusTone _visitTone(String status) => switch (status) {
+  'confirmed' || 'completed' => AppStatusTone.positive,
+  'cancelled' || 'no_show' => AppStatusTone.neutral,
+  _ => AppStatusTone.info,
+};
+
+class _DateBlock extends StatelessWidget {
+  const _DateBlock({required this.date, this.large = false});
+  final DateTime date;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: large ? 64 : 48,
+      padding: EdgeInsets.symmetric(vertical: large ? 10 : 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        children: [
+          Text(
+            DateFormat.MMM(locale).format(date).toUpperCase(),
+            style: text.labelSmall?.copyWith(color: AppColors.primary),
+          ),
+          Text(
+            '${date.day}',
+            style: (large ? text.headlineSmall : text.titleMedium)?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextVisitCard extends StatelessWidget {
+  const _NextVisitCard({required this.visit});
+  final AppointmentModel visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    final v = visit;
+    final end = v.scheduledAt.add(Duration(minutes: v.durationMinutes));
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(color: AppColors.soft),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            portalText(context, 'upcomingVisit'),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DateBlock(date: v.scheduledAt, large: true),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      DateFormat.yMMMMEEEEd(locale).format(v.scheduledAt),
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${DateFormat.jm(locale).format(v.scheduledAt)} – '
+                      '${DateFormat.jm(locale).format(end)}',
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AppStatusPill(
+                _visitStatus(context, v.status),
+                tone: _visitTone(v.status),
+              ),
+            ],
+          ),
+          const Divider(height: AppSpacing.xl, color: AppColors.softLine),
+          if (v.reason.isNotEmpty) ...[
+            Text(
+              v.reason,
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (v.practitionerName.isNotEmpty)
+            AppDetail(
+              label: portalText(context, 'doctor'),
+              value: v.practitionerName,
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [PortalVisitChangeButton(visit: v)],
+          ),
+          Text(
+            portalText(context, 'changeRequestNote'),
+            style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitList extends StatelessWidget {
+  const _VisitList({
+    required this.title,
+    required this.visits,
+    this.empty,
+    this.changeable = false,
+  });
+  final String title;
+  final List<AppointmentModel> visits;
+  final String? empty;
+  final bool changeable;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    return PortalCard(
+      title: title,
+      child: visits.isEmpty
+          ? Text(empty ?? '', style: text.bodySmall)
+          : Column(
+              children: [
+                for (final (i, v) in visits.indexed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      border: i == 0
+                          ? null
+                          : const Border(
+                              top: BorderSide(color: AppColors.line),
+                            ),
+                    ),
+                    child: Row(
+                      children: [
+                        _DateBlock(date: v.scheduledAt),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                v.reason.isEmpty
+                                    ? portalText(context, 'visitSummary')
+                                    : v.reason,
+                                style: text.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                [
+                                  DateFormat.yMMMd(
+                                    locale,
+                                  ).add_jm().format(v.scheduledAt),
+                                  if (v.practitionerName.isNotEmpty)
+                                    v.practitionerName,
+                                ].join(' · '),
+                                style: text.bodySmall?.copyWith(
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        AppStatusPill(
+                          _visitStatus(context, v.status),
+                          tone: _visitTone(v.status),
+                        ),
+                        if (changeable) PortalVisitChangeButton(visit: v),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}

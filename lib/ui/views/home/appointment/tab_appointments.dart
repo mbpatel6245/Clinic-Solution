@@ -10,6 +10,7 @@ import '../../../../core/platform/app_check_setup.dart';
 import '../../../../core/platform/public_booking_client.dart';
 import '../../../../features/public_site/data/public_clinic_repository.dart';
 import '../../../../l10n/ui_text.dart';
+import '../../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../revamp/appointment_booking.dart';
 
 class TabAppointments extends StatefulWidget {
@@ -20,9 +21,13 @@ class TabAppointments extends StatefulWidget {
     this.onOpenPatient,
     this.onManageSchedule,
     this.initialPatient,
+    this.onOpenMessages,
   });
 
   final bool patientOnly;
+
+  /// Patients: opens the portal messages page.
+  final VoidCallback? onOpenMessages;
   final bool showList;
   final ValueChanged<PatientModel>? onOpenPatient;
   final VoidCallback? onManageSchedule;
@@ -52,7 +57,13 @@ class _TabAppointmentsState extends State<TabAppointments> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    if (!widget.patientOnly && !widget.showList) {
+    if (widget.patientOnly) {
+      return PatientAppointmentsPage(
+        onBook: _openBooking,
+        onOpenMessages: widget.onOpenMessages,
+      );
+    }
+    if (!widget.showList) {
       return AppointmentBooking(
         initialPatient: widget.initialPatient,
         onOpenPatient: widget.onOpenPatient,

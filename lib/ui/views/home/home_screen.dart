@@ -289,6 +289,9 @@ class _HomeScreenState extends State<HomeScreen> {
           page: TabAppointments(
             key: ValueKey(_bookingPatient?.id),
             patientOnly: session.role == AppRole.patient,
+            onOpenMessages: session.can(AppFeature.patientMessages)
+                ? () => _selectFeature(destinations, AppFeature.patientMessages)
+                : null,
             initialPatient: _bookingPatient,
             onOpenPatient: session.can(AppFeature.patients)
                 ? openPatient
