@@ -8,8 +8,11 @@
 // traffic never pass through this cache, and Firestore keeps its own
 // offline data in IndexedDB.
 
-const CACHE = 'uvilo-app-shell-v1';
-const NETWORK_TIMEOUT_MS = 4000;
+const CACHE = 'uvilo-app-shell-v2';
+// Only the page itself falls back to the offline copy after this long.
+// App code (main.dart.js is several MB) is never cut off by a timer: a slow
+// connection must still get the new release, not last week's cached one.
+const PAGE_TIMEOUT_MS = 4000;
 
 // Files the app needs before it can draw anything. Fetched at install so the
 // very first visit is enough to work offline later.
@@ -86,19 +89,29 @@ function cacheable(request, url) {
   );
 }
 
-async function networkFirst(request, fallbackToShell) {
+async function networkFirst(event, fallbackToShell) {
+  const request = event.request;
   const cache = await caches.open(CACHE);
-  try {
-    const response = await Promise.race([
-      fetch(request),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('timeout')), NETWORK_TIMEOUT_MS),
-      ),
-    ]);
+  // Always finish the download and keep it, even when the page gave up
+  // waiting, so the next visit has the latest release.
+  const live = fetch(request).then(async (response) => {
     if (response.ok && response.type === 'basic') {
       await cache.put(request, response.clone());
     }
     return response;
+  });
+  event.waitUntil(live.catch(() => undefined));
+  try {
+    if (!fallbackToShell) return await live;
+    const cachedPage = await cache.match(request, { ignoreSearch: true });
+    // A page with no offline copy yet waits for the network, however slow.
+    if (!cachedPage) return await live;
+    return await Promise.race([
+      live,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), PAGE_TIMEOUT_MS),
+      ),
+    ]);
   } catch (error) {
     const cached =
       (await cache.match(request, { ignoreSearch: true })) ||
@@ -133,5 +146,5 @@ self.addEventListener('fetch', (event) => {
   if (!cacheable(event.request, url)) return;
   // Deep links such as /login load the same single-page app offline.
   const isPage = event.request.mode === 'navigate';
-  event.respondWith(networkFirst(event.request, isPage));
+  event.respondWith(networkFirst(event, isPage));
 });
