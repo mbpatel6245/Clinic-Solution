@@ -550,8 +550,12 @@ class _PatientMessagesPageState extends State<PatientMessagesPage>
           );
     }
     final text = Theme.of(context).textTheme;
+    // Phones: fit the conversation to the screen so the composer stays in
+    // view under the app bar and bottom navigation.
     final chat = Container(
-      height: 620,
+      height: AdaptiveTheme.isCompact(context)
+          ? (MediaQuery.sizeOf(context).height - 240).clamp(360.0, 620.0)
+          : 620,
       decoration: _panel(),
       clipBehavior: Clip.antiAlias,
       child: Column(

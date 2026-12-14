@@ -6,6 +6,11 @@ import '../../core/design/app_theme.dart';
 double appPageTitleSize(BuildContext context) =>
     AdaptiveTheme.isCompact(context) ? 22 : 30;
 
+/// Panel padding: Figma 24 on tablets and desktops, Material 3 compact 16
+/// on phones.
+EdgeInsets appPanelPadding(BuildContext context) =>
+    EdgeInsets.all(AdaptiveTheme.isCompact(context) ? 16 : 24);
+
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
@@ -363,7 +368,9 @@ class WorkspaceTabs extends StatelessWidget {
                 onTap: () => onSelected(index),
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(2, 14, 2, 12),
-                  margin: const EdgeInsets.only(right: 26),
+                  margin: EdgeInsets.only(
+                    right: AdaptiveTheme.isCompact(context) ? 18 : 26,
+                  ),
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(

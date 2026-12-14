@@ -157,6 +157,7 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final compact = AdaptiveTheme.isCompact(context);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -227,9 +228,9 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? AppSpacing.md : AppSpacing.lg,
+                vertical: compact ? AppSpacing.sm : AppSpacing.md,
               ),
               decoration: const BoxDecoration(
                 border: Border(bottom: BorderSide(color: AppColors.softLine)),
@@ -256,7 +257,9 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: EdgeInsets.all(
+                  compact ? AppSpacing.md : AppSpacing.lg,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1080),
@@ -272,7 +275,7 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _rail(compact: true),
+                              _progress(),
                               const SizedBox(height: AppSpacing.lg),
                               content,
                             ],
@@ -285,6 +288,50 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
         ),
       ),
     );
+  }
+
+  /// Narrow screens: a four-part progress bar instead of the step list,
+  /// which pushed the form below the first screen on phones.
+  Widget _progress() => Semantics(
+    label: _t(
+      'stepOf',
+    ).replaceAll('{n}', '${_step + 1}').replaceAll('{total}', '4'),
+    child: Row(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Container(
+              height: 4,
+              decoration: BoxDecoration(
+                color: i <= _step ? AppColors.primary : AppColors.line,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  /// Expanded in a row; full width with [trailing] beside it in a column.
+  Widget _flexible({
+    required int flex,
+    required Widget child,
+    Widget? trailing,
+  }) {
+    final row = trailing == null
+        ? child
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: child),
+              trailing,
+            ],
+          );
+    return AdaptiveTheme.isCompact(context)
+        ? row
+        : Expanded(flex: flex, child: row);
   }
 
   Widget _rail({bool compact = false}) {
@@ -517,10 +564,14 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
         for (final (index, invite) in _invites.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Row(
+            child: Flex(
+              // Phones: email on its own line so the role stays readable.
+              direction: AdaptiveTheme.isCompact(context)
+                  ? Axis.vertical
+                  : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
+                _flexible(
                   flex: 3,
                   child: TextFormField(
                     key: ValueKey('invite-email-$index'),
@@ -533,9 +584,16 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
+                const SizedBox(width: AppSpacing.sm, height: AppSpacing.sm),
+                _flexible(
                   flex: 2,
+                  trailing: IconButton(
+                    tooltip: _t('remove'),
+                    onPressed: _invites.length == 1
+                        ? null
+                        : () => setState(() => _invites.removeAt(index)),
+                    icon: const Icon(Icons.close),
+                  ),
                   child: DropdownButtonFormField<AppRole>(
                     initialValue: invite.role,
                     isExpanded: true,
@@ -550,13 +608,6 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
                     onChanged: (r) =>
                         setState(() => invite.role = r ?? invite.role),
                   ),
-                ),
-                IconButton(
-                  tooltip: _t('remove'),
-                  onPressed: _invites.length == 1
-                      ? null
-                      : () => setState(() => _invites.removeAt(index)),
-                  icon: const Icon(Icons.close),
                 ),
               ],
             ),

@@ -378,7 +378,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
       appBar: AppBar(title: Text(_t('securityTitle'))),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: appPanelPadding(context),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),

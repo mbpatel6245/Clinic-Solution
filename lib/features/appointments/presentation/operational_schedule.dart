@@ -15,6 +15,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
 import '../data/operational_repository.dart';
 import 'operational_week.dart';
+import '../../../core/design/app_theme.dart';
 import 'durable_booking_workspace.dart';
 import '../application/booking_sync.dart';
 import '../../patients/data/registration_draft_store.dart';
@@ -114,7 +115,10 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
   final _reason = TextEditingController();
   Map<String, Object?>? _pending;
   bool _busy = false, _unknown = false;
-  bool _week = true;
+  // Unset until the user picks: week on tablets and desktops, day on phones
+  // where a seven-column week only shows two days at a time.
+  bool? _weekChoice;
+  bool get _week => _weekChoice ?? !AdaptiveTheme.isCompact(context);
   @override
   void dispose() {
     _reason.dispose();
@@ -504,7 +508,8 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                       ButtonSegment(value: true, label: Text(l('weekView'))),
                     ],
                     selected: {_week},
-                    onSelectionChanged: (v) => setState(() => _week = v.single),
+                    onSelectionChanged: (v) =>
+                        setState(() => _weekChoice = v.single),
                   ),
                   const SizedBox(height: 16),
                   if (_week && !snapshot.hasError)

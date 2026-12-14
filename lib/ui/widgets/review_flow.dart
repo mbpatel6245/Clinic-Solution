@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_design.dart';
 
 import '../../core/design/app_theme.dart';
 
@@ -181,7 +182,7 @@ class ReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(AppSpacing.lg),
+    padding: appPanelPadding(context),
     decoration: BoxDecoration(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.lg),

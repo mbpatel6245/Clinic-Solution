@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../ui/widgets/app_design.dart';
 import '../../../core/design/app_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -61,7 +62,7 @@ class DeskPanel extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     color: soft ? UviloTheme.soft : Colors.white,
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: appPanelPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -237,26 +238,44 @@ class DeskAppointmentTable extends StatelessWidget {
                 InkWell(
                   onTap: onSelect == null ? null : () => onSelect!(a),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: const BoxDecoration(
                       border: Border(
                         bottom: BorderSide(color: UviloTheme.border),
                       ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    // Time beside the patient, like a phone agenda, rather
+                    // than on its own line.
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(deskTime(context, clinic, a.scheduledAt)),
-                        const SizedBox(height: 8),
-                        identity(a, withDoctor: true),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            badge(a),
-                            if (actions != null) actions!(a),
-                          ],
+                        SizedBox(
+                          width: 72,
+                          child: Text(
+                            deskTime(context, clinic, a.scheduledAt),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              identity(a, withDoctor: true),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  badge(a),
+                                  if (actions != null) actions!(a),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

@@ -74,7 +74,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ResponsiveGrid(
+        AppMetricGrid(
           minimumItemWidth: 190,
           children: [
             AppMetricCard(
@@ -123,6 +123,18 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
         const SizedBox(height: AppSpacing.lg),
         if (s.clinics.isEmpty)
           Text(context.tr('owner', 'noClinics'))
+        else if (AdaptiveTheme.isCompact(context))
+          // Phones: one card per clinic instead of an 11-column table.
+          Column(
+            key: const Key('owner-clinic-cards'),
+            children: [
+              for (final c in s.clinics)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: _card(context, c),
+                ),
+            ],
+          )
         else
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -157,6 +169,66 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _card(BuildContext context, OwnerClinicStats c) {
+    final text = Theme.of(context).textTheme;
+    final usage = c.recordLimit == null
+        ? '${c.recordsThisMonth}'
+        : '${c.recordsThisMonth} / ${c.recordLimit}';
+    Widget stat(String key, String value) => SizedBox(
+      width: 96,
+      child: AppDetail(label: context.tr('owner', key), value: value),
+    );
+    return AppSection(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  c.name.isEmpty ? c.id : c.name,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Icon(
+                c.published ? Icons.public : Icons.public_off_outlined,
+                size: 18,
+                color: c.published ? AppColors.primary : AppColors.inkMuted,
+                semanticLabel: context.tr('owner', 'published'),
+              ),
+            ],
+          ),
+          Text(
+            [
+              if (c.code.isNotEmpty) c.code,
+              c.planStatus == 'none' || c.planStatus.isEmpty
+                  ? c.plan
+                  : '${c.plan} (${c.planStatus})',
+              if (!c.active) context.tr('owner', 'inactive'),
+            ].join(' · '),
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              stat('usage', usage),
+              stat('patients', '${c.patients}'),
+              stat('staff', '${c.staff}'),
+              stat('appointments30d', '${c.appointments30d}'),
+              stat('upcoming', '${c.upcoming}'),
+              stat('webRequests', '${c.webRequestsOpen}'),
+              stat('invoiced30d', _money(c.invoiced30d)),
+              stat('collected30d', _money(c.collected30d)),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

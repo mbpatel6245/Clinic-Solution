@@ -117,7 +117,7 @@ class DoctorMyDay extends StatelessWidget {
             key: const Key('doctor-next-patient'),
             color: AppColors.soft,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: appPanelPadding(context),
               child: Wrap(
                 spacing: AppSpacing.lg,
                 runSpacing: AppSpacing.md,
