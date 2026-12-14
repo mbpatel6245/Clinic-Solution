@@ -35,7 +35,12 @@ class AccountSecurityScreen extends StatefulWidget {
     this.call,
     this.onSignedOut,
     this.emails,
+    this.extraSide = const [],
   });
+
+  /// Extra cards for the side column, such as a staff member's access
+  /// requests (Figma 65).
+  final List<Widget> extraSide;
   final ClinicAuth? auth;
   final AccountSecurityCall? call;
 
@@ -358,6 +363,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         Text(_t('prefsSharedBody'), style: text.bodySmall),
       ], color: AppColors.soft),
       card(_t('prefsPoliciesTitle'), const [LegalLinks()]),
+      ...widget.extraSide,
     ];
     Widget column(List<Widget> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

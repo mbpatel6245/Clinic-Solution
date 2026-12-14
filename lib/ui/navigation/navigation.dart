@@ -1,5 +1,7 @@
 import '../../features/account/presentation/invitation_screen.dart';
 import '../../features/account/presentation/account_security_screen.dart';
+import '../../features/access_requests/presentation/access_request_pages.dart';
+import '../../core/auth/app_role.dart';
 import '../../features/account/presentation/privacy_screen.dart';
 import '../../services/local/secure_data_viewmodel.dart';
 import '../../services/session_controller.dart';
@@ -127,6 +129,7 @@ final GoRouter router = GoRouter(
       pageBuilder: (context, state) => _page(
         state,
         AccountSecurityScreen(
+          extraSide: _accessCard(context),
           onSignedOut: (context) async {
             await context.read<SessionController>().clear();
             final secure = SecureDataViewModel();
@@ -163,3 +166,23 @@ final GoRouter router = GoRouter(
     ),
   ],
 );
+
+/// Staff in one clinic can ask for more access from their preferences page.
+List<Widget> _accessCard(BuildContext context) {
+  final session = context.read<SessionController>();
+  final uid = ClinicAuth.instance.currentUser?.uid ?? '';
+  if (uid.isEmpty ||
+      session.isAllClinics ||
+      session.activeClinicId.isEmpty ||
+      session.roles.isEmpty ||
+      session.roles.contains(AppRole.patient)) {
+    return const [];
+  }
+  return [
+    MyAccessRequestsCard(
+      key: ValueKey('my-access-${session.activeClinicId}'),
+      clinicId: session.activeClinicId,
+      uid: uid,
+    ),
+  ];
+}

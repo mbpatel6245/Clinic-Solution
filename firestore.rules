@@ -637,6 +637,12 @@ service cloud.firestore {
           allow write: if false;
         }
       }
+      // Figma 65: written only by accessRequestCommand.
+      match /access_requests/{requestId} {
+        allow read: if isClinicAdmin(clinicId) ||
+          (signedIn() && resource.data.requester_uid == request.auth.uid);
+        allow write: if false;
+      }
       match /patient_requests/{requestId} {
         allow read: if ownPortal(resource.data.patient_id) ||
           isClinicAdmin(clinicId) || isClinical(clinicId) ||

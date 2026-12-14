@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/team_directory.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../features/access_requests/presentation/access_request_pages.dart';
 import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../data/datasources/enterprise_models.dart';
 import '../../../../data/datasources/user_model.dart';
@@ -97,6 +98,19 @@ class TeamRolesScreen extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (!session.isAllClinics &&
+                        session.activeClinicId.isNotEmpty &&
+                        (isOwner ||
+                            session.roles.any(
+                              (r) =>
+                                  r == AppRole.clinicAdmin ||
+                                  r == AppRole.branchManager,
+                            )))
+                      AccessRequestsSection(
+                        key: ValueKey('access-${session.activeClinicId}'),
+                        clinicId: session.activeClinicId,
+                        clinicName: clinicNames[session.activeClinicId] ?? '',
+                      ),
                     const SizedBox(height: AppSpacing.lg),
                     LayoutBuilder(
                       builder: (context, box) {
