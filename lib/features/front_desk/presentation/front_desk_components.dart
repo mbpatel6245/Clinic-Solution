@@ -100,7 +100,7 @@ class DeskMetrics extends StatelessWidget {
       final gap = compact ? 8.0 : 16.0;
       final maxColumns = MediaQuery.textScalerOf(context).scale(14) > 22
           ? 1
-          : box.maxWidth >= 1000
+          : box.maxWidth >= 700
           ? 4
           : box.maxWidth >= 600 || compact
           ? 2
