@@ -5,6 +5,7 @@ import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
+import '../../../../features/reminder_rule/presentation/reminder_rule_page.dart';
 import '../../../../features/patient_portal/presentation/patient_inbox_screen.dart'
     show BillingRequestsSection;
 import '../../../../features/public_site/presentation/clinic_page_publisher.dart';
@@ -206,6 +207,12 @@ class ClinicSetupScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.md),
                         ClinicPrivacyCard(clinic: clinic),
+                        const SizedBox(height: AppSpacing.md),
+                        AppointmentRemindersCard(
+                          key: ValueKey('reminders-${clinic.id}'),
+                          clinicId: clinic.id,
+                          clinicName: clinic.name,
+                        ),
                       ],
                     );
                     if (box.maxWidth < 1000) {

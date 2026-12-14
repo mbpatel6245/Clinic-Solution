@@ -637,6 +637,11 @@ service cloud.firestore {
           allow write: if false;
         }
       }
+      // Figma 70: written only by reminderRuleCommand.
+      match /reminder_rules/{ruleId} {
+        allow read: if isClinicAdmin(clinicId);
+        allow write: if false;
+      }
       // Figma 65: written only by accessRequestCommand.
       match /access_requests/{requestId} {
         allow read: if isClinicAdmin(clinicId) ||

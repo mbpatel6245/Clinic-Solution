@@ -24,6 +24,7 @@ before(async () => {
     await setDoc(doc(store,'clinics/a/patient_requests/chart'),{patient_id:'patient',scope:'clinical',kind:'correction',status:'pending'});
     await setDoc(doc(store,'clinics/a/patient_requests/bill'),{patient_id:'patient',scope:'billing',kind:'billing_review',status:'pending'});
     await setDoc(doc(store,'clinics/a/patient_consents/patient'),{patient_id:'patient',sms:true});
+    await setDoc(doc(store,'clinics/a/reminder_rules/appointment'),{status:'draft'});
     await setDoc(doc(store,'clinics/a/access_requests/ask'),{requester_uid:'staff',task:'billing',status:'pending'});
     await setDoc(doc(store,'clinics/a/portal_receipts/patient_op'),{digest:'x'});
   });
@@ -73,6 +74,11 @@ test('access requests: requester and administrators read, nobody writes',async()
   await assertFails(getDoc(doc(db('outsider'),'clinics/a/access_requests/ask')));
   await assertFails(setDoc(doc(db('admin'),'clinics/a/access_requests/new'),{requester_uid:'admin',status:'approved'}));
   await assertFails(updateDoc(doc(db('staff'),'clinics/a/access_requests/ask'),{status:'approved'}));
+});
+test('reminder rule: administrators read, nobody writes',async()=>{
+  await assertSucceeds(getDoc(doc(db('admin'),'clinics/a/reminder_rules/appointment')));
+  await assertFails(getDoc(doc(db('staff'),'clinics/a/reminder_rules/appointment')));
+  await assertFails(setDoc(doc(db('admin'),'clinics/a/reminder_rules/appointment'),{status:'active'}));
 });
 test('nobody writes portal collections directly',async()=>{
   for (const uid of ['patient','staff','doctor']) {

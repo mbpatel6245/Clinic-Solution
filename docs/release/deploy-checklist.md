@@ -172,4 +172,20 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
 4. For a deletion request: delete the user in Firebase Authentication and
    their `users/<uid>` profile, then press **Mark done**.
 
+## 8. Request workflows and appointment reminders (Figma 64-67, 65, 70)
+
+1. Deploy rules, indexes and the changed functions together:
+   `firebase deploy --only firestore:rules,firestore:indexes,functions:patientPortalCommand,functions:accessRequestCommand,functions:reminderRuleCommand,functions:queueAppointmentReminders`.
+   Wait until the new `reminders` index (source, scheduled_at) shows
+   **Enabled** in the console before opening the reminder page.
+2. Records copy and billing requests (64, 66, 67) need nothing else. Billing
+   approvals only record a decision and amount; refunds stay a separate,
+   manual step in Razorpay or at the desk.
+3. Access requests (65) need nothing else. An approval never changes roles:
+   change the role on the Team page afterwards.
+4. Appointment reminders (70) stay off until a clinic administrator opens
+   **Clinic settings > Appointment reminders**, ticks every check and turns
+   the rule on. Sending still needs notifications set up (section 2.1); with
+   notifications off, queued reminders end as "skipped".
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
