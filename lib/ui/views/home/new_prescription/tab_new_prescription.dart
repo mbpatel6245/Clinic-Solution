@@ -764,7 +764,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       Localizations.localeOf(context).toString(),
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: ColoredBox(
         color: UviloTheme.canvas,
         child: SafeArea(

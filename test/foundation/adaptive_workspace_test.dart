@@ -129,7 +129,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(
           find.byType(NavigationRail),
-          scale == 1 && width >= 600 && width < 1200
+          scale == 1 && width >= 600 && width < 1000
               ? findsOneWidget
               : findsNothing,
         );
@@ -138,7 +138,12 @@ void main() {
           scale == 1 && width < 600 ? findsOneWidget : findsNothing,
         );
         await tester.drag(
-          find.byType(SingleChildScrollView),
+          find
+              .descendant(
+                of: find.byType(AdaptiveContent),
+                matching: find.byType(SingleChildScrollView),
+              )
+              .first,
           const Offset(0, -700),
         );
         await tester.pumpAndSettle();

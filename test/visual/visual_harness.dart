@@ -12,6 +12,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// they can be compared with the Figma frames. Off unless FIGMA_REVIEW=true.
 const figmaReview = bool.fromEnvironment('FIGMA_REVIEW');
 
+/// REVIEW_DEVICE=phone|tablet renders every capture at that device width
+/// (390 / 820 dp) into `build/figma-review/<device>/` for small-screen checks.
+const reviewDevice = String.fromEnvironment('REVIEW_DEVICE');
+
 Future<void> loadReviewFonts(WidgetTester tester) async {
   Future<void> load(String family, List<String> assets) async {
     final loader = FontLoader(family);
@@ -32,6 +36,7 @@ Future<void> loadReviewFonts(WidgetTester tester) async {
 Widget reviewApp(Widget child, {Locale locale = const Locale('en')}) =>
     MaterialApp(
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => AdaptiveTheme(child: child!),
       theme: AppTheme.forLocale(locale),
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -48,6 +53,12 @@ Future<void> captureScreen(
   double height = 1300,
   Future<void> Function(WidgetTester tester)? beforeCapture,
 }) async {
+  switch (reviewDevice) {
+    case 'phone':
+      (width, height) = (390, height.clamp(844, 2600).toDouble());
+    case 'tablet':
+      (width, height) = (820, height.clamp(1180, 2600).toDouble());
+  }
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   final key = GlobalKey();
@@ -66,7 +77,11 @@ Future<void> saveCapture(WidgetTester tester, GlobalKey key, String name) =>
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage();
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final dir = Directory('build/figma-review');
+      final dir = Directory(
+        reviewDevice.isEmpty
+            ? 'build/figma-review'
+            : 'build/figma-review/$reviewDevice',
+      );
       await dir.create(recursive: true);
       await File(
         '${dir.path}/$name.png',

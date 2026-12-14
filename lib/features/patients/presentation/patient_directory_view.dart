@@ -116,7 +116,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
       ),
     ];
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: AppPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

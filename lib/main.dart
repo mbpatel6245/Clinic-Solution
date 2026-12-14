@@ -167,7 +167,9 @@ class MyApp extends StatelessWidget {
       title: ClinicBrand.name,
       debugShowCheckedModeBanner: false,
       builder: (context, child) =>
-          BrandedAppFrame(child: child ?? const SizedBox.shrink()),
+          BrandedAppFrame(
+            child: AdaptiveTheme(child: child ?? const SizedBox.shrink()),
+          ),
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,

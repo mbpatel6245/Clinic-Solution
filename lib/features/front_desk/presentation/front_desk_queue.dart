@@ -367,7 +367,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
       ],
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: AppPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

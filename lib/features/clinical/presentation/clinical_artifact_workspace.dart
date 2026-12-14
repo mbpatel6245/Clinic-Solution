@@ -145,7 +145,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
       final l = ArtifactLabels.of(context), c = ClinicalLabels.of(context);
       if (!_allowed) return Center(child: Text(c('remoteError')));
       return Theme(
-        data: UviloTheme.light,
+        data: Theme.of(context),
         child: Scaffold(
           backgroundColor: UviloTheme.canvas,
           body: SingleChildScrollView(

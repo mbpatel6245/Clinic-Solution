@@ -513,7 +513,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: AdaptiveWorkspace(
         figmaNavigation: true,
         workspaceLabel: session.role.displayName,
@@ -642,33 +642,42 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           IconButton(
             tooltip: strings.logout,
-            onPressed: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: Text(context.tr('home', 'logOut')),
-                  content: Text(context.tr('home', 'areYouSureYouWant')),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: Text(context.tr('home', 'cancel')),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      child: Text(context.tr('home', 'logOut2')),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed != true || !context.mounted) return;
-              await context.read<SessionController>().clear();
-              await _secureData.clearData();
-              await ClinicAuth.instance.signOut();
-              if (context.mounted) context.go('/${Constants.navLogin}');
-            },
+            onPressed: () => _logOut(context),
             icon: const Icon(Icons.logout),
           ),
           const SizedBox(width: AppSpacing.xs),
+        ],
+        compactActions: [
+          if (session.can(AppFeature.patients))
+            IconButton(
+              tooltip: labels.text('addPatient'),
+              onPressed: addPatient,
+              icon: const Icon(Icons.person_add_alt_outlined),
+            ),
+        ],
+        compactMenu: [
+          if (session.role == AppRole.platformOwner ||
+              session.clinicIds.length > 1)
+            WorkspaceMenuAction(
+              icon: Icons.domain_outlined,
+              label: context.tr('home', 'switchClinic'),
+              onSelected: (context) => _chooseClinic(context, session),
+            ),
+          WorkspaceMenuAction(
+            icon: Icons.translate,
+            label: strings.language,
+            onSelected: _chooseLanguage,
+          ),
+          WorkspaceMenuAction(
+            icon: Icons.account_circle_outlined,
+            label: context.tr('home', 'myProfile'),
+            onSelected: _editProfile,
+          ),
+          WorkspaceMenuAction(
+            icon: Icons.logout,
+            label: strings.logout,
+            onSelected: _logOut,
+          ),
         ],
         child: Stack(
           children: [
@@ -689,6 +698,115 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _logOut(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('home', 'logOut')),
+        content: Text(context.tr('home', 'areYouSureYouWant')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(context.tr('home', 'cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(context.tr('home', 'logOut2')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await context.read<SessionController>().clear();
+    await _secureData.clearData();
+    await ClinicAuth.instance.signOut();
+    if (context.mounted) context.go('/${Constants.navLogin}');
+  }
+
+  /// Phone version of the header language menu: a bottom sheet list.
+  Future<void> _chooseLanguage(BuildContext context) async {
+    final current = Localizations.localeOf(context).languageCode;
+    final code = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final language in AppLanguages.all)
+                ListTile(
+                  title: Text(language.nativeName),
+                  trailing: language.code == current
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.pop(sheetContext, language.code),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (code != null && context.mounted) {
+      await context.read<LocaleProvider>().setLocale(Locale(code));
+    }
+  }
+
+  /// Phone version of the header clinic switcher: a bottom sheet list.
+  Future<void> _chooseClinic(
+    BuildContext context,
+    SessionController session,
+  ) async {
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              if (session.role == AppRole.platformOwner)
+                ListTile(
+                  leading: const Icon(Icons.apps_outlined),
+                  title: Text(context.tr('home', 'allClinics')),
+                  trailing: session.isAllClinics
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.pop(
+                    sheetContext,
+                    SessionController.allClinicsId,
+                  ),
+                ),
+              for (final id in session.clinicIds)
+                ListTile(
+                  leading: const Icon(Icons.domain_outlined),
+                  title: Text(session.clinicNameFor(id)),
+                  trailing: id == session.activeClinicId
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.pop(sheetContext, id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (value == null) return;
+    if (value == SessionController.allClinicsId) {
+      session.showAllClinics();
+    } else {
+      session.selectClinic(value);
+    }
   }
 
   Future<void> _editProfile(BuildContext context) async {

@@ -562,7 +562,7 @@ class _ClinicalArtifactReviewScreenState
         ),
       );
       return Theme(
-        data: UviloTheme.light,
+        data: Theme.of(context),
         child: PopScope(
           canPop: !_busy,
           child: Scaffold(

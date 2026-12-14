@@ -226,7 +226,7 @@ class _PrescriptionPreviewViewState extends State<PrescriptionPreviewView> {
   Widget build(BuildContext context) {
     final l = RevampLabels.of(context);
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(l.text('printPreview')),

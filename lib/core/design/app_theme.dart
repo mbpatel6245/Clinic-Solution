@@ -52,6 +52,40 @@ abstract final class AppBreakpoints {
 }
 
 abstract final class AppTheme {
+  /// Material 3 "compact" window (phones, < 600 dp): tighter bars, inputs,
+  /// tables and dialogs so more of each screen fits without losing the 48 dp
+  /// touch targets. Medium and larger windows keep the Figma desktop sizes.
+  static ThemeData compact(ThemeData base) {
+    final text = base.textTheme;
+    final input = base.inputDecorationTheme;
+    return base.copyWith(
+      appBarTheme: base.appBarTheme.copyWith(toolbarHeight: 56),
+      inputDecorationTheme: input.copyWith(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+      ),
+      dataTableTheme: base.dataTableTheme.copyWith(
+        dataRowMinHeight: 52,
+        dataRowMaxHeight: 68,
+        horizontalMargin: 12,
+        columnSpacing: 12,
+      ),
+      dialogTheme: base.dialogTheme.copyWith(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      ),
+      listTileTheme: base.listTileTheme.copyWith(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      textTheme: text.copyWith(
+        headlineMedium: text.headlineMedium?.copyWith(fontSize: 22),
+        headlineSmall: text.headlineSmall?.copyWith(fontSize: 20),
+        titleLarge: text.titleLarge?.copyWith(fontSize: 18),
+      ),
+    );
+  }
+
   static ThemeData forLocale(Locale locale) {
     final base = light;
     final textTheme = base.textTheme.apply(
@@ -326,5 +360,22 @@ abstract final class AppTheme {
         ),
       ),
     );
+  }
+}
+
+/// Applies [AppTheme.compact] below the Material 3 compact breakpoint, so every
+/// route, dialog and sheet under it gets the phone sizes.
+class AdaptiveTheme extends StatelessWidget {
+  const AdaptiveTheme({super.key, required this.child});
+
+  final Widget child;
+
+  static bool isCompact(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isCompact(context)) return child;
+    return Theme(data: AppTheme.compact(Theme.of(context)), child: child);
   }
 }

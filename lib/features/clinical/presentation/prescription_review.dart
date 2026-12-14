@@ -287,7 +287,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
       ),
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: Scaffold(
         // The page heading names the screen, as in Figma.
         appBar: AppBar(),

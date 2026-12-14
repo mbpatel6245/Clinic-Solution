@@ -315,7 +315,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
         own = widget.ownDoctorId != null,
         locked = _busy || _unknown;
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: FutureBuilder<List<Practitioner>>(
         future: _roster,
         builder: (context, roster) {

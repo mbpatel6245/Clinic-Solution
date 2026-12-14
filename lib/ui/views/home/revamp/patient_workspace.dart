@@ -226,7 +226,7 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
       ),
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: Scaffold(
         appBar: widget.embedded
             ? null

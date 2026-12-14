@@ -743,7 +743,7 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
         ],
       );
       return Theme(
-        data: UviloTheme.light,
+        data: Theme.of(context),
         child: PopScope(
           canPop: !_busy,
           child: Scaffold(

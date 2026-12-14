@@ -33,7 +33,7 @@ class _RegistrationReviewState extends State<RegistrationReview> {
       changes: widget.authorizationChanges,
       isAuthorized: widget.isAuthorized,
       child: Theme(
-        data: UviloTheme.light,
+        data: Theme.of(context),
         child: Dialog(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
