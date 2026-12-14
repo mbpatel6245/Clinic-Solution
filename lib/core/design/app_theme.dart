@@ -1,14 +1,23 @@
 import 'package:flutter/material.dart';
 import 'app_typography.dart';
 
+/// Uvilo tokens from the Figma design (file BqZyPrhHeaHEiIBMbfjFJi).
 abstract final class AppColors {
-  static const primary = Color(0xFF159A82);
-  static const ink = Color(0xFF202629);
-  static const inkMuted = Color(0xFF737B80);
-  static const canvas = Color(0xFFFAFAF9);
+  static const primary = Color(0xFF007C83);
+  static const ink = Color(0xFF1F3A3D);
+  static const inkMuted = Color(0xFF536D72);
+  static const canvas = Color(0xFFF4FBFB);
   static const surface = Colors.white;
-  static const line = Color(0xFFE5E8E7);
-  static const soft = Color(0xFFE8F5F1);
+  static const line = Color(0xFFB9DDE0);
+  static const soft = Color(0xFFE5F3F4);
+  static const softLine = Color(0xFFCCE5E7);
+  static const navigation = Color(0xFFEAF7F8);
+  static const info = Color(0xFF4E6786);
+  static const infoSoft = Color(0xFFEDF2F8);
+  static const warning = Color(0xFF8A5A00);
+  static const warningSoft = Color(0xFFFFF4DE);
+  static const danger = Color(0xFF9E2A2B);
+  static const dangerSoft = Color(0xFFFBECEC);
   static const inverse = Colors.white;
 }
 
@@ -21,9 +30,10 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadius {
+  static const double xs = 5;
   static const double sm = 8;
   static const double md = 8;
-  static const double lg = 10;
+  static const double lg = 12;
 }
 
 abstract final class AppBreakpoints {
@@ -33,11 +43,11 @@ abstract final class AppBreakpoints {
 
   static EdgeInsets pagePadding(double width) => EdgeInsets.symmetric(
     horizontal: width < compact
-        ? 12
+        ? 16
         : width < expanded
-        ? 20
+        ? 24
         : 32,
-    vertical: width < compact ? 12 : 24,
+    vertical: width < compact ? 16 : 32,
   );
 }
 
@@ -52,14 +62,61 @@ abstract final class AppTheme {
       leadingDistribution: TextLeadingDistribution.even,
       fontFamilyFallback: AppTypography.fallback,
     );
+    final button = readable(
+      textTheme.labelLarge,
+    )?.copyWith(fontSize: 12, fontWeight: FontWeight.w600);
+    ButtonStyle withText(ButtonStyle? style) => (style ?? const ButtonStyle())
+        .copyWith(textStyle: WidgetStatePropertyAll(button));
+    TextStyle? family(TextStyle? style) => style?.copyWith(
+      fontFamily: AppTypography.family(locale),
+      fontFamilyFallback: AppTypography.fallback,
+    );
     return base.copyWith(
+      chipTheme: base.chipTheme.copyWith(
+        labelStyle: family(base.chipTheme.labelStyle),
+      ),
+      dataTableTheme: base.dataTableTheme.copyWith(
+        headingTextStyle: family(base.dataTableTheme.headingTextStyle),
+        dataTextStyle: family(base.dataTableTheme.dataTextStyle),
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        titleTextStyle: family(base.appBarTheme.titleTextStyle),
+      ),
+      snackBarTheme: base.snackBarTheme.copyWith(
+        contentTextStyle: family(base.snackBarTheme.contentTextStyle),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: withText(base.filledButtonTheme.style),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: withText(base.outlinedButtonTheme.style),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: withText(base.elevatedButtonTheme.style),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: withText(base.textButtonTheme.style),
+      ),
       textTheme: textTheme.copyWith(
         displayLarge: readable(textTheme.displayLarge),
         displayMedium: readable(textTheme.displayMedium),
         displaySmall: readable(textTheme.displaySmall),
         headlineLarge: readable(textTheme.headlineLarge),
-        headlineMedium: readable(textTheme.headlineMedium),
-        headlineSmall: readable(textTheme.headlineSmall),
+        // Figma page titles: 30/600 ink; section titles 24/600.
+        headlineMedium: readable(
+          textTheme.headlineMedium?.copyWith(
+            fontSize: 30,
+            fontWeight: FontWeight.w600,
+            color: AppColors.ink,
+          ),
+        ),
+        headlineSmall: readable(
+          textTheme.headlineSmall?.copyWith(
+            fontSize: 26,
+            fontWeight: FontWeight.w600,
+            color: AppColors.ink,
+          ),
+        ),
         titleLarge: readable(textTheme.titleLarge),
         titleMedium: readable(textTheme.titleMedium),
         titleSmall: readable(textTheme.titleSmall),
@@ -81,12 +138,12 @@ abstract final class AppTheme {
         ).copyWith(
           primary: AppColors.primary,
           onPrimary: AppColors.inverse,
-          secondary: Color(0xFF075D64),
+          secondary: Color(0xFF005E63),
           onSecondary: AppColors.inverse,
           surface: AppColors.surface,
           onSurface: AppColors.ink,
           outline: AppColors.line,
-          error: Color(0xFF9E2A2B),
+          error: AppColors.danger,
         );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -95,14 +152,21 @@ abstract final class AppTheme {
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
-      fontFamily: 'Noto Sans',
+      fontFamily: 'Inter',
+      fontFamilyFallback: AppTypography.fallback.toList(),
       scaffoldBackgroundColor: AppColors.canvas,
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.canvas,
         foregroundColor: AppColors.ink,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        toolbarHeight: 72,
+        titleTextStyle: TextStyle(
+          color: AppColors.ink,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
         shape: Border(bottom: BorderSide(color: AppColors.line)),
       ),
       cardTheme: const CardThemeData(
@@ -135,7 +199,8 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.inverse,
-          minimumSize: const Size(44, 46),
+          minimumSize: const Size(44, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
@@ -144,15 +209,17 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.ink,
-          side: const BorderSide(color: AppColors.ink),
-          minimumSize: const Size(44, 46),
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.line),
+          minimumSize: const Size(44, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
       ),
       navigationRailTheme: const NavigationRailThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navigation,
         indicatorColor: AppColors.primary,
         selectedIconTheme: IconThemeData(color: AppColors.inverse),
       ),
@@ -171,7 +238,7 @@ abstract final class AppTheme {
                 : AppColors.inkMuted,
           ),
         ),
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navigation,
         indicatorColor: AppColors.primary,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -179,7 +246,7 @@ abstract final class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 42),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
@@ -188,7 +255,7 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 42),
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -200,25 +267,32 @@ abstract final class AppTheme {
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.lg),
+          ),
         ),
       ),
       dataTableTheme: DataTableThemeData(
-        headingRowColor: const WidgetStatePropertyAll(AppColors.soft),
+        headingRowColor: const WidgetStatePropertyAll(AppColors.canvas),
         headingTextStyle: const TextStyle(
-          color: AppColors.ink,
-          fontWeight: FontWeight.w700,
+          color: AppColors.inkMuted,
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
         ),
-        dividerThickness: 0.5,
-        horizontalMargin: 20,
-        columnSpacing: 24,
+        dataTextStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+        dataRowMinHeight: 66,
+        dataRowMaxHeight: 80,
+        dividerThickness: 1,
+        horizontalMargin: 14,
+        columnSpacing: 16,
       ),
       tabBarTheme: const TabBarThemeData(
         labelColor: AppColors.primary,
@@ -239,11 +313,16 @@ abstract final class AppTheme {
         textColor: AppColors.ink,
       ),
       chipTheme: const ChipThemeData(
-        backgroundColor: AppColors.soft,
+        backgroundColor: AppColors.canvas,
         selectedColor: AppColors.soft,
+        labelStyle: TextStyle(
+          color: AppColors.ink,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+        ),
         side: BorderSide(color: AppColors.line),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
         ),
       ),
     );

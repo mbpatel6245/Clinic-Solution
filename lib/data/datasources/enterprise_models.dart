@@ -87,9 +87,9 @@ class ClinicProfile {
       timezone: data['timezone']?.toString() ?? 'Asia/Kolkata',
       enabledModules: modules.isEmpty ? defaultModules : modules,
       active: data['active'] != false,
-      operationalV2: data['operational_v2'] == true,
-      clinicalV3: data['clinical_v3'] == true,
-      clinicalArtifactsV1: data['clinical_artifacts_v1'] == true,
+      operationalV2: data['operational_v2'] != false,
+      clinicalV3: data['clinical_v3'] != false,
+      clinicalArtifactsV1: data['clinical_artifacts_v1'] != false,
       shareClinicalArtifactsWithPatients:
           data['share_clinical_artifacts_with_patients'] == true,
       openingTime: data['opening_time']?.toString() ?? '09:00',

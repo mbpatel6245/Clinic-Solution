@@ -12,7 +12,7 @@ before(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async context => {
     const s = context.firestore();
-    await setDoc(doc(s,'clinics/c1'),{name:'Maruti',active:true});
+    await setDoc(doc(s,'clinics/c1'),{name:'Maruti',active:true,operational_v2:false,clinical_v3:false});
     await setDoc(doc(s,'users/admin'),{role:'clinic_admin',status:'approved',clinic_ids:['c1'],clinic_roles:{c1:'clinic_admin'}});
     await setDoc(doc(s,'users/recep'),{role:'receptionist',status:'approved',clinic_ids:['c1'],clinic_roles:{c1:'receptionist'}});
     await setDoc(doc(s,'users/pat'),{role:'patient',status:'approved',clinic_ids:['c1']});

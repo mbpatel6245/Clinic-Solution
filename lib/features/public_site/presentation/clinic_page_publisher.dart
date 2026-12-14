@@ -175,124 +175,212 @@ class _ClinicPagePublisherSectionState
       final live = snapshot.data;
       if (live != null) _fill(live);
       final url = live == null ? null : publicClinicUrl(live.code);
-      return AppSection(
-        title: publicText(context, 'publicPageTitle'),
+      final form = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            publicText(context, 'publicPageHint'),
+            style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppStatusPill(
+              publicText(context, live == null ? 'notPublished' : 'published'),
+              tone: live == null
+                  ? AppStatusTone.warning
+                  : AppStatusTone.positive,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _code,
+            decoration: InputDecoration(
+              labelText: publicText(context, 'pageAddress'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              helperText: publicClinicUrl(
+                _code.text.isEmpty ? 'your-clinic' : _code.text,
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _city,
+            decoration: InputDecoration(
+              labelText: publicText(context, 'city'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _specialties,
+            decoration: InputDecoration(
+              labelText: publicText(context, 'specialtiesLabel'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _about,
+            maxLength: 600,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: publicText(context, 'aboutClinic'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              publicText(context, 'acceptOnlineBookings'),
+              style: const TextStyle(fontSize: 13),
+            ),
+            value: _accepting,
+            onChanged: _busy ? null : (v) => setState(() => _accepting = v),
+          ),
+          Text(
+            publicText(context, 'publicFieldsNote'),
+            style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              OutlinedButton(
+                onPressed: _busy ? null : () => _run('preview'),
+                child: Text(publicText(context, 'checkReadiness')),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : () => _run('publish'),
+                child: Text(
+                  publicText(context, live == null ? 'publish' : 'updatePage'),
+                ),
+              ),
+              if (live != null)
+                TextButton(
+                  onPressed: _busy ? null : () => _run('unpublish'),
+                  child: Text(publicText(context, 'unpublish')),
+                ),
+            ],
+          ),
+          if (_status.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_statusText(context)),
+            for (final p in _problems)
+              Text('• ${publishProblemLabel(context, p)}'),
+          ],
+        ],
+      );
+      final poster = Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.soft,
+          border: Border.all(color: AppColors.softLine),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(publicText(context, 'publicPageHint')),
-            const SizedBox(height: AppSpacing.sm),
-            Chip(
-              avatar: Icon(live == null ? Icons.visibility_off : Icons.public),
-              label: Text(
-                publicText(
-                  context,
-                  live == null ? 'notPublished' : 'published',
-                ),
-              ),
-            ),
-            TextField(
-              controller: _code,
-              decoration: InputDecoration(
-                labelText: publicText(context, 'pageAddress'),
-                helperText: publicClinicUrl(
-                  _code.text.isEmpty ? 'your-clinic' : _code.text,
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            TextField(
-              controller: _city,
-              decoration: InputDecoration(
-                labelText: publicText(context, 'city'),
-              ),
-            ),
-            TextField(
-              controller: _specialties,
-              decoration: InputDecoration(
-                labelText: publicText(context, 'specialtiesLabel'),
-              ),
-            ),
-            TextField(
-              controller: _about,
-              maxLength: 600,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: publicText(context, 'aboutClinic'),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(publicText(context, 'acceptOnlineBookings')),
-              value: _accepting,
-              onChanged: _busy ? null : (v) => setState(() => _accepting = v),
-            ),
             Text(
-              publicText(context, 'publicFieldsNote'),
-              style: Theme.of(context).textTheme.bodySmall,
+              publicText(context, 'bookingQr'),
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                OutlinedButton(
-                  onPressed: _busy ? null : () => _run('preview'),
-                  child: Text(publicText(context, 'checkReadiness')),
+            const SizedBox(height: 16),
+            Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 340),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 28,
                 ),
-                FilledButton(
-                  onPressed: _busy ? null : () => _run('publish'),
-                  child: Text(
-                    publicText(
-                      context,
-                      live == null ? 'publish' : 'updatePage',
+                color: Colors.white,
+                child: Column(
+                  children: [
+                    Text(
+                      live?.name ?? widget.defaultCode,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    Text(
+                      publicText(context, 'posterHeadline'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF00565C),
+                        fontSize: 22,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (url != null)
+                      SvgPicture.string(
+                        Barcode.qrCode().toSvg(url, width: 160, height: 160),
+                        width: 160,
+                        height: 160,
+                        semanticsLabel: url,
+                      )
+                    else
+                      Container(
+                        width: 160,
+                        height: 160,
+                        alignment: Alignment.center,
+                        color: AppColors.canvas,
+                        child: Text(
+                          publicText(context, 'notPublished'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.inkMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    if (url != null)
+                      SelectableText(
+                        url,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    const Divider(height: 28),
+                    Text(
+                      publicText(context, 'posterInstruction'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
                 ),
-                if (live != null)
-                  TextButton(
-                    onPressed: _busy ? null : () => _run('unpublish'),
-                    child: Text(publicText(context, 'unpublish')),
-                  ),
-              ],
+              ),
             ),
-            if (_status.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(_statusText(context)),
-              for (final p in _problems)
-                Text('• ${publishProblemLabel(context, p)}'),
-            ],
             if (url != null) ...[
-              const Divider(height: AppSpacing.xl),
-              Text(
-                publicText(context, 'bookingQr'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Center(
-                child: Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: SvgPicture.string(
-                    Barcode.qrCode().toSvg(url, width: 180, height: 180),
-                    width: 180,
-                    height: 180,
-                    semanticsLabel: url,
-                  ),
-                ),
-              ),
-              SelectableText(url, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
-                  TextButton.icon(
+                  OutlinedButton.icon(
                     onPressed: () =>
                         Clipboard.setData(ClipboardData(text: url)),
-                    icon: const Icon(Icons.copy),
+                    icon: const Icon(Icons.copy, size: 16),
                     label: Text(publicText(context, 'copyLink')),
                   ),
-                  FilledButton.tonalIcon(
+                  FilledButton.icon(
                     onPressed: () async {
                       final headline = publicText(context, 'posterHeadline');
                       final instruction = publicText(
@@ -313,13 +401,31 @@ class _ClinicPagePublisherSectionState
                         ),
                       );
                     },
-                    icon: const Icon(Icons.print_outlined),
+                    icon: const Icon(Icons.print_outlined, size: 16),
                     label: Text(publicText(context, 'printPoster')),
                   ),
                 ],
               ),
             ],
           ],
+        ),
+      );
+      return AppSection(
+        title: publicText(context, 'publicPageTitle'),
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= 860
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: poster),
+                    const SizedBox(width: 24),
+                    SizedBox(width: 340, child: form),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [form, const SizedBox(height: 20), poster],
+                ),
         ),
       );
     },

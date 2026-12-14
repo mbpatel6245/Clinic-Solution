@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/revamp_labels.dart';
+import '../../../../l10n/ui_text.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
@@ -84,6 +85,21 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
             ? TabNewPrescription(
                 initialPatient: widget.patient,
                 sourceClinicId: _clinic,
+                practitionerName: session.displayName,
+                history:
+                    (snapshot.data ?? const <PrescriptionModel>[])
+                        .where(
+                          (v) =>
+                              widget.patient.id.isNotEmpty &&
+                              v.patient.id == widget.patient.id,
+                        )
+                        .toList()
+                      ..sort(
+                        (a, b) => (b.visitDate ?? b.createdAt ?? DateTime(1970))
+                            .compareTo(
+                              a.visitDate ?? a.createdAt ?? DateTime(1970),
+                            ),
+                      ),
               )
             : null,
         treatment: session.can(AppFeature.treatmentPlans)
@@ -170,6 +186,10 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
               patient: patient,
               visits: visits,
               onPreview: widget.onPreview,
+              onViewVisits: () => setState(() => _tab = 'timeline'),
+              onNewPrescription: widget.consultation == null
+                  ? null
+                  : () => setState(() => _tab = 'consultationTab'),
             ),
           ] else if (visits.isEmpty)
             AppSection(child: Text(l.text('noHistory')))
@@ -222,102 +242,33 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
                   label: Text(l.text('patients')),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          const CircleAvatar(
-                            backgroundColor: AppColors.soft,
-                            foregroundColor: AppColors.primary,
-                            child: Icon(Icons.person_outline),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  patient.fullName,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                Text(
-                                  [
-                                    if (patient.gender.isNotEmpty)
-                                      l.text(patient.gender),
-                                    if (patient.age != null)
-                                      '${patient.age} ${l.text(patient.ageUnit)}',
-                                    if (patient.phone.isNotEmpty) patient.phone,
-                                  ].join(' · '),
-                                  style: const TextStyle(
-                                    color: AppColors.inkMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (widget.consultation != null)
-                            FilledButton.icon(
-                              onPressed: () =>
-                                  setState(() => _tab = 'consultationTab'),
-                              icon: const Icon(Icons.edit_note_outlined),
-                              label: Text(l.text('startVisit')),
-                            ),
-                          if (widget.onBook != null)
-                            OutlinedButton.icon(
-                              onPressed: widget.onBook,
-                              icon: const Icon(Icons.event_outlined),
-                              label: Text(l.text('bookNav')),
-                            ),
-                          Chip(
-                            avatar: const Icon(
-                              Icons.notifications_outlined,
-                              size: 16,
-                            ),
-                            label: Text(
-                              l.text(
-                                patient.notificationConsent == true
-                                    ? 'consentGranted'
-                                    : 'consentNotGranted',
-                              ),
-                            ),
-                          ),
-                          if (patient.allergies.isNotEmpty)
-                            Chip(
-                              avatar: const Icon(
-                                Icons.warning_amber_outlined,
-                                size: 16,
-                              ),
-                              label: Text(
-                                '${l.text('allergies')}: ${patient.allergies.join(', ')}',
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+            // Large text or short screens scroll the header instead of
+            // squeezing the record below it.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                child: _PatientHeader(
+                  patient: patient,
+                  visitCount: visits.length,
+                  onStart: widget.consultation == null
+                      ? null
+                      : () => setState(() => _tab = 'consultationTab'),
+                  onBook: widget.onBook,
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: WorkspaceTabs(
-                labels: tabs.map(l.text).toList(),
-                selected: tabs.indexOf(selected),
-                onSelected: (index) => setState(() => _tab = tabs[index]),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: WorkspaceTabs(
+                  labels: tabs.map(l.text).toList(),
+                  selected: tabs.indexOf(selected),
+                  onSelected: (index) => setState(() => _tab = tabs[index]),
+                ),
               ),
             ),
             Expanded(
@@ -344,6 +295,195 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Figma "Patient overview" header: initials, name with status, identity
+/// line, primary actions and the patient's key details.
+class _PatientHeader extends StatelessWidget {
+  const _PatientHeader({
+    required this.patient,
+    required this.visitCount,
+    this.onStart,
+    this.onBook,
+  });
+  final PatientModel patient;
+  final int visitCount;
+  final VoidCallback? onStart, onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => context.tr('record', key);
+    final l = RevampLabels.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final initials = patient.fullName
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p.characters.first.toUpperCase())
+        .join();
+    final compact = MediaQuery.sizeOf(context).width < 700;
+    final identity = [
+      if (patient.age != null) '${patient.age} ${l.text(patient.ageUnit)}',
+      if (patient.gender.isNotEmpty) l.text(patient.gender),
+      if (patient.id.isNotEmpty)
+        '${t('patientId')} ${patient.id.length > 8 ? patient.id.substring(0, 8).toUpperCase() : patient.id.toUpperCase()}',
+    ].join(' · ');
+    final details = <(String, String)>[
+      if (patient.dateOfBirth != null)
+        (
+          t('dateOfBirth'),
+          DateFormat('d MMM y', locale).format(patient.dateOfBirth!),
+        ),
+      if (patient.phone.isNotEmpty) (t('contact'), patient.phone),
+      if (patient.abhaId.isNotEmpty) (t('abha'), patient.abhaId),
+      if (patient.address.isNotEmpty) (t('location'), patient.address),
+      if (patient.createdAt != null)
+        (
+          t('registeredOn'),
+          DateFormat('d MMM y', locale).format(patient.createdAt!),
+        ),
+      (
+        t('reminders'),
+        l.text(
+          patient.notificationConsent == true
+              ? 'consentGranted'
+              : 'consentNotGranted',
+        ),
+      ),
+    ];
+    final actions = Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        if (onBook != null)
+          OutlinedButton.icon(
+            onPressed: onBook,
+            icon: const Icon(Icons.event_outlined, size: 16),
+            label: Text(l.text('bookNav')),
+          ),
+        if (onStart != null)
+          FilledButton.icon(
+            key: const Key('record-start-consultation'),
+            onPressed: onStart,
+            icon: const Icon(Icons.play_circle_outline, size: 16),
+            label: Text(t('startConsultation')),
+          ),
+      ],
+    );
+    final title = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: compact ? 52 : 68,
+          height: compact ? 52 : 68,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: AppColors.soft,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            initials.isEmpty ? '?' : initials,
+            style: TextStyle(
+              color: AppColors.primary,
+              fontSize: compact ? 18 : 22,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    patient.fullName,
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontSize: compact ? 22 : 30,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  AppStatusPill(
+                    visitCount == 0 ? t('newPatient') : t('activePatient'),
+                    tone: visitCount == 0
+                        ? AppStatusTone.info
+                        : AppStatusTone.positive,
+                  ),
+                ],
+              ),
+              if (identity.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  identity,
+                  style: const TextStyle(
+                    color: AppColors.inkMuted,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (compact) ...[
+          title,
+          const SizedBox(height: 14),
+          actions,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: title),
+              const SizedBox(width: 16),
+              actions,
+            ],
+          ),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 40,
+          runSpacing: 14,
+          children: [
+            for (final (label, value) in details)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 260),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label.toUpperCase(),
+                      style: const TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

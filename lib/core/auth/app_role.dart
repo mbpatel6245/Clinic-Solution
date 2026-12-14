@@ -62,7 +62,23 @@ enum AppFeature {
   laboratory,
   staffMessages,
   patientInbox,
+  // Patient portal pages; only the patient role has them.
+  patientRecords,
+  patientBilling,
+  patientMessages,
+  patientProfile,
 }
+
+/// Pages that exist only in the patient portal.
+const patientPortalFeatures = {
+  AppFeature.patientRecords,
+  AppFeature.patientBilling,
+  AppFeature.patientMessages,
+  AppFeature.patientProfile,
+};
+
+Set<AppFeature> get _staffFeatures =>
+    AppFeature.values.toSet().difference(patientPortalFeatures);
 
 enum AppPermission {
   view,
@@ -138,10 +154,10 @@ enum AppRole {
   };
 
   Set<AppFeature> get features => switch (this) {
-    platformOwner => AppFeature.values.toSet(),
-    clinicAdmin => AppFeature.values.toSet(),
+    platformOwner => _staffFeatures,
+    clinicAdmin => _staffFeatures,
     branchManager =>
-      AppFeature.values.toSet()
+      _staffFeatures
         ..remove(AppFeature.clinicSetup)
         ..remove(AppFeature.team),
     doctor => {
@@ -173,6 +189,7 @@ enum AppRole {
       AppFeature.dashboard,
       AppFeature.appointments,
       AppFeature.reminders,
+      ...patientPortalFeatures,
     },
     pharmacyOperator => {
       AppFeature.staffMessages,
@@ -241,7 +258,11 @@ ClinicModule? moduleForFeature(AppFeature feature) => switch (feature) {
   AppFeature.team ||
   AppFeature.clinicSetup ||
   AppFeature.staffMessages ||
-  AppFeature.patientInbox => null,
+  AppFeature.patientInbox ||
+  AppFeature.patientRecords ||
+  AppFeature.patientMessages ||
+  AppFeature.patientProfile => null,
+  AppFeature.patientBilling => ClinicModule.billing,
   AppFeature.prescriptionTemplates ||
   AppFeature.treatmentPlans => ClinicModule.clinical,
   AppFeature.laboratory => ClinicModule.laboratory,

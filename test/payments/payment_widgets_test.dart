@@ -19,6 +19,10 @@ class _Repo extends PaymentsRepository {
   Stream<ClinicSubscription?> subscription() => sub.stream;
   @override
   Stream<List<BillingPlan>> plans() => planList.stream;
+  @override
+  Stream<int> usage([DateTime? now]) => Stream.value(63);
+  @override
+  Stream<List<PlanPayment>> planPayments() => Stream.value(const []);
 }
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -143,6 +147,10 @@ void main() {
     expect(find.text('No plan yet'), findsOneWidget);
     await tester.tap(find.text('Choose'));
     await tester.pumpAndSettle();
+    expect(inputs, isEmpty, reason: 'the review comes before checkout');
+    expect(find.text('Review the Clinic plan'), findsOneWidget);
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
     expect(inputs.last, {'action': 'startSubscription', 'planCode': 'clinic'});
     expect(opened.single.toString(), 'https://rzp.io/s/1');
 
@@ -195,7 +203,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('On the Free plan'), findsOneWidget);
     expect(
-      find.textContaining('100 records a month · Doctors: 1 · Staff accounts: 2'),
+      find.textContaining(
+        '100 records a month · Doctors: 1 · Staff accounts: 2',
+      ),
       findsOneWidget,
     );
     expect(find.text('Current plan'), findsOneWidget);

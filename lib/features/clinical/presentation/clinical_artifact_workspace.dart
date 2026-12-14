@@ -18,6 +18,8 @@ import 'lab_ai_import.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_artifact_review.dart';
 import 'clinical_components.dart';
+import '../../../core/design/app_theme.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// The managed pilot keeps existing clinic workflows available during migration.
 class ClinicalArtifactWorkspace extends StatefulWidget {
@@ -154,9 +156,41 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      l(widget.care ? 'care' : 'labs'),
-                      style: Theme.of(context).textTheme.headlineMedium,
+                    AppPageHeading(
+                      title: l(widget.care ? 'care' : 'labs'),
+                      introduction: l(widget.care ? 'careIntro' : 'labsIntro'),
+                      actions: [
+                        for (final (i, kind)
+                            in (widget.care
+                                    ? [ClinicalArtifactKind.carePlan]
+                                    : [
+                                        ClinicalArtifactKind.labResult,
+                                        ClinicalArtifactKind.labOrder,
+                                      ])
+                                .indexed)
+                          if (i == 0 && !widget.care)
+                            OutlinedButton.icon(
+                              onPressed: _busy || _patient == null
+                                  ? null
+                                  : () => _edit(kind),
+                              icon: const Icon(Icons.science_outlined),
+                              label: Text(l('newResult')),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: _busy || _patient == null
+                                  ? null
+                                  : () => _edit(kind),
+                              icon: const Icon(Icons.add),
+                              label: Text(
+                                l(
+                                  kind == ClinicalArtifactKind.carePlan
+                                      ? 'newCare'
+                                      : 'newOrder',
+                                ),
+                              ),
+                            ),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     if (widget.patient == null)
@@ -172,30 +206,6 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                       const SizedBox(height: 20),
                       ClinicalPatientBanner(patient: _patient!),
                       const SizedBox(height: 20),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          for (final kind
-                              in widget.care
-                                  ? [ClinicalArtifactKind.carePlan]
-                                  : [
-                                      ClinicalArtifactKind.labOrder,
-                                      ClinicalArtifactKind.labResult,
-                                    ])
-                            FilledButton.icon(
-                              onPressed: _busy ? null : () => _edit(kind),
-                              icon: const Icon(Icons.add),
-                              label: Text(
-                                l(switch (kind) {
-                                  ClinicalArtifactKind.labOrder => 'newOrder',
-                                  ClinicalArtifactKind.labResult => 'newResult',
-                                  ClinicalArtifactKind.carePlan => 'newCare',
-                                }),
-                              ),
-                            ),
-                        ],
-                      ),
                       const SizedBox(height: 20),
                       if (_busy) const LinearProgressIndicator(),
                       if (_error) Text(c('remoteError')),
@@ -253,6 +263,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                                         width: 340,
                                         child: ClinicalArtifactList(
                                           items: items,
+                                          selectedId: selected.id,
                                           onOpen: (item) => setState(
                                             () => _selectedId = item.id,
                                           ),
@@ -284,14 +295,26 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                       ),
                     ],
                     const SizedBox(height: 24),
-                    ClinicalCard(
-                      title: l('legacy'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.soft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
                         children: [
-                          Text(l('legacyHint')),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 640),
+                            child: Text(
+                              l('legacyHint'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          TextButton(
                             onPressed: () => Navigator.of(context).push<void>(
                               MaterialPageRoute(
                                 builder: (_) => ListenableBuilder(
@@ -336,28 +359,93 @@ class ClinicalArtifactList extends StatelessWidget {
     super.key,
     required this.items,
     required this.onOpen,
+    this.selectedId,
   });
   final List<ClinicalArtifact> items;
   final ValueChanged<ClinicalArtifact> onOpen;
+  final String? selectedId;
+
+  static AppStatusTone _tone(String state) => switch (state) {
+    'draft' || 'ordered' => AppStatusTone.warning,
+    'issued' || 'collected' => AppStatusTone.positive,
+    'cancelled' => AppStatusTone.neutral,
+    _ => AppStatusTone.info,
+  };
+
   @override
   Widget build(BuildContext context) {
     final l = ArtifactLabels.of(context);
+    final theme = Theme.of(context);
     return ClinicalCard(
       title: l('documents'),
       icon: '4_19096_imgFileText.svg',
+      trailing: items.isEmpty ? null : Text('${items.length}'),
       child: items.isEmpty
           ? Text(l('empty'))
           : Column(
               children: [
                 for (final item in items)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(item.title),
-                    subtitle: Text(
-                      '${l(item.kind.name)} · ${l(item.state)}${item.orderStatus.isEmpty ? '' : ' · ${l(item.orderStatus)}'} · ${l('version')} ${item.version}',
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: item.id == selectedId
+                          ? AppColors.soft
+                          : Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: item.id == selectedId
+                              ? AppColors.primary
+                              : AppColors.softLine,
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => onOpen(item),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.title,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right, size: 18),
+                                ],
+                              ),
+                              Text(
+                                '${l(item.kind.name)} · ${l('version')} ${item.version}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  AppStatusPill(
+                                    l(item.state),
+                                    tone: _tone(item.state),
+                                  ),
+                                  if (item.orderStatus.isNotEmpty)
+                                    AppStatusPill(
+                                      l(item.orderStatus),
+                                      tone: _tone(item.orderStatus),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => onOpen(item),
                   ),
               ],
             ),

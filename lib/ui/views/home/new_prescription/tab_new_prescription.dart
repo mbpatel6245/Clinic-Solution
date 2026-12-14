@@ -2,6 +2,9 @@ import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import '../../../../core/design/uvilo_theme.dart';
+import '../../../../core/design/app_theme.dart';
+import '../../../../l10n/ui_text.dart';
+import '../../../widgets/app_design.dart';
 import '../../../../features/clinical/presentation/clinical_components.dart';
 import '../../../../features/clinical/domain/clinical_draft_repository.dart';
 import '../../../../features/clinical/domain/clinical_repository.dart';
@@ -34,7 +37,13 @@ class TabNewPrescription extends StatefulWidget {
     this.sourceClinicId,
     this.recoveryScope,
     this.draftRepositoryFactory,
+    this.history = const [],
+    this.practitionerName = '',
   });
+
+  /// This patient's earlier visits, newest first, for the history side panel.
+  final List<PrescriptionModel> history;
+  final String practitionerName;
 
   final PatientModel? initialPatient;
   final PrescriptionModel? initialPrescription;
@@ -769,11 +778,15 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        ClinicalLabels.of(context)('workspace'),
-                        style: Theme.of(context).textTheme.headlineSmall,
+                      AppPageHeading(
+                        title: _c('title'),
+                        introduction: [
+                          if (linkedPatient != null) linkedPatient.fullName,
+                          dateFormat.format(_visitDate),
+                          _c('inProgress'),
+                        ].join(' · '),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       if (_clinicalDrafts != null) ...[
                         FutureBuilder<List<PrescriptionModel>>(
                           future: _clinicalDrafts,
@@ -827,6 +840,8 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                         ClinicalPatientBanner(
                           patient: linkedPatient,
                           encounter: widget.queueAppointmentId,
+                          practitioner: widget.practitionerName,
+                          status: _c('inConsultation'),
                         ),
                         const SizedBox(height: 16),
                         ClinicalAllergyBanner(
@@ -975,42 +990,64 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                         ),
                       const SizedBox(height: 16),
                       ClinicalEditorColumns(
-                        sidebar: ClinicalCard(
-                          title: strings.clinicalDetails,
-                          icon: '4_18715_imgClipboardList.svg',
-                          child: Column(
-                            children: [
-                              _dateField(
-                                label: strings.visitDate,
-                                value: dateFormat.format(_visitDate),
-                                onTap: () => _pickDate(followUp: false),
+                        sidebar: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _historyPanel(context, dateFormat),
+                            const SizedBox(height: 20),
+                            _medicationPanel(context, dateFormat),
+                            const SizedBox(height: 20),
+                            ClinicalCard(
+                              title: strings.clinicalDetails,
+                              child: Column(
+                                children: [
+                                  _dateField(
+                                    label: strings.visitDate,
+                                    value: dateFormat.format(_visitDate),
+                                    onTap: () => _pickDate(followUp: false),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _dateField(
+                                    label: strings.followUpDate,
+                                    value: _followUpDate == null
+                                        ? ''
+                                        : dateFormat.format(_followUpDate!),
+                                    onTap: () => _pickDate(followUp: true),
+                                    onClear: _followUpDate == null
+                                        ? null
+                                        : () => setState(
+                                            () => _followUpDate = null,
+                                          ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 16),
-                              _dateField(
-                                label: strings.followUpDate,
-                                value: _followUpDate == null
-                                    ? ''
-                                    : dateFormat.format(_followUpDate!),
-                                onTap: () => _pickDate(followUp: true),
-                                onClear: _followUpDate == null
-                                    ? null
-                                    : () =>
-                                          setState(() => _followUpDate = null),
-                              ),
-                              const SizedBox(height: 16),
-                              _field(
-                                controller: _vitals,
-                                label: strings.vitals,
-                                maxLines: 3,
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                         content: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ClinicalCard(
+                              title: strings.vitals,
+                              child: _field(
+                                controller: _vitals,
+                                label: strings.vitals,
+                                helperText: _c('vitalsHint'),
+                                maxLines: 2,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            ClinicalCard(
                               title: ClinicalLabels.of(context)('visitNotes'),
+                              trailing: Text(
+                                ClinicalLabels.of(context)('draft'),
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                               child: Column(
                                 children: [
                                   _field(
@@ -1136,39 +1173,53 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                               : (value) =>
                                     setState(() => _shareWithPatient = value),
                         ),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: _saving
-                                  ? null
-                                  : () => _save(preview: true),
-                              icon: const Icon(Icons.print_outlined),
-                              label: Text(
-                                RevampLabels.of(context).text('savePreview'),
-                              ),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          Text(
+                            _c('draftNote'),
+                            style: const TextStyle(
+                              color: AppColors.inkMuted,
+                              fontSize: 11,
                             ),
-                            FilledButton.icon(
-                              onPressed: _saving ? null : _save,
-                              icon: _saving
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.save_outlined),
-                              label: Text(
-                                _clinicalMigration
-                                    ? ClinicalLabels.of(context)('finalReview')
-                                    : strings.savePrescription,
+                          ),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _saving
+                                    ? null
+                                    : () => _save(preview: true),
+                                icon: const Icon(Icons.print_outlined),
+                                label: Text(
+                                  RevampLabels.of(context).text('savePreview'),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                              FilledButton.icon(
+                                onPressed: _saving ? null : _save,
+                                icon: _saving
+                                    ? const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.save_outlined),
+                                label: Text(
+                                  _clinicalMigration
+                                      ? ClinicalLabels.of(context)(
+                                          'finalReview',
+                                        )
+                                      : strings.savePrescription,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1177,6 +1228,115 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  String _c(String key) => context.tr('consult', key);
+
+  Widget _note(String text) => Text(
+    text,
+    style: const TextStyle(
+      color: AppColors.inkMuted,
+      fontSize: 10,
+      height: 1.5,
+    ),
+  );
+
+  Widget _historyEntry(String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+            color: AppColors.inkMuted,
+            fontSize: 9,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Diagnoses from earlier visits with when they were first recorded, and
+  /// a summary of the last visit.
+  Widget _historyPanel(BuildContext context, DateFormat dateFormat) {
+    final current = widget.initialPrescription?.id;
+    final past = widget.history.where((v) => v.id != current).toList();
+    final first = <String, DateTime?>{};
+    for (final visit in past.reversed) {
+      for (final d in visit.diagnoses.where((d) => d.trim().isNotEmpty)) {
+        first.putIfAbsent(d.trim(), () => visit.visitDate ?? visit.createdAt);
+      }
+    }
+    final last = past.firstOrNull;
+    final lastDate = last?.visitDate ?? last?.createdAt;
+    return ClinicalCard(
+      title: _c('relevantHistory'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (first.isEmpty) _note(_c('noHistory')),
+          for (final entry in first.entries.take(5))
+            _historyEntry(
+              entry.key,
+              entry.value == null
+                  ? '—'
+                  : '${_c('since')} ${dateFormat.format(entry.value!)}',
+            ),
+          if (last != null) ...[
+            const Divider(height: 20),
+            _note(
+              [
+                if (lastDate != null)
+                  '${_c('lastVisit')} · ${dateFormat.format(lastDate)}',
+                if (last.advice.isNotEmpty)
+                  last.advice
+                else if (last.complaints.isNotEmpty)
+                  last.complaints,
+              ].join('\n'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _medicationPanel(BuildContext context, DateFormat dateFormat) {
+    final current = widget.initialPrescription?.id;
+    final last = widget.history.where((v) => v.id != current).firstOrNull;
+    final medicines =
+        last?.medicines.where((m) => !m.isEmpty).toList() ?? const [];
+    return ClinicalCard(
+      title: _c('currentMedication'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (medicines.isEmpty) _note(_c('noMedication')),
+          for (final m in medicines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                [m.name, if (m.frequency.isNotEmpty) m.frequency].join(' · '),
+                style: const TextStyle(color: AppColors.ink, fontSize: 12),
+              ),
+            ),
+          if (medicines.isNotEmpty)
+            _note(
+              '${_c('fromLastVisit')} · ${dateFormat.format(last!.visitDate ?? last.createdAt ?? DateTime.now())}',
+            ),
+        ],
       ),
     );
   }
@@ -1234,7 +1394,12 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
   }) {
     return TextFormField(
       controller: controller,
-      decoration: InputDecoration(labelText: label, helperText: helperText),
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helperText,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        alignLabelWithHint: maxLines > 1,
+      ),
       keyboardType: keyboardType,
       maxLines: maxLines,
       validator:
@@ -1530,31 +1695,6 @@ class _Section extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(icon),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ClinicalCard(title: title, child: child);
 }

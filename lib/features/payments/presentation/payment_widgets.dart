@@ -217,7 +217,25 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
     }
   }
 
-  Future<void> _choose(BillingPlan plan) => _act(() async {
+  Future<void> _choose(BillingPlan plan) async {
+    final sub = _lastSub;
+    final current = _lastPlans.where((p) => _isCurrent(p, sub)).firstOrNull;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PlanReviewDialog(
+        current: current,
+        selected: plan,
+        price: _price(plan),
+        t: _t,
+      ),
+    );
+    if (go == true) await _start(plan);
+  }
+
+  ClinicSubscription? _lastSub;
+  List<BillingPlan> _lastPlans = const [];
+
+  Future<void> _start(BillingPlan plan) => _act(() async {
     final url = await _repo.startPlan(plan.code);
     await openPaymentPage(url, opener: widget.opener);
     if (mounted) setState(() => _message = _t('finishCheckout'));
@@ -258,8 +276,46 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         _t(label).replaceAll('{count}', '${p.limits[key]}'),
   ];
 
-  String _price(BillingPlan p) =>
-      '${formatPaise(p.amountPaise)} / ${_t(p.interval == 'yearly' ? 'perYear' : 'perMonth')}';
+  String _price(BillingPlan p) {
+    final rupee = NumberFormat.simpleCurrency(
+      name: 'INR',
+      decimalDigits: p.amountPaise % 100 == 0 ? 0 : 2,
+    ).format(rupees(p.amountPaise));
+    if (p.isFree) return rupee;
+    return '$rupee / ${_t(p.interval == 'yearly' ? 'perYear' : 'perMonth')}';
+  }
+
+  late final Stream<int> _usage = _repo.usage();
+  late final Stream<List<PlanPayment>> _payments = _repo.planPayments();
+  String _interval = 'monthly';
+
+  bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) {
+    final paidActive = sub?.active == true;
+    if (plan.isFree) return !paidActive;
+    return paidActive && sub!.planCode == plan.code && !sub.cancelAtCycleEnd;
+  }
+
+  String _stateLine(ClinicSubscription? sub, List<BillingPlan> plans) {
+    final until = sub?.currentEnd == null
+        ? ''
+        : DateFormat.yMMMd().format(sub!.currentEnd!);
+    if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
+      if (plans.any((p) => p.isFree)) return _t('onFreePlan');
+      return sub == null || sub.status.isEmpty
+          ? _t('noPlan')
+          : '${sub.planName}: ${_t('planEnded')}';
+    }
+    if (sub.awaitingCheckout) {
+      return '${sub.planName}: ${_t('checkoutPending')}';
+    }
+    if (sub.cancelAtCycleEnd) return '${sub.planName}: ${_t('endsOn')} $until';
+    if (sub.status == 'pending') {
+      return '${sub.planName}: ${_t('renewalFailed')}';
+    }
+    return until.isEmpty
+        ? '${sub.planName}: ${_t('planActive')}'
+        : '${sub.planName}: ${_t('renewsOn')} $until';
+  }
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<BillingPlan>>(
@@ -268,37 +324,39 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       stream: _subscription,
       builder: (context, subSnap) {
         final sub = subSnap.data;
-        final until = sub?.currentEnd == null
-            ? ''
-            : DateFormat.yMMMd().format(sub!.currentEnd!);
-        final String state;
-        if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
-          final onFree = (plansSnap.data ?? const <BillingPlan>[]).any(
-            (p) => p.isFree,
-          );
-          state = onFree
-              ? _t('onFreePlan')
-              : sub == null || sub.status.isEmpty
-              ? _t('noPlan')
-              : '${sub.planName}: ${_t('planEnded')}';
-        } else if (sub.awaitingCheckout) {
-          state = '${sub.planName}: ${_t('checkoutPending')}';
-        } else if (sub.cancelAtCycleEnd) {
-          state = '${sub.planName}: ${_t('endsOn')} $until';
-        } else if (sub.status == 'pending') {
-          state = '${sub.planName}: ${_t('renewalFailed')}';
-        } else {
-          state = until.isEmpty
-              ? '${sub.planName}: ${_t('planActive')}'
-              : '${sub.planName}: ${_t('renewsOn')} $until';
-        }
+        _lastSub = sub;
+        final plans = plansSnap.data ?? const <BillingPlan>[];
+        _lastPlans = plans;
         final canChoose = sub == null || !sub.active || sub.cancelAtCycleEnd;
+        final hasYearly = plans.any((p) => p.interval == 'yearly');
+        final hasMonthly = plans.any(
+          (p) => !p.isFree && p.interval != 'yearly',
+        );
+        final interval = hasYearly && hasMonthly
+            ? _interval
+            : (hasYearly ? 'yearly' : 'monthly');
+        final shown = [
+          for (final p in plans)
+            if (p.isFree || (p.interval == 'yearly') == (interval == 'yearly'))
+              p,
+        ];
+        final current = plans.where((p) => _isCurrent(p, sub)).firstOrNull;
+        final recordLimit = current?.limits['clinical_records_per_month'];
+        final theme = Theme.of(context);
         return AppSection(
           title: _t('planTitle'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(state, style: Theme.of(context).textTheme.titleMedium),
+              Text(_stateLine(sub, plans), style: theme.textTheme.titleMedium),
+              if (sub != null && sub.active && !sub.cancelAtCycleEnd)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _busy ? null : _cancel,
+                    child: Text(_t('cancelPlan')),
+                  ),
+                ),
               if (sub != null &&
                   sub.awaitingCheckout &&
                   sub.checkoutUrl.isNotEmpty)
@@ -310,52 +368,96 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                     child: Text(_t('openCheckout')),
                   ),
                 ),
-              const SizedBox(height: AppSpacing.sm),
-              Builder(
-                builder: (context) {
-                  final plans = plansSnap.data ?? const <BillingPlan>[];
-                  if (plans.isEmpty) return Text(_t('noPlansYet'));
-                  return Column(
-                    children: [
-                      for (final plan in plans)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(plan.name),
-                          subtitle: Text(
-                            [
-                              plan.isFree ? _t('freePrice') : _price(plan),
-                              ..._limits(plan),
-                              if (plan.features['ai_drafts'] == true)
-                                _t('includesAiDrafts'),
-                            ].join(' · '),
-                          ),
-                          trailing: plan.isFree
-                              ? (sub?.active == true
-                                    ? null
-                                    : Text(_t('currentPlan')))
-                              : sub?.active == true &&
-                                    sub!.planCode == plan.code &&
-                                    !sub.cancelAtCycleEnd
-                              ? Text(_t('currentPlan'))
-                              : FilledButton(
-                                  onPressed: _busy || !canChoose
-                                      ? null
-                                      : () => _choose(plan),
-                                  child: Text(_t('choosePlan')),
-                                ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              if (sub != null && sub.active && !sub.cancelAtCycleEnd)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: _busy ? null : _cancel,
-                    child: Text(_t('cancelPlan')),
+              if (recordLimit != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                StreamBuilder<int>(
+                  stream: _usage,
+                  builder: (context, snap) => _UsageCard(
+                    used: snap.data ?? 0,
+                    limit: recordLimit,
+                    t: _t,
                   ),
                 ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              if (plans.isEmpty)
+                Text(_t('noPlansYet'))
+              else ...[
+                if (hasYearly && hasMonthly)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: 'monthly',
+                            label: Text(_t('monthly')),
+                          ),
+                          ButtonSegment(
+                            value: 'yearly',
+                            label: Text(_t('yearly')),
+                          ),
+                        ],
+                        selected: {interval},
+                        onSelectionChanged: (v) =>
+                            setState(() => _interval = v.first),
+                      ),
+                    ),
+                  ),
+                ResponsiveGrid(
+                  minimumItemWidth: 260,
+                  children: [
+                    for (final plan in shown)
+                      _PlanCard(
+                        plan: plan,
+                        price: _price(plan),
+                        details: [
+                          ..._limits(plan),
+                          if (plan.features['ai_drafts'] == true)
+                            _t('includesAiDrafts'),
+                        ].join(' · '),
+                        badge: plan.interval == 'yearly' && !plan.isFree
+                            ? _t('yearlySaving')
+                            : null,
+                        current: _isCurrent(plan, sub),
+                        currentLabel: _t('currentPlan'),
+                        action: plan.isFree || _isCurrent(plan, sub)
+                            ? null
+                            : FilledButton(
+                                onPressed: _busy || !canChoose
+                                    ? null
+                                    : () => _choose(plan),
+                                child: Text(_t('choosePlan')),
+                              ),
+                      ),
+                    _PlanCard(
+                      name: _t('network'),
+                      price: _t('custom'),
+                      details: _t('networkBody'),
+                      action: OutlinedButton(
+                        onPressed: () =>
+                            launchUrl(Uri.parse('mailto:inquiry@orbyteza.com')),
+                        child: Text(_t('talkToSales')),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(_t('pricesBeforeTax'), style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.lg),
+                _PlanComparison(plans: shown, t: _t),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              StreamBuilder<List<PlanPayment>>(
+                stream: _payments,
+                builder: (context, snap) => _PlanPayments(
+                  payments: snap.data ?? const [],
+                  planNames: {for (final p in plans) p.code: p.name},
+                  t: _t,
+                ),
+              ),
               if (_message.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -367,6 +469,503 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       },
     ),
   );
+}
+
+/// Figma 52: subscription payments, separate from patient bills.
+class _PlanPayments extends StatelessWidget {
+  const _PlanPayments({
+    required this.payments,
+    required this.planNames,
+    required this.t,
+  });
+  final List<PlanPayment> payments;
+  final Map<String, String> planNames;
+  final String Function(String) t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final head = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      letterSpacing: 0.4,
+    );
+    final cell = theme.textTheme.bodySmall?.copyWith(color: AppColors.ink);
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      child: child,
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('planPaymentsTitle'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (payments.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.soft,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Text(
+                t('noPlanPayments'),
+                style: theme.textTheme.bodySmall,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: box.maxWidth < 480 ? 480 : box.maxWidth,
+                  ),
+                  child: Table(
+                    defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                    border: const TableBorder(
+                      horizontalInside: BorderSide(color: AppColors.softLine),
+                    ),
+                    children: [
+                      TableRow(
+                        decoration: const BoxDecoration(
+                          color: AppColors.canvas,
+                        ),
+                        children: [
+                          for (final k in const [
+                            'paidOn',
+                            'plan',
+                            'amount',
+                            'method',
+                            'status',
+                          ])
+                            pad(Text(t(k).toUpperCase(), style: head)),
+                        ],
+                      ),
+                      for (final p in payments)
+                        TableRow(
+                          children: [
+                            pad(
+                              Text(
+                                p.receivedAt == null
+                                    ? '—'
+                                    : DateFormat.yMMMd().format(p.receivedAt!),
+                                style: cell,
+                              ),
+                            ),
+                            pad(
+                              Text(
+                                planNames[p.planCode] ?? p.planCode,
+                                style: cell,
+                              ),
+                            ),
+                            pad(Text(formatPaise(p.amountPaise), style: cell)),
+                            pad(
+                              Text(
+                                p.method.isEmpty ? '—' : p.method.toUpperCase(),
+                                style: cell,
+                              ),
+                            ),
+                            pad(
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: AppStatusPill(t('billPaid')),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(t('planPaymentsNote'), style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// Figma 51: review the plan change before the Razorpay checkout opens.
+class _PlanReviewDialog extends StatelessWidget {
+  const _PlanReviewDialog({
+    required this.current,
+    required this.selected,
+    required this.price,
+    required this.t,
+  });
+  final BillingPlan? current;
+  final BillingPlan selected;
+  final String price;
+  final String Function(String) t;
+
+  String _limit(BillingPlan? p, String key) =>
+      p == null ? '—' : p.limits[key]?.toString() ?? t('unlimited');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final head = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      letterSpacing: 0.4,
+    );
+    final cell = theme.textTheme.bodySmall?.copyWith(color: AppColors.ink);
+    final rows = <(String, String, String)>[
+      for (final (key, label) in const [
+        ('clinical_records_per_month', 'clinicalRecords'),
+        ('doctors', 'doctors'),
+        ('staff', 'staffAccounts'),
+        ('locations', 'locations'),
+      ])
+        (t(label), _limit(current, key), _limit(selected, key)),
+      (
+        t('aiAssistance'),
+        current?.features['ai_drafts'] == true
+            ? t('included')
+            : t('notIncluded'),
+        selected.features['ai_drafts'] == true
+            ? t('included')
+            : t('notIncluded'),
+      ),
+    ];
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: child,
+    );
+    return AlertDialog(
+      title: Text(t('reviewPlanTitle').replaceAll('{plan}', selected.name)),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Table(
+                defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                columnWidths: const {0: IntrinsicColumnWidth(flex: 2)},
+                border: const TableBorder(
+                  horizontalInside: BorderSide(color: AppColors.softLine),
+                ),
+                children: [
+                  TableRow(
+                    decoration: const BoxDecoration(color: AppColors.canvas),
+                    children: [
+                      pad(Text(t('feature').toUpperCase(), style: head)),
+                      pad(
+                        Text(
+                          '${current?.name ?? '—'} · ${t('currentShort')}'
+                              .toUpperCase(),
+                          style: head,
+                        ),
+                      ),
+                      pad(
+                        Text(
+                          '${selected.name} · ${t('selectedShort')}'
+                              .toUpperCase(),
+                          style: head,
+                        ),
+                      ),
+                    ],
+                  ),
+                  for (final (label, a, b) in rows)
+                    TableRow(
+                      children: [
+                        pad(Text(label, style: cell)),
+                        pad(Text(a, style: cell)),
+                        pad(Text(b, style: cell)),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: _panel(color: AppColors.soft),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(t('subtotal'), style: cell)),
+                        Text(
+                          price,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(t('reviewTaxNote'), style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(t('stayOnCurrent')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(t('continueToPayment')),
+        ),
+      ],
+    );
+  }
+}
+
+BoxDecoration _panel({Color color = AppColors.surface}) => BoxDecoration(
+  color: color,
+  borderRadius: BorderRadius.circular(AppRadius.lg),
+  border: Border.all(color: AppColors.line),
+);
+
+/// Figma 24: "This month's clinical records" with a slim progress bar.
+class _UsageCard extends StatelessWidget {
+  const _UsageCard({required this.used, required this.limit, required this.t});
+  final int used, limit;
+  final String Function(String) t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reached = used >= limit;
+    final remaining = (limit - used).clamp(0, limit);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('usageTitle'),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Text(
+                '$used / $limit',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              AppStatusPill(
+                reached
+                    ? t('limitReachedTitle')
+                    : t('remaining').replaceAll('{count}', '$remaining'),
+                tone: reached ? AppStatusTone.warning : AppStatusTone.positive,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: limit == 0 ? 1 : (used / limit).clamp(0, 1).toDouble(),
+              minHeight: 6,
+              backgroundColor: AppColors.soft,
+              color: reached ? AppColors.warning : AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            reached ? t('limitReachedBody') : t('usageNote'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One plan as a Figma pricing card.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    this.plan,
+    this.name,
+    required this.price,
+    required this.details,
+    this.badge,
+    this.current = false,
+    this.currentLabel = '',
+    this.action,
+  });
+  final BillingPlan? plan;
+  final String? name;
+  final String price, details, currentLabel;
+  final String? badge;
+  final bool current;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(color: current ? AppColors.soft : AppColors.surface),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            plan?.name ?? name ?? '',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (badge != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppStatusPill(badge!),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            price,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(details, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.md),
+          if (current)
+            OutlinedButton(onPressed: null, child: Text(currentLabel))
+          else
+            ?action,
+        ],
+      ),
+    );
+  }
+}
+
+/// Figma 24: "What each plan includes".
+class _PlanComparison extends StatelessWidget {
+  const _PlanComparison({required this.plans, required this.t});
+  final List<BillingPlan> plans;
+  final String Function(String) t;
+
+  String _limit(BillingPlan p, String key) =>
+      p.limits[key]?.toString() ?? t('unlimited');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final head = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      letterSpacing: 0.4,
+    );
+    final cell = theme.textTheme.bodySmall?.copyWith(color: AppColors.ink);
+    final rows = <(String, List<String>, String)>[
+      (
+        t('clinicalRecords'),
+        [for (final p in plans) _limit(p, 'clinical_records_per_month')],
+        t('custom'),
+      ),
+      (
+        t('doctors'),
+        [for (final p in plans) _limit(p, 'doctors')],
+        t('negotiated'),
+      ),
+      (
+        t('staffAccounts'),
+        [for (final p in plans) _limit(p, 'staff')],
+        t('negotiated'),
+      ),
+      (
+        t('locations'),
+        [for (final p in plans) _limit(p, 'locations')],
+        t('negotiated'),
+      ),
+      (
+        t('aiAssistance'),
+        [
+          for (final p in plans)
+            p.features['ai_drafts'] == true ? t('included') : t('notIncluded'),
+        ],
+        t('included'),
+      ),
+    ];
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 10,
+      ),
+      child: child,
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('includesTitle'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: box.maxWidth < 560 ? 560 : box.maxWidth,
+                ),
+                child: Table(
+                  defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                  columnWidths: const {0: IntrinsicColumnWidth(flex: 2)},
+                  border: const TableBorder(
+                    horizontalInside: BorderSide(color: AppColors.softLine),
+                  ),
+                  children: [
+                    TableRow(
+                      decoration: const BoxDecoration(color: AppColors.canvas),
+                      children: [
+                        pad(Text(t('feature').toUpperCase(), style: head)),
+                        for (final p in plans)
+                          pad(Text(p.name.toUpperCase(), style: head)),
+                        pad(Text(t('network').toUpperCase(), style: head)),
+                      ],
+                    ),
+                    for (final (label, values, network) in rows)
+                      TableRow(
+                        children: [
+                          pad(Text(label, style: cell)),
+                          for (final v in values) pad(Text(v, style: cell)),
+                          pad(Text(network, style: cell)),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Patients: their own invoices at this clinic, with "Pay" for any balance.
@@ -428,49 +1027,720 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
     }
   }
 
+  String? _selectedId;
+
   @override
   Widget build(BuildContext context) {
     String t(String key) => paymentText(context, key);
+    String money(double value) => formatPaise((value * 100).round());
     return StreamBuilder<List<ClinicInvoice>>(
       stream: _invoices,
       builder: (context, snapshot) {
         final invoices = snapshot.data ?? const <ClinicInvoice>[];
-        return AppSection(
-          title: t('myBills'),
+        final unpaid = invoices.where((i) => i.balance >= 1).toList();
+        final year = DateTime.now().year;
+        final paidThisYear = invoices
+            .where((i) => i.issuedAt.year == year)
+            .fold<double>(0, (sum, i) => sum + i.amountPaid);
+        ClinicInvoice? selected;
+        for (final i in invoices) {
+          if (i.id == _selectedId) selected = i;
+        }
+        selected ??= unpaid.firstOrNull ?? invoices.firstOrNull;
+        final summary = ResponsiveGrid(
+          minimumItemWidth: 240,
+          children: [
+            _BillTotalCard(
+              label: t('outstanding'),
+              value: money(unpaid.fold<double>(0, (s, i) => s + i.balance)),
+              badge: t('unpaidCount').replaceAll('{count}', '${unpaid.length}'),
+              tone: unpaid.isEmpty
+                  ? AppStatusTone.positive
+                  : AppStatusTone.warning,
+            ),
+            _BillTotalCard(
+              label: t('paidThisYear'),
+              value: money(paidThisYear),
+              tone: AppStatusTone.positive,
+            ),
+          ],
+        );
+        final history = _BillHistory(
+          invoices: invoices,
+          selectedId: selected?.id,
+          busyId: _busyId,
+          money: money,
+          onSelect: (i) => setState(() => _selectedId = i.id),
+          onPay: _pay,
+        );
+        final detail = selected == null
+            ? null
+            : _BillDetail(invoice: selected, money: money);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900;
+            final main = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                summary,
+                const SizedBox(height: AppSpacing.md),
+                history,
+                if (_message.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(_message),
+                  ),
+              ],
+            );
+            if (detail == null) return main;
+            if (!wide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  main,
+                  const SizedBox(height: AppSpacing.md),
+                  detail,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: main),
+                const SizedBox(width: AppSpacing.md),
+                SizedBox(width: 320, child: detail),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+BoxDecoration _billPanel() => BoxDecoration(
+  color: AppColors.surface,
+  borderRadius: BorderRadius.circular(AppRadius.lg),
+  border: Border.all(color: AppColors.line),
+);
+
+class _BillTotalCard extends StatelessWidget {
+  const _BillTotalCard({
+    required this.label,
+    required this.value,
+    required this.tone,
+    this.badge,
+  });
+  final String label, value;
+  final String? badge;
+  final AppStatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _billPanel(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: text.labelSmall?.copyWith(color: AppColors.inkMuted),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  value,
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (badge != null) AppStatusPill(badge!, tone: tone),
+        ],
+      ),
+    );
+  }
+}
+
+class _BillHistory extends StatelessWidget {
+  const _BillHistory({
+    required this.invoices,
+    required this.selectedId,
+    required this.busyId,
+    required this.money,
+    required this.onSelect,
+    required this.onPay,
+  });
+  final List<ClinicInvoice> invoices;
+  final String? selectedId, busyId;
+  final String Function(double) money;
+  final ValueChanged<ClinicInvoice> onSelect, onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    final muted = text.labelSmall?.copyWith(color: AppColors.inkMuted);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _billPanel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('myBills'),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (invoices.isEmpty)
+            Text(t('noBills'))
+          else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 6,
+              ),
+              color: AppColors.canvas,
+              child: Row(
+                children: [
+                  Expanded(flex: 3, child: Text(t('billDate'), style: muted)),
+                  Expanded(flex: 2, child: Text(t('status'), style: muted)),
+                  Expanded(flex: 2, child: Text(t('amount'), style: muted)),
+                  const SizedBox(width: 110),
+                ],
+              ),
+            ),
+            for (final invoice in invoices)
+              InkWell(
+                onTap: () => onSelect(invoice),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: invoice.id == selectedId ? AppColors.soft : null,
+                    border: const Border(
+                      bottom: BorderSide(color: AppColors.line),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          DateFormat.yMMMd(locale).format(invoice.issuedAt),
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _BillStatusPill(invoice: invoice),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          money(invoice.total),
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 110,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: invoice.balance >= 1
+                              ? OutlinedButton(
+                                  onPressed: busyId == null
+                                      ? () => onPay(invoice)
+                                      : null,
+                                  child: Text(t('payNow')),
+                                )
+                              : TextButton(
+                                  onPressed: () => onSelect(invoice),
+                                  child: Text(t('viewBill')),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BillStatusPill extends StatelessWidget {
+  const _BillStatusPill({required this.invoice});
+  final ClinicInvoice invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    if (invoice.balance < 1) {
+      return AppStatusPill(t('billPaid'), tone: AppStatusTone.positive);
+    }
+    return AppStatusPill(
+      t(invoice.amountPaid > 0 ? 'partPaid' : 'unpaid'),
+      tone: AppStatusTone.warning,
+    );
+  }
+}
+
+class _BillDetail extends StatelessWidget {
+  const _BillDetail({required this.invoice, required this.money});
+  final ClinicInvoice invoice;
+  final String Function(double) money;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    Widget line(String label, String value, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style ?? text.bodySmall)),
+          Text(value, style: style ?? text.bodySmall),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _billPanel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('selectedBill'),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              _BillStatusPill(invoice: invoice),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppDetail(
+            label: t('billDate'),
+            value: DateFormat.yMMMd(locale).format(invoice.issuedAt),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t('lineItems').toUpperCase(),
+            style: text.labelSmall?.copyWith(color: AppColors.inkMuted),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (final item in invoice.lines)
+            Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.description.isEmpty ? item.type : item.description,
+                      style: text.bodySmall,
+                    ),
+                  ),
+                  Text(money(item.amount), style: text.bodySmall),
+                ],
+              ),
+            ),
+          const Divider(color: AppColors.line),
+          line(
+            t('total'),
+            money(invoice.total),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (invoice.amountPaid > 0)
+            line(t('amountPaid'), money(invoice.amountPaid)),
+          if (invoice.balance >= 1)
+            line(
+              t('balanceDue'),
+              money(invoice.balance),
+              style: text.titleSmall?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Figma 44 "Payment verification and receipt": staff record money the
+/// clinic received outside Uvilo (cash, UPI, card or bank), after checking
+/// it, then see a receipt summary. Online payments are recorded by the
+/// Razorpay webhook instead, never here.
+Future<void> showRecordPaymentDialog(
+  BuildContext context, {
+  required ClinicInvoice invoice,
+  required Future<void> Function(ClinicInvoice updated) save,
+  String recordedBy = '',
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _RecordPaymentDialog(
+    invoice: invoice,
+    save: save,
+    recordedBy: recordedBy,
+  ),
+);
+
+class _RecordPaymentDialog extends StatefulWidget {
+  const _RecordPaymentDialog({
+    required this.invoice,
+    required this.save,
+    required this.recordedBy,
+  });
+  final ClinicInvoice invoice;
+  final Future<void> Function(ClinicInvoice updated) save;
+  final String recordedBy;
+
+  @override
+  State<_RecordPaymentDialog> createState() => _RecordPaymentDialogState();
+}
+
+enum _RecordStep { enter, confirm, receipt }
+
+class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
+  static const methods = ['cash', 'upi', 'card', 'bank'];
+  late final _amount = TextEditingController(
+    text: widget.invoice.balance.toStringAsFixed(
+      widget.invoice.balance.truncateToDouble() == widget.invoice.balance
+          ? 0
+          : 2,
+    ),
+  );
+  final _reference = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  String _method = 'cash';
+  bool _checkedReceipt = false;
+  bool _checkedNoDuplicate = false;
+  _RecordStep _step = _RecordStep.enter;
+  bool _saving = false;
+  String _error = '';
+  DateTime? _recordedAt;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  double get _value => double.tryParse(_amount.text.trim()) ?? 0;
+
+  String _money(double v) => formatPaise((v * 100).round());
+
+  void _review() {
+    if (!_form.currentState!.validate()) return;
+    if (!_checkedReceipt || !_checkedNoDuplicate) {
+      setState(() => _error = paymentText(context, 'recordTickBoth'));
+      return;
+    }
+    setState(() {
+      _error = '';
+      _step = _RecordStep.confirm;
+    });
+  }
+
+  Future<void> _confirm() async {
+    final i = widget.invoice;
+    final paid = i.amountPaid + _value;
+    final now = DateTime.now();
+    final line = [
+      'Received ${_money(_value)}',
+      _method.toUpperCase(),
+      if (_reference.text.trim().isNotEmpty) 'ref ${_reference.text.trim()}',
+      DateFormat('d MMM y HH:mm').format(now),
+      if (widget.recordedBy.isNotEmpty) 'by ${widget.recordedBy}',
+    ].join(' · ');
+    final updated = ClinicInvoice(
+      id: i.id,
+      patientId: i.patientId,
+      patientName: i.patientName,
+      lines: i.lines,
+      issuedAt: i.issuedAt,
+      amountPaid: paid,
+      status: paid >= i.total
+          ? InvoiceStatus.paid
+          : paid > 0
+          ? InvoiceStatus.partiallyPaid
+          : InvoiceStatus.unpaid,
+      paymentMethod: _method,
+      notes: [if (i.notes.trim().isNotEmpty) i.notes.trim(), line].join('\n'),
+    );
+    setState(() => _saving = true);
+    try {
+      await widget.save(updated);
+      if (!mounted) return;
+      setState(() {
+        _recordedAt = now;
+        _step = _RecordStep.receipt;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = paymentText(context, 'recordFailed'));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => paymentText(context, key);
+    final text = Theme.of(context).textTheme;
+    final i = widget.invoice;
+    final locale = Localizations.localeOf(context).toString();
+    Widget summary() => Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            i.patientName,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          Text(
+            DateFormat.yMMMd(locale).add_jm().format(i.issuedAt),
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (final line in i.lines)
+            Row(
+              children: [
+                Expanded(child: Text(line.description, style: text.bodySmall)),
+                Text(_money(line.amount), style: text.bodySmall),
+              ],
+            ),
+          const Divider(color: AppColors.line),
+          Row(
+            children: [
+              Expanded(child: Text(t('total'), style: text.bodyMedium)),
+              Text(_money(i.total), style: text.bodyMedium),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('balanceDue'),
+                  style: text.bodyMedium?.copyWith(color: AppColors.primary),
+                ),
+              ),
+              Text(
+                _money(i.balance),
+                style: text.bodyMedium?.copyWith(color: AppColors.primary),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    final Widget body;
+    final List<Widget> actions;
+    switch (_step) {
+      case _RecordStep.enter:
+        body = Form(
+          key: _form,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (invoices.isEmpty) Text(t('noBills')),
-              for (final invoice in invoices)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    '${DateFormat.yMMMd().format(invoice.issuedAt)} · '
-                    '${formatPaise((invoice.total * 100).round())}',
-                  ),
-                  subtitle: Text(
-                    invoice.balance <= 0
-                        ? t('billPaid')
-                        : '${t('balanceDue')}: ${formatPaise((invoice.balance * 100).round())}',
-                  ),
-                  trailing: invoice.balance >= 1
-                      ? FilledButton(
-                          onPressed: _busyId == null
-                              ? () => _pay(invoice)
-                              : null,
-                          child: Text(t('payNow')),
-                        )
-                      : const Icon(Icons.check_circle_outline),
+              summary(),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              if (_message.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(_message),
+                decoration: InputDecoration(
+                  labelText: t('recordAmount'),
+                  prefixText: '₹ ',
                 ),
+                validator: (_) => _value <= 0 || _value > i.balance + 0.001
+                    ? t(
+                        'recordAmountRule',
+                      ).replaceAll('{max}', _money(i.balance))
+                    : null,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<String>(
+                initialValue: _method,
+                decoration: InputDecoration(labelText: t('method')),
+                items: [
+                  for (final m in methods)
+                    DropdownMenuItem(value: m, child: Text(t('method_$m'))),
+                ],
+                onChanged: (v) => setState(() => _method = v ?? _method),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                controller: _reference,
+                decoration: InputDecoration(
+                  labelText: t('recordReference'),
+                  helperText: t('recordReferenceHelp'),
+                ),
+                validator: (v) => _method != 'cash' && (v ?? '').trim().isEmpty
+                    ? t('recordReferenceNeeded')
+                    : null,
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _checkedReceipt,
+                onChanged: (v) => setState(() => _checkedReceipt = v ?? false),
+                title: Text(t('recordCheckReceived'), style: text.bodySmall),
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _checkedNoDuplicate,
+                onChanged: (v) =>
+                    setState(() => _checkedNoDuplicate = v ?? false),
+                title: Text(t('recordCheckNoDuplicate'), style: text.bodySmall),
+              ),
             ],
           ),
         );
-      },
+        actions = [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t('close')),
+          ),
+          FilledButton(onPressed: _review, child: Text(t('recordReview'))),
+        ];
+      case _RecordStep.confirm:
+        body = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t('recordConfirmTitle').replaceAll('{amount}', _money(_value)),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppDetail(
+              label: t('method'),
+              value: [
+                t('method_$_method'),
+                if (_reference.text.trim().isNotEmpty) _reference.text.trim(),
+              ].join(' · '),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(t('recordConfirmBody'), style: text.bodySmall),
+          ],
+        );
+        actions = [
+          TextButton(
+            onPressed: _saving
+                ? null
+                : () => setState(() => _step = _RecordStep.enter),
+            child: Text(t('recordBack')),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _confirm,
+            child: Text(t('recordConfirm')),
+          ),
+        ];
+      case _RecordStep.receipt:
+        final paid = i.amountPaid + _value;
+        body = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppStatusPill(t('recordDone'), tone: AppStatusTone.positive),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              t('recordReceiptTitle').replaceAll('{amount}', _money(_value)),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppDetail(label: t('patient'), value: i.patientName),
+            const SizedBox(height: AppSpacing.xs),
+            AppDetail(
+              label: t('recordReceivedDue'),
+              value:
+                  '${_money(paid)} · ${_money((i.total - paid).clamp(0, double.infinity))}',
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppDetail(
+              label: t('method'),
+              value: [
+                t('method_$_method'),
+                if (_reference.text.trim().isNotEmpty) _reference.text.trim(),
+              ].join(' · '),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppDetail(
+              label: t('recordRecordedAt'),
+              value: [
+                if (widget.recordedBy.isNotEmpty) widget.recordedBy,
+                DateFormat.yMMMd(locale).add_jm().format(_recordedAt!),
+              ].join(' · '),
+            ),
+          ],
+        );
+        actions = [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t('close')),
+          ),
+        ];
+    }
+    return AlertDialog(
+      title: Text(t('recordTitle')),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              body,
+              if (_error.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _error,
+                  style: text.bodySmall?.copyWith(color: AppColors.danger),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: actions,
     );
   }
 }

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
 import '../../../../features/front_desk/presentation/front_desk_overview.dart';
+import '../../../../features/doctor/presentation/doctor_my_day.dart';
+import '../../../../core/auth/clinic_auth.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
@@ -19,8 +21,13 @@ import 'practice_analytics.dart';
 /// Subscriptions follow the active role/module grants. Dashboard-only users
 /// never query collections that their role cannot read.
 class PracticeDashboard extends StatefulWidget {
-  const PracticeDashboard({super.key, required this.onOpen});
+  const PracticeDashboard({
+    super.key,
+    required this.onOpen,
+    this.onStartConsultation,
+  });
   final ValueChanged<AppFeature> onOpen;
+  final ValueChanged<AppointmentModel>? onStartConsultation;
   @override
   State<PracticeDashboard> createState() => _PracticeDashboardState();
 }
@@ -130,6 +137,27 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         onOpen: widget.onOpen,
         clinic: _clinic!,
         displayName: session.displayName,
+        unavailable: _errors.union(_pending),
+      );
+    }
+    if (session.roles.contains(AppRole.doctor)) {
+      if (_clinic == null || _clinic!.id != session.activeClinicId) {
+        return Center(
+          child: _errors.contains('clinic')
+              ? Text(RevampLabels.of(context).text('loadError'))
+              : const CircularProgressIndicator(),
+        );
+      }
+      return DoctorMyDay(
+        appointments: _appointments,
+        clinic: _clinic!,
+        available: AppFeature.values.where(session.can).toSet(),
+        onOpen: widget.onOpen,
+        doctorId: ClinicAuth.instance.currentUser?.uid ?? '',
+        displayName: session.displayName,
+        onStartConsultation: session.can(AppFeature.createPrescription)
+            ? widget.onStartConsultation
+            : null,
         unavailable: _errors.union(_pending),
       );
     }

@@ -163,7 +163,13 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                   onSelect: _busy ? null : select,
                   actions: (a) => TextButton(
                     onPressed: _busy ? null : () => select(a),
-                    child: Text(d('viewArrival')),
+                    child: Text(
+                      "${d('viewArrival')} →",
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
             ],

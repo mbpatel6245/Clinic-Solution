@@ -34,22 +34,32 @@ class AppPage extends StatelessWidget {
   );
 }
 
+/// Figma "Panel": white, 1px line border, 12 radius, 24 padding, 16/600 title.
 class AppSection extends StatelessWidget {
   const AppSection({
     super.key,
     required this.child,
     this.title,
     this.trailing,
-    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.tone = AppPanelTone.plain,
   });
 
   final String? title;
   final Widget? trailing;
   final Widget child;
   final EdgeInsets padding;
+  final AppPanelTone tone;
 
   @override
   Widget build(BuildContext context) => Card(
+    color: tone == AppPanelTone.highlight ? AppColors.soft : null,
+    shape: tone == AppPanelTone.highlight
+        ? const RoundedRectangleBorder(
+            side: BorderSide(color: AppColors.softLine),
+            borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+          )
+        : null,
     child: Padding(
       padding: padding,
       child: Column(
@@ -62,13 +72,17 @@ class AppSection extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title!,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ?trailing,
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 18),
           ],
           child,
         ],
@@ -77,66 +91,191 @@ class AppSection extends StatelessWidget {
   );
 }
 
+enum AppPanelTone { plain, highlight }
+
+/// Figma "Page heading": 30/600 title, 13 muted introduction, optional action.
+class AppPageHeading extends StatelessWidget {
+  const AppPageHeading({
+    super.key,
+    required this.title,
+    this.introduction,
+    this.actions = const [],
+  });
+
+  final String title;
+  final String? introduction;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.compact;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: AppColors.ink,
+            fontSize: compact ? 24 : 30,
+            fontWeight: FontWeight.w600,
+            height: 1.3,
+          ),
+        ),
+        if (introduction != null && introduction!.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            introduction!,
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: 13,
+              height: 1.6,
+            ),
+          ),
+        ],
+      ],
+    );
+    if (actions.isEmpty) return text;
+    return Wrap(
+      spacing: AppSpacing.lg,
+      runSpacing: AppSpacing.md,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: text,
+        ),
+        Wrap(spacing: 8, runSpacing: 8, children: actions),
+      ],
+    );
+  }
+}
+
+enum AppStatusTone { positive, info, warning, danger, neutral }
+
+/// Figma "Status" pill: 11/500 text, 5 radius, tinted background.
+class AppStatusPill extends StatelessWidget {
+  const AppStatusPill(
+    this.label, {
+    super.key,
+    this.tone = AppStatusTone.positive,
+  });
+
+  final String label;
+  final AppStatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = switch (tone) {
+      AppStatusTone.positive => (AppColors.soft, AppColors.primary),
+      AppStatusTone.info => (AppColors.infoSoft, AppColors.info),
+      AppStatusTone.warning => (AppColors.warningSoft, AppColors.warning),
+      AppStatusTone.danger => (AppColors.dangerSoft, AppColors.danger),
+      AppStatusTone.neutral => (AppColors.canvas, AppColors.inkMuted),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: foreground,
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Figma "Detail": 10 uppercase muted label above a 13/500 value.
+class AppDetail extends StatelessWidget {
+  const AppDetail({super.key, required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label.toUpperCase(),
+        style: const TextStyle(color: AppColors.inkMuted, fontSize: 10),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        value,
+        style: const TextStyle(
+          color: AppColors.ink,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          height: 1.5,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Figma "Metric": 12 muted label, 30/600 value, 11 muted caption.
 class AppMetricCard extends StatelessWidget {
   const AppMetricCard({
     super.key,
     required this.label,
     required this.value,
-    required this.icon,
+    this.icon,
     this.caption,
   });
 
   final String label;
   final String value;
-  final IconData icon;
+  final IconData? icon;
   final String? caption;
 
   @override
   Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
-      side: const BorderSide(color: AppColors.line),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ColoredBox(
-          color: AppColors.soft,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-              ),
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: 12,
+              height: 1.6,
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (caption != null)
-                Text(
-                  caption!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
-                ),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 30,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      ],
+          if (caption != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              caption!,
+              style: const TextStyle(
+                color: AppColors.inkMuted,
+                fontSize: 11,
+                height: 1.6,
+              ),
+            ),
+          ],
+        ],
+      ),
     ),
   );
 }
@@ -156,46 +295,65 @@ class WorkspaceTabs extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final List<IconData>? icons;
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final (index, label) in labels.indexed)
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Semantics(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.line)),
+    ),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (index, label) in labels.indexed)
+            Semantics(
               selected: index == selected,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: index == selected
-                      ? AppColors.primary
-                      : AppColors.inkMuted,
-                  backgroundColor: index == selected
-                      ? AppColors.soft
-                      : Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              button: true,
+              child: InkWell(
+                onTap: () => onSelected(index),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(2, 14, 2, 12),
+                  margin: const EdgeInsets.only(right: 26),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        width: 2,
+                        color: index == selected
+                            ? AppColors.primary
+                            : Colors.transparent,
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                ),
-                onPressed: () => onSelected(index),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icons != null) ...[
-                      Icon(icons![index], size: 18),
-                      const SizedBox(width: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icons != null) ...[
+                        Icon(
+                          icons![index],
+                          size: 16,
+                          color: index == selected
+                              ? AppColors.primary
+                              : AppColors.inkMuted,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: index == selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: index == selected
+                              ? AppColors.primary
+                              : AppColors.inkMuted,
+                        ),
+                      ),
                     ],
-                    Text(label),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }

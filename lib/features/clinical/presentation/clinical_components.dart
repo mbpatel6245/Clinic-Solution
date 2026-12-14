@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../../../core/design/uvilo_theme.dart';
+import '../../../core/design/app_theme.dart';
+import '../../../ui/widgets/app_design.dart';
 import '../../../core/design/revamp_labels.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/catalog/label_catalog.dart';
@@ -38,18 +39,27 @@ class ClinicalEditorColumns extends StatelessWidget {
   );
 }
 
+/// Figma panel: white, line border, radius 12, 16/600 title with an
+/// optional note or link on the right.
 class ClinicalCard extends StatelessWidget {
   const ClinicalCard({
     super.key,
     required this.title,
     required this.child,
     this.icon,
+    this.trailing,
   });
   final String title;
   final Widget child;
   final String? icon;
+  final Widget? trailing;
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: AppColors.line),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+    ),
     child: Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -70,11 +80,18 @@ class ClinicalCard extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: UviloTheme.ink,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
                   ),
                 ),
               ),
+              if (trailing != null)
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: trailing!,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -85,87 +102,186 @@ class ClinicalCard extends StatelessWidget {
   );
 }
 
+/// Figma consultation banner: initials, identity, encounter, practitioner
+/// and the visit status.
 class ClinicalPatientBanner extends StatelessWidget {
   const ClinicalPatientBanner({
     super.key,
     required this.patient,
     this.encounter,
+    this.practitioner = '',
+    this.status,
   });
   final PatientModel patient;
   final String? encounter;
+  final String practitioner;
+  final String? status;
   @override
-  Widget build(BuildContext context) => ClinicalCard(
-    title: ClinicalLabels.of(context)('record'),
-    child: Row(
+  Widget build(BuildContext context) {
+    final l = RevampLabels.of(context);
+    String c(String key) => LabelCatalog.text(
+      'consult',
+      key,
+      Localizations.localeOf(context).languageCode,
+    );
+    final initials = patient.fullName
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p.characters.first.toUpperCase())
+        .join();
+    Widget detail(String label, String value) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 28,
-          backgroundColor: UviloTheme.soft,
-          child: Text(
-            patient.firstName.isEmpty
-                ? '?'
-                : patient.firstName.characters.first.toUpperCase(),
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+            color: AppColors.inkMuted,
+            fontSize: 9,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.3,
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                patient.fullName,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                [
-                  patient.id,
-                  if (patient.age != null)
-                    '${patient.age} ${RevampLabels.of(context).text(patient.ageUnit)}',
-                  if (patient.gender.isNotEmpty)
-                    RevampLabels.of(context).text(patient.gender),
-                  if (encounter?.isNotEmpty == true) encounter!,
-                ].where((s) => s.isNotEmpty).join(' · '),
-              ),
-            ],
+        const SizedBox(height: 5),
+        Text(
+          value,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],
-    ),
-  );
+    );
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Wrap(
+        spacing: 48,
+        runSpacing: 14,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: AppColors.soft,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  initials.isEmpty ? '?' : initials,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      patient.fullName,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [
+                        if (patient.age != null)
+                          '${patient.age} ${l.text(patient.ageUnit)}',
+                        if (patient.gender.isNotEmpty) l.text(patient.gender),
+                        patient.id,
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                      style: const TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (encounter?.isNotEmpty == true) detail(c('encounter'), encounter!),
+          if (practitioner.isNotEmpty) detail(c('practitioner'), practitioner),
+          if (status != null) AppStatusPill(status!, tone: AppStatusTone.info),
+        ],
+      ),
+    );
+  }
 }
 
+/// Figma allergy alert, shown above the consultation.
 class ClinicalAllergyBanner extends StatelessWidget {
   const ClinicalAllergyBanner({super.key, required this.allergies});
   final List<String> allergies;
+  static const _ink = Color(0xFFA45443);
   @override
   Widget build(BuildContext context) {
     final l = ClinicalLabels.of(context);
+    String c(String key) => LabelCatalog.text(
+      'consult',
+      key,
+      Localizations.localeOf(context).languageCode,
+    );
+    final known = allergies.isNotEmpty;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF0E6),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFF1C5AA)),
+        color: known ? const Color(0xFFFAEEE8) : AppColors.infoSoft,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(
+          color: known ? const Color(0xFFEEDDD5) : AppColors.softLine,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SvgPicture.asset(
-            'assets/figma/phase3/4_18715_imgShieldAlert.svg',
-            width: 18,
-            height: 18,
+          Icon(
+            Icons.shield_outlined,
+            size: 17,
+            color: known ? _ink : AppColors.info,
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              allergies.isEmpty
-                  ? l('unknownAllergies')
-                  : '${l('allergies')}: ${allergies.join(', ')}',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  known
+                      ? '${c('knownAllergy')} · ${allergies.join(', ')}'
+                      : l('unknownAllergies'),
+                  style: TextStyle(
+                    color: known ? _ink : AppColors.info,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (known) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    c('reviewBeforePrescribing'),
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

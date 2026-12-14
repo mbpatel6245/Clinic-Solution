@@ -16,7 +16,7 @@ New callable functions (region `asia-south1`):
 
 | Function | What it does |
 | --- | --- |
-| `patientPortalCommand` | Patient messages, visit change requests, corrections and consent |
+| `patientPortalCommand` | Patient messages, visit change requests (including clinic offers of another time), corrections and consent. Redeploy after the Figma screens PR. |
 | `publicClinicCommand` | Check, publish and hide a clinic's public page |
 | `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
 | `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |

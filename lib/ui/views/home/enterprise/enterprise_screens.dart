@@ -1,4 +1,6 @@
 import '../../../../features/payments/data/payments_repository.dart';
+import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
+import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
@@ -20,6 +22,8 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../features/clinical/presentation/clinical_record_overview.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../data/datasources/enterprise_models.dart';
@@ -67,8 +71,8 @@ class ClinicSetupScreen extends StatelessWidget {
                   Expanded(
                     child: _heading(
                       context,
-                      context.tr('admin', 'clinicSetup'),
-                      context.tr('admin', 'configureThisClinicAndEnable'),
+                      context.tr('settings', 'title'),
+                      context.tr('settings', 'intro'),
                     ),
                   ),
                   if (isOwner)
@@ -139,39 +143,88 @@ class ClinicSetupScreen extends StatelessWidget {
                 ),
               ] else ...[
                 const SizedBox(height: AppSpacing.lg),
-                AppSection(
-                  title: selectedClinic.name,
-                  trailing: Wrap(
-                    spacing: AppSpacing.xs,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => _editClinic(context, selectedClinic!),
-                        icon: const Icon(Icons.edit_outlined),
-                        label: Text(context.tr('admin', 'editProfile')),
-                      ),
-                      if (isOwner)
-                        IconButton(
-                          tooltip: context.tr('admin', 'deleteClinic'),
-                          onPressed: () =>
-                              _deleteClinic(context, selectedClinic!),
-                          icon: const Icon(Icons.delete_outline),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final clinic = selectedClinic!;
+                    final main = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (clinicSetupIncomplete(clinic)) ...[
+                          _SetupBanner(
+                            onContinue: () => _openOnboarding(context, clinic),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                        ClinicProfileCard(
+                          clinic: clinic,
+                          actions: Wrap(
+                            spacing: AppSpacing.xs,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    _editClinic(context, selectedClinic!),
+                                icon: const Icon(Icons.edit_outlined),
+                                label: Text(context.tr('admin', 'editProfile')),
+                              ),
+                              if (isOwner)
+                                IconButton(
+                                  tooltip: context.tr('admin', 'deleteClinic'),
+                                  onPressed: () =>
+                                      _deleteClinic(context, selectedClinic!),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                            ],
+                          ),
                         ),
-                    ],
-                  ),
-                  child: Wrap(
-                    spacing: 24,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        'Code: ${selectedClinic.code.isEmpty ? '—' : selectedClinic.code}',
-                      ),
-                      Text(
-                        'Phone: ${selectedClinic.phone.isEmpty ? '—' : selectedClinic.phone}',
-                      ),
-                      Text('Currency: ${selectedClinic.currency}'),
-                      Text('Timezone: ${selectedClinic.timezone}'),
-                    ],
-                  ),
+                        const SizedBox(height: AppSpacing.md),
+                        OperatingHoursCard(
+                          clinic: clinic,
+                          onEdit: () => _editClinic(context, clinic),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        const RoleAccessMatrix(),
+                      ],
+                    );
+                    final side = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ClinicOverviewCard(
+                          clinic: clinic,
+                          enabledModules: ClinicModule.values
+                              .where(
+                                (m) =>
+                                    session.platformEnabledModules.contains(
+                                      m,
+                                    ) &&
+                                    (m == ClinicModule.patients ||
+                                        m == ClinicModule.clinical ||
+                                        clinic.enabledModules.contains(m)),
+                              )
+                              .length,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        ClinicPrivacyCard(clinic: clinic),
+                      ],
+                    );
+                    if (box.maxWidth < 1000) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          main,
+                          const SizedBox(height: AppSpacing.md),
+                          side,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: main),
+                        const SizedBox(width: AppSpacing.md),
+                        SizedBox(width: 300, child: side),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppSection(
@@ -314,6 +367,35 @@ class ClinicSetupScreen extends StatelessWidget {
     );
     if (context.mounted) {
       await context.read<SessionController>().selectClinic(id);
+    }
+  }
+
+  Future<void> _openOnboarding(
+    BuildContext context,
+    ClinicProfile clinic,
+  ) async {
+    final service = context.read<FirebaseFireStore>();
+    final locale = Localizations.localeOf(context).languageCode;
+    final launched = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ClinicOnboardingScreen(
+          clinic: clinic,
+          onSave: service.saveClinic,
+          onInvite: (email, role) => service.inviteTeamMember(
+            email,
+            role,
+            clinicId: clinic.id,
+            roles: [role],
+            locale: locale,
+          ),
+        ),
+      ),
+    );
+    if (launched == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('onboard', 'launched'))),
+      );
     }
   }
 
@@ -855,7 +937,10 @@ class PlatformOverviewScreen extends StatelessWidget {
 }
 
 class PatientPortalScreen extends StatelessWidget {
-  const PatientPortalScreen({super.key});
+  const PatientPortalScreen({super.key, this.onBook});
+
+  /// Opens the appointment booking screen.
+  final VoidCallback? onBook;
 
   @override
   Widget build(BuildContext context) {
@@ -873,10 +958,50 @@ class PatientPortalScreen extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _heading(
-                context,
-                context.tr('admin', 'myCare'),
-                context.tr('admin', 'chooseAClinicBookAppointments'),
+              _PortalHeader(name: session.displayName, onBook: onBook),
+              const SizedBox(height: AppSpacing.lg),
+              StreamBuilder<List<PrescriptionModel>>(
+                stream: service.streamPatientPrescriptions(userId),
+                builder: (context, records) =>
+                    StreamBuilder<List<AppointmentModel>>(
+                      stream: service.streamAppointmentsForUser(userId),
+                      builder: (context, visits) {
+                        final shared =
+                            [
+                              ...records.data ?? const <PrescriptionModel>[],
+                            ]..sort(
+                              (a, b) =>
+                                  b.visitTimestamp.compareTo(a.visitTimestamp),
+                            );
+                        final now = DateTime.now();
+                        final upcoming =
+                            (visits.data ?? const <AppointmentModel>[])
+                                .where(
+                                  (v) =>
+                                      v.scheduledAt.isAfter(now) &&
+                                      !{
+                                        'cancelled',
+                                        'no_show',
+                                        'completed',
+                                      }.contains(v.status),
+                                )
+                                .toList()
+                              ..sort(
+                                (a, b) =>
+                                    a.scheduledAt.compareTo(b.scheduledAt),
+                              );
+                        return ClinicalRecordOverview(
+                          patient: shared.isNotEmpty
+                              ? shared.first.patient
+                              : PatientModel(
+                                  id: userId,
+                                  firstName: session.displayName,
+                                ),
+                          visits: shared,
+                          upcoming: upcoming.firstOrNull,
+                        );
+                      },
+                    ),
               ),
               const SizedBox(height: AppSpacing.lg),
               AppSection(
@@ -996,73 +1121,91 @@ class PatientPortalScreen extends StatelessWidget {
                   );
                 },
               ),
-              if (session.activeClinicId.isNotEmpty && userId.isNotEmpty) ...[
+              // Messages, bills, profile and records have their own pages
+              // once a clinic is chosen; before that, released copies
+              // stay reachable here.
+              if (session.activeClinicId.isEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
-                PatientPortalClinicSections(
-                  key: ValueKey('${session.activeClinicId}/$userId'),
-                  clinicId: session.activeClinicId,
-                  clinicName:
-                      clinicNames[session.activeClinicId] ??
-                      context.tr('admin', 'clinic'),
-                  patientId: userId,
-                ),
+                PatientClinicalCopies(key: ValueKey(userId), userId: userId),
               ],
-              const SizedBox(height: AppSpacing.lg),
-              PatientClinicalCopies(key: ValueKey(userId), userId: userId),
-              const SizedBox(height: AppSpacing.lg),
-              StreamBuilder<List<PrescriptionModel>>(
-                stream: service.streamPatientPrescriptions(userId),
-                builder: (context, snapshot) {
-                  final prescriptions =
-                      snapshot.data ?? const <PrescriptionModel>[];
-                  return AppSection(
-                    title: context.tr('admin', 'sharedPrescriptionsMedicines'),
-                    child: prescriptions.isEmpty
-                        ? Text(
-                            context.tr(
-                              'admin',
-                              'noPrescriptionsHaveBeenShared',
-                            ),
-                          )
-                        : Column(
-                            children: prescriptions
-                                .map(
-                                  (prescription) => ListTile(
-                                    dense: true,
-                                    leading: const Icon(
-                                      Icons.medication_outlined,
-                                    ),
-                                    title: Text(
-                                      prescription.medicines.isEmpty
-                                          ? context.tr('admin', 'prescription')
-                                          : prescription.medicines
-                                                .map(
-                                                  (medicine) => medicine.name,
-                                                )
-                                                .where(
-                                                  (name) => name.isNotEmpty,
-                                                )
-                                                .join(', '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      '${clinicNames[prescription.clinicId] ?? context.tr('admin', 'clinic')} • ${DateFormat.yMMMd().format(prescription.visitTimestamp)}'
-                                      '${prescription.diagnoses.isEmpty ? '' : ' • ${prescription.diagnoses.join(', ')}'}',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                  );
-                },
-              ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Figma "Patient portal · Home" header.
+class _PortalHeader extends StatelessWidget {
+  const _PortalHeader({required this.name, this.onBook});
+  final String name;
+  final VoidCallback? onBook;
+  @override
+  Widget build(BuildContext context) {
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p.characters.first.toUpperCase())
+        .join();
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 16,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: AppColors.soft,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                initials.isEmpty ? '?' : initials,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Flexible(
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    name.isEmpty ? context.tr('admin', 'myCare') : name,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  AppStatusPill(
+                    context.tr('admin', 'myCare'),
+                    tone: AppStatusTone.positive,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (onBook != null)
+          FilledButton.icon(
+            onPressed: onBook,
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(AppLocalizations.of(context)!.bookAppointment),
+          ),
+      ],
     );
   }
 }
@@ -1485,6 +1628,7 @@ class ReceptionScreen extends StatelessWidget {
     if (action == 'no_show') {
       final reason = await reviewNoShow(
         context,
+        appointment: appointment,
         changes: context.read<SessionController>(),
         authorized: () =>
             ClinicAuth.instance.currentUser?.uid == actorId &&
@@ -1604,86 +1748,43 @@ class BillingScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _heading(
-                    context,
-                    context.tr('admin', 'billingPayments'),
-                    context.tr('admin', 'splitDoctorClinicPharmacyAnd'),
-                  ),
-                ),
+            AppPageHeading(
+              title: context.tr('admin', 'billingPayments'),
+              introduction: context.tr('admin', 'splitDoctorClinicPharmacyAnd'),
+              actions: [
                 FilledButton.icon(
                   onPressed: () => _invoiceDialog(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add, size: 16),
                   label: Text(context.tr('admin', 'newInvoice')),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            if (!frontDesk)
+            if (!frontDesk) ...[
               ResponsiveGrid(
                 children: [
                   AppMetricCard(
                     label: context.tr('admin', 'billed'),
                     value: _money(context, billed),
-                    icon: Icons.receipt_long_outlined,
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'collected'),
                     value: _money(context, collected),
-                    icon: Icons.payments_outlined,
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'outstanding'),
                     value: _money(context, billed - collected),
-                    icon: Icons.pending_actions_outlined,
                   ),
                 ],
               ),
-            const SizedBox(height: AppSpacing.lg),
-            if (invoices.isEmpty)
-              AppSection(child: Text(context.tr('admin', 'noInvoicesFound')))
-            else
-              ...invoices.map(
-                (invoice) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.receipt_outlined),
-                      ),
-                      title: Text(invoice.patientName),
-                      subtitle: Text(
-                        '${DateFormat.yMMMd().format(invoice.issuedAt)} • ${invoice.status.name} • Paid ${_money(context, invoice.amountPaid)}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _money(context, invoice.total),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          if (invoice.balance >= 1 && invoice.id.isNotEmpty)
-                            IconButton(
-                              tooltip: context.tr('payments', 'collectOnline'),
-                              icon: const Icon(Icons.qr_code_2),
-                              onPressed: () => showInvoicePaymentSheet(
-                                context,
-                                repository: PaymentsRepository(
-                                  context
-                                      .read<SessionController>()
-                                      .activeClinicId,
-                                ),
-                                invoiceId: invoice.id,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            AppSection(
+              title: context.tr('admin', 'billingPayments'),
+              child: invoices.isEmpty
+                  ? Text(context.tr('admin', 'noInvoicesFound'))
+                  : _InvoiceTable(invoices: invoices, money: _money),
+            ),
           ],
         ),
       );
@@ -1742,6 +1843,164 @@ class BillingScreen extends StatelessWidget {
         ),
       );
     }
+  }
+}
+
+/// Figma encounter-billing table: patient, date, totals and status.
+class _InvoiceTable extends StatelessWidget {
+  const _InvoiceTable({required this.invoices, required this.money});
+  final List<ClinicInvoice> invoices;
+  final String Function(BuildContext, double) money;
+
+  @override
+  Widget build(BuildContext context) {
+    const head = TextStyle(
+      color: AppColors.inkMuted,
+      fontSize: 10,
+      fontWeight: FontWeight.w500,
+    );
+    const cell = TextStyle(color: AppColors.ink, fontSize: 12);
+    AppStatusPill pill(ClinicInvoice i) => AppStatusPill(
+      switch (i.status) {
+        InvoiceStatus.paid => context.tr('admin', 'paid'),
+        InvoiceStatus.partiallyPaid => context.tr('admin', 'partiallyPaid'),
+        _ => context.tr('admin', 'unpaid'),
+      },
+      tone: switch (i.status) {
+        InvoiceStatus.paid => AppStatusTone.positive,
+        InvoiceStatus.partiallyPaid => AppStatusTone.warning,
+        _ => AppStatusTone.danger,
+      },
+    );
+    Widget? record(ClinicInvoice invoice) =>
+        invoice.balance >= 1 && invoice.id.isNotEmpty
+        ? TextButton.icon(
+            icon: const Icon(Icons.payments_outlined, size: 16),
+            label: Text(context.tr('payments', 'recordPayment')),
+            onPressed: () => showRecordPaymentDialog(
+              context,
+              invoice: invoice,
+              recordedBy: context.read<SessionController>().displayName,
+              save: context.read<FirebaseFireStore>().saveInvoice,
+            ),
+          )
+        : null;
+    Widget? collect(ClinicInvoice invoice) =>
+        invoice.balance >= 1 && invoice.id.isNotEmpty
+        ? TextButton.icon(
+            icon: const Icon(Icons.qr_code_2, size: 16),
+            label: Text(context.tr('payments', 'collectOnline')),
+            onPressed: () => showInvoicePaymentSheet(
+              context,
+              repository: PaymentsRepository(
+                context.read<SessionController>().activeClinicId,
+              ),
+              invoiceId: invoice.id,
+            ),
+          )
+        : null;
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 700) {
+          return Column(
+            children: [
+              for (final invoice in invoices)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              invoice.patientName,
+                              style: cell.copyWith(fontWeight: FontWeight.w500),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${DateFormat.yMMMd().format(invoice.issuedAt)} · ${money(context, invoice.total)}',
+                              style: head,
+                            ),
+                            ?collect(invoice),
+                            ?record(invoice),
+                          ],
+                        ),
+                      ),
+                      pill(invoice),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        }
+        Widget row(List<Widget> cells, {Color? color}) => Container(
+          color: color,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(flex: 3, child: cells[0]),
+              Expanded(flex: 2, child: cells[1]),
+              Expanded(flex: 2, child: cells[2]),
+              Expanded(flex: 2, child: cells[3]),
+              Expanded(flex: 2, child: cells[4]),
+              Expanded(flex: 3, child: cells[5]),
+            ],
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row([
+              Text(
+                context.tr('admin', 'patientName').toUpperCase(),
+                style: head,
+              ),
+              Text(context.tr('admin', 'date').toUpperCase(), style: head),
+              Text(context.tr('admin', 'billed').toUpperCase(), style: head),
+              Text(context.tr('admin', 'collected').toUpperCase(), style: head),
+              Text(
+                context.tr('admin', 'outstanding').toUpperCase(),
+                style: head,
+              ),
+              const SizedBox.shrink(),
+            ], color: AppColors.canvas),
+            for (final invoice in invoices)
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.line)),
+                ),
+                child: row([
+                  Text(
+                    invoice.patientName,
+                    style: cell.copyWith(fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    DateFormat.yMMMd().format(invoice.issuedAt),
+                    style: cell,
+                  ),
+                  Text(money(context, invoice.total), style: cell),
+                  Text(money(context, invoice.amountPaid), style: cell),
+                  Text(money(context, invoice.balance), style: cell),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      pill(invoice),
+                      ?collect(invoice),
+                      ?record(invoice),
+                    ],
+                  ),
+                ]),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -2081,9 +2340,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
               const SizedBox(height: AppSpacing.lg),
               AppSection(
                 title: context.tr('admin', 'collectionPerformance'),
-                child: LinearProgressIndicator(
-                  value: sales == 0 ? 0 : (collected / sales).clamp(0, 1),
-                  minHeight: 16,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${sales == 0 ? 0 : (collected / sales * 100).clamp(0, 100).round()}%',
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: sales == 0 ? 0 : (collected / sales).clamp(0, 1),
+                        minHeight: 8,
+                        backgroundColor: AppColors.soft,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -2444,19 +2721,9 @@ Map<String, dynamic> _restoreDates(Map<String, dynamic> data) => data.map((
   return MapEntry(key, parsed == null ? value : Timestamp.fromDate(parsed));
 });
 
-Widget _heading(BuildContext context, String title, String subtitle) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Text(title, style: Theme.of(context).textTheme.headlineSmall),
-    const SizedBox(height: 4),
-    Text(
-      subtitle,
-      style: Theme.of(
-        context,
-      ).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
-    ),
-  ],
-);
+/// Figma page heading: 30/600 title with a muted introduction.
+Widget _heading(BuildContext context, String title, String subtitle) =>
+    AppPageHeading(title: title, introduction: subtitle);
 
 Widget _field(
   TextEditingController controller,
@@ -2501,3 +2768,49 @@ Future<bool> _formDialog(
       ),
     ) ??
     false;
+
+/// Figma 28: "New clinic, setup not completed".
+class _SetupBanner extends StatelessWidget {
+  const _SetupBanner({required this.onContinue});
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    decoration: BoxDecoration(
+      color: AppColors.warningSoft,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      border: Border.all(color: AppColors.line),
+    ),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.sm,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('onboard', 'bannerTitle'),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                context.tr('onboard', 'bannerBody'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        FilledButton(
+          onPressed: onContinue,
+          child: Text(context.tr('onboard', 'continueSetup')),
+        ),
+      ],
+    ),
+  );
+}

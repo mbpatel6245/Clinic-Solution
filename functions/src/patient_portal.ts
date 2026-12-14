@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
+import {FieldValue, Timestamp, getFirestore, type DocumentData, type DocumentReference, type Firestore, type Transaction} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {localParts, overlaps} from "./operational_scheduling.js";
 
@@ -18,7 +18,7 @@ export const TOPICS = ["appointment", "billing", "clinical", "general"] as const
 export const CONTACT_FIELDS = ["phone", "email", "address", "first_name", "last_name", "date_of_birth", "gender"] as const;
 export const CONSENTS = ["sms", "whatsapp", "email", "share_records"] as const;
 export const MESSAGE_LIMIT_PER_HOUR = 30;
-const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "requestCorrection", "updateConsent"];
+const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "updateConsent"];
 
 type Actor = {uid: string; name: string; patient: boolean; admin: boolean; clinical: boolean; reception: boolean};
 
@@ -54,6 +54,48 @@ export function actorFor(uid: string, user: DocumentData | undefined, clinic: Do
     reception: !patient && r.some((v) => RECEPTION.includes(v)),
   };
 }
+
+/**
+ * Moves a booked visit to [start] inside the transaction, after checking that
+ * it is still in the future, inside clinic hours and free for its clinician.
+ * All reads happen before the writes, as Firestore transactions require.
+ */
+async function moveVisit(
+  tx: Transaction, clinicRef: DocumentReference, clinic: DocumentData,
+  appointmentRef: DocumentReference, appointment: DocumentData, start: Date, at: Date,
+): Promise<void> {
+  if (start <= at) throw new HttpsError("failed-precondition", "The requested time has passed");
+  const duration = Number(appointment.duration_minutes ?? 15);
+  const zone = String(clinic.timezone ?? "Asia/Kolkata"), local = localParts(start, zone);
+  if (!((clinic.working_days ?? [1, 2, 3, 4, 5, 6]) as number[]).includes(local.weekday)) {
+    throw new HttpsError("failed-precondition", "Clinic is closed on that day");
+  }
+  const minutes = (v: unknown, d: string) => {
+    const [h, m] = String(v ?? d).split(":").map(Number); return h * 60 + m;
+  };
+  if (local.minute < minutes(clinic.opening_time, "09:00") || local.minute + duration > minutes(clinic.closing_time, "18:00")) {
+    throw new HttpsError("failed-precondition", "The visit must fit clinic hours");
+  }
+  // Serialize with operational bookings on the same day.
+  const guardRef = clinicRef.collection("operational_day_guards").doc(local.day);
+  const guard = await tx.get(guardRef);
+  const nearby = await tx.get(clinicRef.collection("appointments")
+    .where("scheduled_at", ">=", Timestamp.fromMillis(start.getTime() - 36 * 3600000))
+    .where("scheduled_at", "<=", Timestamp.fromMillis(start.getTime() + 36 * 3600000)));
+  const practitioner = appointment.practitioner_id;
+  const clash = nearby.docs.some((doc) => {
+    const a = doc.data();
+    if (doc.id === appointmentRef.id || ["cancelled", "no_show", "completed"].includes(a.status)) return false;
+    if (practitioner && a.practitioner_id && a.practitioner_id !== practitioner) return false;
+    if (!practitioner && clinic.operational_v2 === false) return false;
+    const s = a.scheduled_at.toMillis();
+    return overlaps(start.getTime(), start.getTime() + duration * 60000, s, s + Number(a.duration_minutes ?? 15) * 60000);
+  });
+  if (clash) throw new HttpsError("already-exists", "That time is no longer free");
+  tx.update(appointmentRef, {scheduled_at: Timestamp.fromDate(start), rescheduled_from: appointment.scheduled_at, updated_at: FieldValue.serverTimestamp()});
+  tx.set(guardRef, {revision: Number(guard.data()?.revision ?? 0) + 1, updated_at: FieldValue.serverTimestamp()});
+}
+
 const staff = (a: Actor) => a.admin || a.clinical || a.reception;
 /** Reception handles logistics only; clinical content stays with clinicians. */
 const canSeeTopic = (a: Actor, topic: string) => a.patient || a.admin || a.clinical || topic !== "clinical";
@@ -170,12 +212,36 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
         });
         audit("portal_correction_requested", {field});
         result = {status: "pending", requestId: operationId};
-      } else if (kind === "withdrawRequest" || kind === "reviewRequest") {
+      } else if (kind === "withdrawRequest" || kind === "reviewRequest" || kind === "respondOffer") {
         const requestRef = clinicRef.collection("patient_requests").doc(id(input.requestId, "request"));
         const item = (await tx.get(requestRef)).data();
         if (!item) throw new HttpsError("not-found", "Request not found");
-        if (item.status !== "pending") throw new HttpsError("failed-precondition", "This request was already handled");
-        if (kind === "withdrawRequest") {
+        // A clinic offer waits on the patient; only they answer or withdraw it.
+        const open = kind === "respondOffer" ? item.status === "offered" :
+          kind === "withdrawRequest" ? ["pending", "offered"].includes(item.status) : item.status === "pending";
+        if (!open) throw new HttpsError("failed-precondition", "This request was already handled");
+        if (kind === "respondOffer") {
+          if (!actor.patient || item.patient_id !== uid) throw new HttpsError("not-found", "Request not found");
+          const accept = input.accept === true;
+          const answered = {responded_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp()};
+          if (!accept) {
+            tx.update(requestRef, {status: "offer_declined", ...answered});
+            audit("portal_offer_declined", {request_id: requestRef.id});
+            result = {status: "offer_declined"};
+          } else {
+            const appointmentRef = clinicRef.collection("appointments").doc(item.appointment_id);
+            const appointment = (await tx.get(appointmentRef)).data();
+            if (!appointment || !["booked", "pending", "confirmed"].includes(appointment.status) || appointment.arrival_at ||
+              appointment.scheduled_at.toMillis() !== item.original_start.toMillis()) {
+              throw new HttpsError("failed-precondition", "The visit changed since the offer. Message the clinic");
+            }
+            // Rechecked now: the offered slot may have been taken since.
+            await moveVisit(tx, clinicRef, clinic, appointmentRef, appointment, item.offered_start.toDate(), at);
+            tx.update(requestRef, {status: "approved", ...answered});
+            audit("portal_offer_accepted", {request_id: requestRef.id, appointment_id: item.appointment_id});
+            result = {status: "approved"};
+          }
+        } else if (kind === "withdrawRequest") {
           if (!actor.patient || item.patient_id !== uid) throw new HttpsError("not-found", "Request not found");
           tx.update(requestRef, {status: "withdrawn", updated_at: FieldValue.serverTimestamp()});
           audit("portal_request_withdrawn", {request_id: requestRef.id});
@@ -185,10 +251,20 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
             throw new HttpsError("permission-denied", "You cannot review this request");
           }
           const decision = String(input.decision);
-          if (!["approve", "decline"].includes(decision)) throw new HttpsError("invalid-argument", "Approve or decline");
-          const note = text(input.note ?? "", decision === "decline" ? 3 : 0, 500, "Note");
+          if (!["approve", "decline", "offer"].includes(decision)) throw new HttpsError("invalid-argument", "Approve, offer or decline");
+          const note = text(input.note ?? "", decision === "approve" ? 0 : 3, 500, "Note");
           const reviewed = {reviewed_by: uid, reviewed_at: FieldValue.serverTimestamp(), review_note: note, updated_at: FieldValue.serverTimestamp()};
-          if (decision === "decline") {
+          if (decision === "offer") {
+            // Figma 58: offer another time. The booking stays as it is until
+            // the patient accepts and the slot is checked again (59).
+            if (item.kind !== "reschedule") throw new HttpsError("invalid-argument", "Only reschedule requests take an offer");
+            const start = new Date(String(input.start));
+            if (!Number.isFinite(start.getTime()) || start <= at || start.getTime() > at.getTime() + 366 * 86400000 ||
+              start.getUTCSeconds() !== 0 || start.getUTCMinutes() % 5 !== 0) {
+              throw new HttpsError("invalid-argument", "Choose a future time on a five-minute mark");
+            }
+            tx.update(requestRef, {status: "offered", offered_start: Timestamp.fromDate(start), ...reviewed});
+          } else if (decision === "decline") {
             tx.update(requestRef, {status: "declined", ...reviewed});
           } else if (item.kind === "cancel" || item.kind === "reschedule") {
             const appointmentRef = clinicRef.collection("appointments").doc(item.appointment_id);
@@ -202,37 +278,7 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
             if (item.kind === "cancel") {
               tx.update(appointmentRef, {status: "cancelled", cancelled_reason: item.reason, updated_at: FieldValue.serverTimestamp()});
             } else {
-              const start: Date = item.proposed_start.toDate();
-              if (start <= at) throw new HttpsError("failed-precondition", "The requested time has passed");
-              const duration = Number(appointment.duration_minutes ?? 15);
-              const zone = String(clinic.timezone ?? "Asia/Kolkata"), local = localParts(start, zone);
-              if (!((clinic.working_days ?? [1, 2, 3, 4, 5, 6]) as number[]).includes(local.weekday)) {
-                throw new HttpsError("failed-precondition", "Clinic is closed on that day");
-              }
-              const minutes = (v: unknown, d: string) => {
-                const [h, m] = String(v ?? d).split(":").map(Number); return h * 60 + m;
-              };
-              if (local.minute < minutes(clinic.opening_time, "09:00") || local.minute + duration > minutes(clinic.closing_time, "18:00")) {
-                throw new HttpsError("failed-precondition", "The visit must fit clinic hours");
-              }
-              // Serialize with operational bookings on the same day.
-              const guardRef = clinicRef.collection("operational_day_guards").doc(local.day);
-              const guard = await tx.get(guardRef);
-              const nearby = await tx.get(clinicRef.collection("appointments")
-                .where("scheduled_at", ">=", Timestamp.fromMillis(start.getTime() - 36 * 3600000))
-                .where("scheduled_at", "<=", Timestamp.fromMillis(start.getTime() + 36 * 3600000)));
-              const practitioner = appointment.practitioner_id;
-              const clash = nearby.docs.some((doc) => {
-                const a = doc.data();
-                if (doc.id === appointmentRef.id || ["cancelled", "no_show", "completed"].includes(a.status)) return false;
-                if (practitioner && a.practitioner_id && a.practitioner_id !== practitioner) return false;
-                if (!practitioner && clinic.operational_v2 !== true) return false;
-                const s = a.scheduled_at.toMillis();
-                return overlaps(start.getTime(), start.getTime() + duration * 60000, s, s + Number(a.duration_minutes ?? 15) * 60000);
-              });
-              if (clash) throw new HttpsError("already-exists", "That time is no longer free");
-              tx.update(appointmentRef, {scheduled_at: Timestamp.fromDate(start), rescheduled_from: appointment.scheduled_at, updated_at: FieldValue.serverTimestamp()});
-              tx.set(guardRef, {revision: Number(guard.data()?.revision ?? 0) + 1, updated_at: FieldValue.serverTimestamp()});
+              await moveVisit(tx, clinicRef, clinic, appointmentRef, appointment, item.proposed_start.toDate(), at);
             }
             tx.update(requestRef, {status: "approved", ...reviewed});
           } else {
@@ -250,9 +296,9 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
             tx.update(requestRef, {status: "approved", ...reviewed});
           }
           if (!(item.kind === "correction" && item.scope === "logistics" && decision === "approve")) {
-            audit(`portal_request_${decision}d`, {request_id: requestRef.id, kind: item.kind});
+            audit(`portal_request_${decision === "offer" ? "offered" : `${decision}d`}`, {request_id: requestRef.id, kind: item.kind});
           }
-          result = {status: decision === "approve" ? "approved" : "declined"};
+          result = {status: decision === "approve" ? "approved" : decision === "offer" ? "offered" : "declined"};
         }
       } else {
         if (!actor.patient) throw new HttpsError("permission-denied", "Only patients change their consent");

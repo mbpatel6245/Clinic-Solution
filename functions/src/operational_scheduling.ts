@@ -43,7 +43,7 @@ function access(user:DocumentData,clinic:DocumentData,clinicId:string,modules:Do
   return owner?[...r,"platformowner"]:r;
 }
 
-/** Server-only writer for clinics explicitly migrated to operational_v2.
+/** Server-only writer for clinics on operational_v2 (on unless set to false).
  * A shared day guard serializes booking and availability even for empty queries.
  */
 export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date()){
@@ -62,7 +62,7 @@ export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date(
       const clinic=clinicDoc.data()??{};
       if(!actor.exists||!clinicDoc.exists) throw new HttpsError("permission-denied","Clinic access is unavailable");
       const r=access(actor.data()!,clinic,clinicId,platform.data()??{});
-      if(clinic.operational_v2!==true) throw new HttpsError("failed-precondition","This clinic has not migrated scheduling yet");
+      if(clinic.operational_v2===false) throw new HttpsError("failed-precondition","This clinic has not migrated scheduling yet");
       if(!doctor.exists||doctor.data()?.status!=="approved"||!(doctor.data()?.clinic_ids??[]).includes(clinicId)||
         !roles(doctor.data()!,clinicId).some(v=>clinical.includes(v))) throw new HttpsError("failed-precondition","Practitioner is unavailable");
       if(!r.some(v=>[...administrators,"reception","receptionist"].includes(v))&&uid!==doctorId) throw new HttpsError("permission-denied","Only your own schedule is available");
@@ -142,6 +142,6 @@ export const operationalPractitioners=onCall({region:"asia-south1"},async reques
   const r=access(actor.data()??{},clinic.data()??{},clinicId,platform.data()??{});
   const broad=r.some(v=>[...administrators,"reception","receptionist"].includes(v));
   const users=await db.collection("users").where("clinic_ids","array-contains",clinicId).get();
-  return {enabled:clinic.data()?.operational_v2===true,doctors:users.docs.filter(u=>u.data().status==="approved"&&roles(u.data(),clinicId).some(v=>clinical.includes(v))&&(broad||u.id===request.auth!.uid))
+  return {enabled:clinic.data()?.operational_v2!==false,doctors:users.docs.filter(u=>u.data().status==="approved"&&roles(u.data(),clinicId).some(v=>clinical.includes(v))&&(broad||u.id===request.auth!.uid))
     .map(u=>({id:u.id,name:u.data().display_name??u.data().name??u.id}))};
 });

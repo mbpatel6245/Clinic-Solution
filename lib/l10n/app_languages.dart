@@ -32,7 +32,7 @@ abstract final class AppLanguages {
       code: 'en',
       nativeName: 'English',
       englishName: 'English',
-      fontFamily: 'Noto Sans',
+      fontFamily: 'Inter',
     ),
     AppLanguage(
       code: 'hi',
@@ -126,8 +126,9 @@ abstract final class AppLanguages {
   /// Every script family, so mixed-language text (a Tamil name in an English
   /// screen) still renders once that font has been loaded.
   static final fallbackFamilies = <String>{
+    'Noto Sans',
     for (final language in all) language.fontFamily,
-  }.where((family) => family != 'Noto Sans').toList();
+  }.where((family) => family != 'Inter').toList();
 
   /// Font file for a language's script, for documents that load fonts
   /// themselves (prescription PDFs).

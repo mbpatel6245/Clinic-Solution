@@ -9,6 +9,7 @@ import 'clinical_artifact_labels.dart';
 import 'clinical_artifact_document.dart';
 import 'clinical_artifact_pdf.dart';
 import 'clinical_components.dart';
+import '../../../ui/widgets/app_design.dart';
 
 class ClinicalArtifactReviewScreen extends StatefulWidget {
   const ClinicalArtifactReviewScreen({
@@ -404,14 +405,25 @@ class _ClinicalArtifactReviewScreenState
             if (_busy) const LinearProgressIndicator(),
             if (_artifact.kind == ClinicalArtifactKind.labOrder &&
                 _artifact.orderStatus.isNotEmpty)
-              Text(l(_artifact.orderStatus)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppStatusPill(
+                  l(_artifact.orderStatus),
+                  tone: _artifact.orderStatus == 'ordered'
+                      ? AppStatusTone.warning
+                      : AppStatusTone.positive,
+                ),
+              ),
             if (_artifact.state == 'draft') ...[
               for (var index = 0; index < 4; index++)
                 CheckboxListTile(
                   key: ValueKey('artifact-review-$index'),
                   contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
+                    style: Theme.of(context).textTheme.bodySmall,
                     l(
                       [
                         'ackIdentity',
@@ -443,7 +455,8 @@ class _ClinicalArtifactReviewScreenState
                 icon: const Icon(Icons.verified_outlined),
                 label: Text(l('issue')),
               ),
-              TextButton(
+              const SizedBox(height: 8),
+              OutlinedButton(
                 onPressed: _busy
                     ? null
                     : () => Navigator.pop(context, _artifact),

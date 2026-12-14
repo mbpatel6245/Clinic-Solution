@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/team_directory.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../data/datasources/enterprise_models.dart';
 import '../../../../data/datasources/user_model.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -34,133 +35,234 @@ class TeamRolesScreen extends StatelessWidget {
         };
         return StreamBuilder<List<UserModel>>(
           stream: service.streamUsers(allClinics: isOwner),
-          builder: (context, userSnapshot) =>
-              StreamBuilder<List<TeamInvitation>>(
-                stream: service.streamTeamInvitations(allClinics: isOwner),
-                builder: (context, inviteSnapshot) {
-                  final users = userSnapshot.data ?? const <UserModel>[];
-                  final invitations =
-                      inviteSnapshot.data ?? const <TeamInvitation>[];
-                  final pending = invitations
-                      .where(
-                        (invite) =>
-                            invite.status == 'pending' &&
-                            !users.any(
-                              (user) => invitationMatchesMember(invite, user),
-                            ),
-                      )
-                      .toList();
-                  final loading =
-                      (userSnapshot.connectionState ==
-                              ConnectionState.waiting &&
-                          !userSnapshot.hasData) ||
-                      (clinicSnapshot.connectionState ==
-                              ConnectionState.waiting &&
-                          !clinicSnapshot.hasData);
-                  return AppPage(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                strings.teamAndRoles,
-                                style: Theme.of(
+          builder: (context, userSnapshot) => StreamBuilder<List<TeamInvitation>>(
+            stream: service.streamTeamInvitations(allClinics: isOwner),
+            builder: (context, inviteSnapshot) {
+              final users = userSnapshot.data ?? const <UserModel>[];
+              final invitations =
+                  inviteSnapshot.data ?? const <TeamInvitation>[];
+              final pending = invitations
+                  .where(
+                    (invite) =>
+                        invite.status == 'pending' &&
+                        !users.any(
+                          (user) => invitationMatchesMember(invite, user),
+                        ),
+                  )
+                  .toList();
+              final loading =
+                  (userSnapshot.connectionState == ConnectionState.waiting &&
+                      !userSnapshot.hasData) ||
+                  (clinicSnapshot.connectionState == ConnectionState.waiting &&
+                      !clinicSnapshot.hasData);
+              return AppPage(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppPageHeading(
+                      title: strings.teamAndRoles,
+                      introduction: isOwner
+                          ? context.tr('team', 'approvePendingRequestsWithThe')
+                          : context.tr('team', 'clinicsAndTeamIntro'),
+                      actions: [
+                        FilledButton.icon(
+                          onPressed: clinics.isEmpty
+                              ? null
+                              : () => _invite(
                                   context,
-                                ).textTheme.headlineSmall,
-                              ),
-                            ),
-                            FilledButton.icon(
-                              onPressed: clinics.isEmpty
-                                  ? null
-                                  : () => _invite(
-                                      context,
-                                      clinics,
-                                      isOwner,
-                                      session.activeClinicId,
-                                    ),
-                              icon: const Icon(Icons.person_add_alt_1_outlined),
-                              label: Text(context.tr('team', 'inviteMember')),
-                            ),
-                          ],
+                                  clinics,
+                                  isOwner,
+                                  session.activeClinicId,
+                                ),
+                          icon: const Icon(Icons.person_add_alt_1_outlined),
+                          label: Text(context.tr('team', 'inviteMember')),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          isOwner
-                              ? context.tr(
-                                  'team',
-                                  'approvePendingRequestsWithThe',
-                                )
-                              : strings.roleHelp,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.inkMuted),
-                        ),
-                        if (pending.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          AppSection(
-                            title: 'Pending approvals (${pending.length})',
-                            child: Column(
-                              children: pending
-                                  .map(
-                                    (invite) => _invitationTile(
-                                      context,
-                                      invite,
-                                      clinicNames,
-                                      isOwner,
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: AppSpacing.lg),
-                        if (loading)
-                          const Center(child: CircularProgressIndicator())
-                        else if (users.isEmpty)
-                          AppSection(
-                            child: Center(child: Text(strings.noTeamMembers)),
-                          )
-                        else
-                          ...users.map(
-                            (user) => Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.sm,
-                              ),
-                              child: _TeamMemberCard(
-                                user: user,
-                                clinicNames: clinicNames,
-                                clinics: clinics,
-                                isOwner: isOwner,
-                                activeClinicId: session.activeClinicId,
-                                invitationDetails: invitations
-                                    .where(
-                                      (invite) =>
-                                          invite.status == 'pending' &&
-                                          invitationMatchesMember(invite, user),
-                                    )
-                                    .map(
-                                      (invite) => _invitationTile(
-                                        context,
-                                        invite,
-                                        clinicNames,
-                                        isOwner,
-                                        linked: true,
-                                        accessActive: invitationAccessIsActive(
-                                          invite,
-                                          user,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
-                  );
-                },
-              ),
+                    if (pending.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      AppSection(
+                        title: 'Pending approvals (${pending.length})',
+                        child: Column(
+                          children: pending
+                              .map(
+                                (invite) => _invitationTile(
+                                  context,
+                                  invite,
+                                  clinicNames,
+                                  isOwner,
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final active = clinics
+                            .where((c) => c.id == session.activeClinicId)
+                            .firstOrNull;
+                        final team = SettingsCard(
+                          title: active == null
+                              ? context.tr('team', 'teamAssignments')
+                              : '${active.name} · ${context.tr('team', 'teamAssignments')}',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (loading)
+                                const Center(child: CircularProgressIndicator())
+                              else if (users.isEmpty)
+                                AppSection(
+                                  child: Center(
+                                    child: Text(strings.noTeamMembers),
+                                  ),
+                                )
+                              else
+                                ...users.map(
+                                  (user) => Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.sm,
+                                    ),
+                                    child: _TeamMemberCard(
+                                      user: user,
+                                      clinicNames: clinicNames,
+                                      clinics: clinics,
+                                      isOwner: isOwner,
+                                      activeClinicId: session.activeClinicId,
+                                      invitationDetails: invitations
+                                          .where(
+                                            (invite) =>
+                                                invite.status == 'pending' &&
+                                                invitationMatchesMember(
+                                                  invite,
+                                                  user,
+                                                ),
+                                          )
+                                          .map(
+                                            (invite) => _invitationTile(
+                                              context,
+                                              invite,
+                                              clinicNames,
+                                              isOwner,
+                                              linked: true,
+                                              accessActive:
+                                                  invitationAccessIsActive(
+                                                    invite,
+                                                    user,
+                                                  ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                        final main = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (clinics.isNotEmpty) ...[
+                              _ClinicSwitcherCard(
+                                clinics: clinics,
+                                activeClinicId: session.activeClinicId,
+                                onSelect: session.selectClinic,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
+                            team,
+                            const SizedBox(height: AppSpacing.md),
+                            const RoleAccessMatrix(),
+                          ],
+                        );
+                        final side = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SettingsCard(
+                              title: context.tr('team', 'inviteStaffTitle'),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    context.tr('team', 'inviteStaffBody'),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  OutlinedButton.icon(
+                                    onPressed: clinics.isEmpty
+                                        ? null
+                                        : () => _invite(
+                                            context,
+                                            clinics,
+                                            isOwner,
+                                            session.activeClinicId,
+                                          ),
+                                    icon: const Icon(
+                                      Icons.person_add_alt_1_outlined,
+                                    ),
+                                    label: Text(
+                                      context.tr('team', 'inviteMember'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            SettingsCard(
+                              title: context.tr('team', 'accessAudit'),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AppDetail(
+                                    label: context.tr('team', 'currentContext'),
+                                    value: active == null
+                                        ? '—'
+                                        : [
+                                            active.name,
+                                            if (active.code.isNotEmpty)
+                                              active.code.toUpperCase(),
+                                          ].join(' · '),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    context.tr('team', 'switchNote'),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                        if (box.maxWidth < 1000) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              main,
+                              const SizedBox(height: AppSpacing.md),
+                              side,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: main),
+                            const SizedBox(width: AppSpacing.md),
+                            SizedBox(width: 300, child: side),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         );
       },
     );
@@ -453,17 +555,25 @@ class _TeamMemberCard extends StatelessWidget {
                 '${clinicNames[id] ?? id} (${(user.clinicRoleLists[id] ?? [user.clinicRoles[id] ?? user.role]).map((role) => AppRole.fromValue(role).displayName).join(', ')})',
           );
     final currentUser = user.id == ClinicAuth.instance.currentUser?.uid;
-    return Card(
+    final isAdmin = [
+      user.role,
+      ...user.clinicRoles.values,
+      for (final roles in user.clinicRoleLists.values) ...roles,
+    ].any((r) => AppRole.fromValue(r) == AppRole.clinicAdmin);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.softLine)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: AppColors.inverse,
+                  backgroundColor: AppColors.soft,
+                  foregroundColor: AppColors.primary,
                   child: Text(
                     user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
                   ),
@@ -475,9 +585,15 @@ class _TeamMemberCard extends StatelessWidget {
                     children: [
                       Text(
                         user.name.isEmpty ? user.email : user.name,
-                        style: Theme.of(context).textTheme.titleSmall,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      Text(user.email, overflow: TextOverflow.ellipsis),
+                      Text(
+                        user.email,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                       if (user.phone.isNotEmpty) Text(user.phone),
                       Text(
                         user.status == 'pending'
@@ -496,6 +612,15 @@ class _TeamMemberCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppColors.inkMuted,
                         ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      AppStatusPill(
+                        isAdmin
+                            ? context.tr('team', 'adminGranted')
+                            : context.tr('team', 'adminNotGranted'),
+                        tone: isAdmin
+                            ? AppStatusTone.positive
+                            : AppStatusTone.neutral,
                       ),
                     ],
                   ),
@@ -885,3 +1010,95 @@ Future<bool> _confirm(BuildContext context, String message) async =>
       ),
     ) ??
     false;
+
+/// Figma 28 "Clinic switcher and locations".
+class _ClinicSwitcherCard extends StatelessWidget {
+  const _ClinicSwitcherCard({
+    required this.clinics,
+    required this.activeClinicId,
+    required this.onSelect,
+  });
+  final List<ClinicProfile> clinics;
+  final String activeClinicId;
+  final Future<void> Function(String clinicId) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final shown = [...clinics]
+      ..sort(
+        (a, b) => (b.id == activeClinicId ? 1 : 0).compareTo(
+          a.id == activeClinicId ? 1 : 0,
+        ),
+      );
+    return SettingsCard(
+      title: context.tr('team', 'clinicSwitcher'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final clinic in shown.take(6))
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: clinic.id == activeClinicId
+                      ? AppColors.soft
+                      : AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(
+                    color: clinic.id == activeClinicId
+                        ? AppColors.primary
+                        : AppColors.line,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            clinic.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (clinic.code.isNotEmpty ||
+                              clinic.address.isNotEmpty)
+                            Text(
+                              [
+                                if (clinic.code.isNotEmpty)
+                                  clinic.code.toUpperCase(),
+                                if (clinic.address.isNotEmpty) clinic.address,
+                              ].join(' · '),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (clinic.id == activeClinicId)
+                      Text(
+                        '${context.tr('team', 'currentClinic')} ✓',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      )
+                    else
+                      OutlinedButton(
+                        onPressed: () => onSelect(clinic.id),
+                        child: Text(context.tr('team', 'switchClinic')),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Text(
+            context.tr('team', 'switchNote'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}

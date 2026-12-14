@@ -36,7 +36,7 @@ export function createClinicalArtifactHandler(db:Firestore,now:()=>Date=()=>new 
       const user=actor.data()??{},clinic=clinicDoc.data()??{},platform=platformDoc.data()??{};
       const rawRoles=user.clinic_role_lists?.[clinicId]??[user.clinic_roles?.[clinicId]??user.role];
       if(!actor.exists||!clinicDoc.exists||user.status!=="approved"||!(user.clinic_ids??[]).includes(clinicId)||!Array.isArray(rawRoles)||!rawRoles.map(normalize).some(r=>["doctor","physician"].includes(r))||clinic.active===false||!moduleOn(clinic,platform,"clinical")||(kind!=="carePlan"&&!moduleOn(clinic,platform,"laboratory")))return denied();
-      if(clinic.clinical_artifacts_v1!==true)return reject("Clinical document migration is not enabled");
+      if(clinic.clinical_artifacts_v1===false)return reject("Clinical document migration is not enabled");
       const e=parent.data();
       if(e&&(e.author_id!==uid||e.kind!==kind||(input.patientId!==undefined&&input.patientId!==e.patient_id)))return denied();
       if(receipt.exists){if(receipt.data()?.digest!==digest)throw new HttpsError("already-exists","Operation ID has different details");return receipt.data()!.result;}
