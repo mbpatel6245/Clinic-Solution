@@ -68,8 +68,10 @@ class _Repo extends PatientPortalRepository {
   Future<void> markRead({String? patientId}) async {}
 
   @override
-  Stream<List<PortalRequest>> pendingRequests({bool logisticsOnly = false}) =>
-      Stream.value(const []);
+  Stream<List<PortalRequest>> pendingRequests({
+    bool logisticsOnly = false,
+    String? scope,
+  }) => Stream.value(const []);
 }
 
 void main() {

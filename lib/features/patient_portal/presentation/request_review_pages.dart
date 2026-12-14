@@ -28,11 +28,24 @@ Widget _noteBox(BuildContext context, String label, String text) => ReviewField(
   value: reviewText(context, text),
 );
 
-Scaffold _shell(BuildContext context, String title, Widget body) => Scaffold(
-  backgroundColor: AppColors.canvas,
-  appBar: AppBar(),
-  body: body,
-);
+String _money(BuildContext context, double value) => NumberFormat.currency(
+  locale: Localizations.localeOf(context).toString(),
+  symbol: '₹',
+  decimalDigits: value == value.roundToDouble() ? 0 : 2,
+).format(value);
+
+/// A short, readable reference for an invoice id.
+String _invoiceLabel(String id) =>
+    id.length > 8 ? 'INV-${id.substring(0, 8).toUpperCase()}' : 'INV-$id';
+
+String _billingTypeKey(String type) => switch (type) {
+  'refund' => 'billingTypeRefund',
+  'correction' => 'billingTypeCorrection',
+  _ => 'billingTypeQuestion',
+};
+
+Scaffold _shell(BuildContext context, String title, Widget body) =>
+    Scaffold(backgroundColor: AppColors.canvas, appBar: AppBar(), body: body);
 
 /// Staff side of a pending request (58, 62 and the simpler reviews).
 class StaffRequestReviewPage extends StatefulWidget {
@@ -50,12 +63,18 @@ class StaffRequestReviewPage extends StatefulWidget {
 
 class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
   final _note = TextEditingController();
+  final _amount = TextEditingController();
   final Map<String, String> _operations = {};
   late DateTime _offer;
   bool _saving = false;
 
   PortalRequest get _r => widget.request;
   bool get _clinical => _r.kind == 'correction' && _r.scope == 'clinical';
+  bool get _dataCopy => _r.kind == 'data_copy';
+  bool get _billing => _r.kind == 'billing_review';
+
+  /// Records and billing answers always explain the outcome (server rule).
+  bool get _explained => _dataCopy || _billing;
 
   @override
   void initState() {
@@ -70,6 +89,7 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
   @override
   void dispose() {
     _note.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
@@ -78,8 +98,17 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
 
   /// [action] is approve, decline or offer.
   Future<void> _decide(String action) async {
-    if (action != 'approve' && _note.text.trim().length < 3) {
+    if ((action != 'approve' || _explained) && _note.text.trim().length < 3) {
       _say(reviewText(context, 'needsNote'));
+      return;
+    }
+    final amountText = _amount.text.trim();
+    final amount = amountText.isEmpty ? null : double.tryParse(amountText);
+    if (_billing &&
+        action == 'approve' &&
+        amountText.isNotEmpty &&
+        (amount == null || amount < 0 || amount > _r.invoicePaid)) {
+      _say(reviewText(context, 'amountTooHigh'));
       return;
     }
     if (action == 'offer' && !_offer.isAfter(DateTime.now())) {
@@ -99,6 +128,14 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
           requestId: _r.id,
           start: _offer,
           note: _note.text,
+        );
+      } else if (_billing) {
+        await repo.reviewBilling(
+          operationId: id,
+          requestId: _r.id,
+          approve: action == 'approve',
+          note: _note.text,
+          amount: action == 'approve' ? amount : null,
         );
       } else {
         await repo.review(
@@ -152,6 +189,10 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
     final cancel = _r.kind == 'cancel';
     final title = reschedule
         ? t('rescheduleTitle')
+        : _dataCopy
+        ? t('dataCopyTitle')
+        : _billing
+        ? t('billingTitle')
         : cancel
         ? t('cancelTitle')
         : _clinical
@@ -195,6 +236,8 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
               t(
                 cancel
                     ? 'approveCancel'
+                    : _explained
+                    ? 'recordDecision'
                     : _clinical
                     ? 'approveClinical'
                     : 'approveCorrection',
@@ -226,8 +269,43 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
         ),
         ReviewField(label: t('requestText'), value: _r.proposedValue),
       ],
+      if (_dataCopy) ...[
+        ReviewField(label: t('requestType'), value: t('dataCopyType')),
+        _noteBox(context, 'identityReview', 'identityReviewText'),
+        ReviewField(label: t('requestedScope'), value: _r.proposedValue),
+        _noteBox(context, 'fulfilmentRoute', 'fulfilmentRouteText'),
+      ],
+      if (_billing) ...[
+        ReviewField(
+          label: t('originalInvoice'),
+          value: [
+            _invoiceLabel(_r.invoiceId),
+            '${t('invoiceTotal')} ${_money(context, _r.invoiceTotal)}',
+            '${t('invoicePaid')} ${_money(context, _r.invoicePaid)}',
+          ].join(' · '),
+        ),
+        ReviewField(
+          label: t('requestType'),
+          value: t(_billingTypeKey(_r.field)),
+        ),
+      ],
       if (_r.reason.isNotEmpty)
         ReviewField(label: t('reason'), value: _r.reason),
+      if (_billing && _r.field != 'question')
+        ReviewField(
+          label: t('approvedAmount'),
+          child: TextField(
+            key: const ValueKey('review-amount'),
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: t(
+                'approvedAmountHint',
+              ).replaceAll('{amount}', _money(context, _r.invoicePaid)),
+            ),
+          ),
+        ),
       if (reschedule)
         ReviewField(
           label: t('offerTime'),
@@ -255,6 +333,13 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
       ] else if (_clinical) ...[
         _noteBox(context, 'authorisation', 'authorisationText'),
         _noteBox(context, 'traceability', 'traceabilityText'),
+      ] else if (_dataCopy) ...[
+        _noteBox(context, 'noAutoErasure', 'noAutoErasureText'),
+        _noteBox(context, 'auditMetadata', 'auditMetadataText'),
+      ] else if (_billing) ...[
+        _noteBox(context, 'policyReview', 'policyReviewText'),
+        _noteBox(context, 'paymentVerification', 'paymentVerificationText'),
+        _noteBox(context, 'refundDestination', 'refundDestinationText'),
       ] else ...[
         _noteBox(
           context,
@@ -276,7 +361,13 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
       context,
       title,
       ReviewFlowPage(
-        eyebrow: t(_clinical ? 'eyebrowDoctor' : 'eyebrowStaff'),
+        eyebrow: t(
+          _clinical
+              ? 'eyebrowDoctor'
+              : _dataCopy
+              ? 'eyebrowAdmin'
+              : 'eyebrowStaff',
+        ),
         title: title,
         subtitle: [
           patient,
@@ -286,6 +377,10 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
         bannerTitle: t(
           reschedule
               ? 'rescheduleBanner'
+              : _dataCopy
+              ? 'dataCopyBanner'
+              : _billing
+              ? 'billingBanner'
               : _clinical
               ? 'clinicalBanner'
               : 'pendingBanner',
@@ -293,13 +388,33 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
         bannerText: t(
           reschedule
               ? 'rescheduleBannerText'
+              : _dataCopy
+              ? 'dataCopyBannerText'
+              : _billing
+              ? 'billingBannerText'
               : _clinical
               ? 'clinicalBannerText'
               : 'pendingBannerText',
         ),
-        mainTitle: t(reschedule ? 'requestAndAvailability' : 'requestDetails'),
+        mainTitle: t(
+          reschedule
+              ? 'requestAndAvailability'
+              : _dataCopy
+              ? 'requestProcessing'
+              : _billing
+              ? 'invoiceAndRequest'
+              : 'requestDetails',
+        ),
         main: main,
-        sideTitle: t(_clinical ? 'beforeSigning' : 'beforeSending'),
+        sideTitle: t(
+          _clinical
+              ? 'beforeSigning'
+              : _dataCopy
+              ? 'retentionRequests'
+              : _billing
+              ? 'noAssumedEntitlement'
+              : 'beforeSending',
+        ),
         side: side,
       ),
     );
@@ -468,7 +583,11 @@ class _PatientRequestPageState extends State<PatientRequestPage> {
       if (_r.proposedStart != null) _when(context, _r.proposedStart),
       if (_r.proposedValue.isNotEmpty) _r.proposedValue,
     ].join(' · ');
+    final billing = _r.kind == 'billing_review';
     final (bannerTitle, tone) = switch (status) {
+      'approved' when billing => ('billingApproved', ReviewTone.positive),
+      'declined' when billing => ('billingDeclined', ReviewTone.warning),
+      'pending' when billing => ('billingPending', ReviewTone.info),
       'approved' => ('outcomeApproved', ReviewTone.positive),
       'declined' => ('outcomeDeclined', ReviewTone.warning),
       'offer_declined' => ('outcomeOfferDeclined', ReviewTone.info),
@@ -493,6 +612,26 @@ class _PatientRequestPageState extends State<PatientRequestPage> {
         mainTitle: portalRequestTitle(context, _r),
         main: [
           ReviewField(label: t('youAsked'), value: asked),
+          if (billing) ...[
+            ReviewField(
+              label: t('originalInvoice'),
+              value: [
+                _invoiceLabel(_r.invoiceId),
+                '${t('invoiceTotal')} ${_money(context, _r.invoiceTotal)}',
+                '${t('invoicePaid')} ${_money(context, _r.invoicePaid)}',
+              ].join(' · '),
+            ),
+            ReviewField(
+              label: t('requestType'),
+              value: t(_billingTypeKey(_r.field)),
+            ),
+            if (status == 'approved' && _r.approvedAmount != null)
+              ReviewField(
+                label: t('approvedAmount'),
+                value:
+                    '${_money(context, _r.approvedAmount!)} · ${t('notYetRefunded')}',
+              ),
+          ],
           if (_r.reason.isNotEmpty)
             ReviewField(label: t('reason'), value: _r.reason),
           if (_r.offeredStart != null)
@@ -522,7 +661,10 @@ class _PatientRequestPageState extends State<PatientRequestPage> {
         ],
         sideTitle: t('needHelp'),
         side: [
-          _noteBox(context, 'furtherQuestions', 'furtherQuestionsText'),
+          if (billing)
+            _noteBox(context, 'refundTiming', 'refundTimingText')
+          else
+            _noteBox(context, 'furtherQuestions', 'furtherQuestionsText'),
           _noteBox(context, 'privacy', 'privacyText'),
           _back('back'),
         ],

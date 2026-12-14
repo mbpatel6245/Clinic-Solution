@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/design/app_theme.dart';
+import '../../../l10n/ui_text.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../payments/presentation/payment_widgets.dart';
@@ -37,6 +38,8 @@ String portalRequestTitle(
 ) => switch (r.kind) {
   'reschedule' => portalText(context, 'rescheduleRequest'),
   'cancel' => portalText(context, 'cancelRequest'),
+  'data_copy' => context.tr('review', 'dataCopyRequest'),
+  'billing_review' => context.tr('review', 'billingReviewRequest'),
   _ =>
     '${portalText(context, 'correctionRequest')}: ${portalFieldLabel(context, r.field)}',
 };

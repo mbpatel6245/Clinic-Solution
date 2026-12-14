@@ -14,7 +14,7 @@ before(async () => {
   await env.withSecurityRulesDisabled(async context => {
     const store = context.firestore();
     for (const id of ['a','b']) await setDoc(doc(store,`clinics/${id}`),{active:true});
-    for (const [uid,role,clinic] of [['doctor','doctor','a'],['staff','receptionist','a'],['patient','patient','a'],['other','patient','a'],['pharmacy','pharmacist','a'],['outsider','doctor','b']]) {
+    for (const [uid,role,clinic] of [['doctor','doctor','a'],['staff','receptionist','a'],['patient','patient','a'],['other','patient','a'],['pharmacy','pharmacist','a'],['accounts','accountant','a'],['admin','clinic_admin','a'],['outsider','doctor','b']]) {
       await setDoc(doc(store,`users/${uid}`),{role,status:'approved',active_clinic_id:clinic,clinic_ids:[clinic],clinic_roles:{[clinic]:role}});
     }
     await setDoc(doc(store,'clinics/a/patient_conversations/patient'),{patient_id:'patient',unread_for_staff:1});
@@ -22,7 +22,10 @@ before(async () => {
     await setDoc(doc(store,'clinics/a/patient_conversations/patient/messages/clinical'),{topic:'clinical',text:'Rash'});
     await setDoc(doc(store,'clinics/a/patient_requests/visit'),{patient_id:'patient',scope:'logistics',kind:'cancel',status:'pending'});
     await setDoc(doc(store,'clinics/a/patient_requests/chart'),{patient_id:'patient',scope:'clinical',kind:'correction',status:'pending'});
+    await setDoc(doc(store,'clinics/a/patient_requests/bill'),{patient_id:'patient',scope:'billing',kind:'billing_review',status:'pending'});
     await setDoc(doc(store,'clinics/a/patient_consents/patient'),{patient_id:'patient',sms:true});
+    await setDoc(doc(store,'clinics/a/reminder_rules/appointment'),{status:'draft'});
+    await setDoc(doc(store,'clinics/a/access_requests/ask'),{requester_uid:'staff',task:'billing',status:'pending'});
     await setDoc(doc(store,'clinics/a/portal_receipts/patient_op'),{digest:'x'});
   });
 });
@@ -55,6 +58,27 @@ test('reception sees logistics only; clinicians see everything; others nothing',
     await assertFails(getDocs(collection(db(uid),'clinics/a/patient_conversations')));
     await assertFails(getDoc(doc(db(uid),'clinics/a/patient_requests/visit')));
   }
+});
+test('accounts read billing reviews only',async()=>{
+  const a=db('accounts');
+  await assertSucceeds(getDoc(doc(a,'clinics/a/patient_requests/bill')));
+  await assertSucceeds(getDocs(query(collection(a,'clinics/a/patient_requests'),where('scope','==','billing'))));
+  await assertFails(getDoc(doc(a,'clinics/a/patient_requests/visit')));
+  await assertFails(getDoc(doc(db('staff'),'clinics/a/patient_requests/bill')));
+});
+test('access requests: requester and administrators read, nobody writes',async()=>{
+  await assertSucceeds(getDoc(doc(db('staff'),'clinics/a/access_requests/ask')));
+  await assertSucceeds(getDocs(query(collection(db('staff'),'clinics/a/access_requests'),where('requester_uid','==','staff'))));
+  await assertSucceeds(getDocs(query(collection(db('admin'),'clinics/a/access_requests'),where('status','==','pending'))));
+  await assertFails(getDoc(doc(db('doctor'),'clinics/a/access_requests/ask')));
+  await assertFails(getDoc(doc(db('outsider'),'clinics/a/access_requests/ask')));
+  await assertFails(setDoc(doc(db('admin'),'clinics/a/access_requests/new'),{requester_uid:'admin',status:'approved'}));
+  await assertFails(updateDoc(doc(db('staff'),'clinics/a/access_requests/ask'),{status:'approved'}));
+});
+test('reminder rule: administrators read, nobody writes',async()=>{
+  await assertSucceeds(getDoc(doc(db('admin'),'clinics/a/reminder_rules/appointment')));
+  await assertFails(getDoc(doc(db('staff'),'clinics/a/reminder_rules/appointment')));
+  await assertFails(setDoc(doc(db('admin'),'clinics/a/reminder_rules/appointment'),{status:'active'}));
 });
 test('nobody writes portal collections directly',async()=>{
   for (const uid of ['patient','staff','doctor']) {

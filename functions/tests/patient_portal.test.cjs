@@ -11,20 +11,23 @@ let sequence=0;
 const NOW=new Date('2026-11-01T00:00:00Z');
 async function setup(){
   const n=++sequence,clinicId=`clinic-${runId}-${n}`;
-  const ids={patient:`patient-${n}`,other:`other-${n}`,reception:`reception-${n}`,doctor:`doctor-${n}`};
+  const ids={patient:`patient-${n}`,other:`other-${n}`,reception:`reception-${n}`,doctor:`doctor-${n}`,admin:`admin-${n}`,accounts:`accounts-${n}`};
   await Promise.all([
     db.doc(`clinics/${clinicId}`).set({active:true,timezone:'Asia/Kolkata',opening_time:'09:00',closing_time:'18:00',working_days:[1,2,3,4,5,6]}),
     db.doc(`users/${ids.patient}`).set({status:'approved',role:'patient',display_name:'Synthetic Patient',clinic_ids:[clinicId]}),
     db.doc(`users/${ids.other}`).set({status:'approved',role:'patient',display_name:'Other Patient',clinic_ids:[clinicId]}),
     db.doc(`users/${ids.reception}`).set({status:'approved',role:'receptionist',clinic_ids:[clinicId]}),
     db.doc(`users/${ids.doctor}`).set({status:'approved',role:'doctor',display_name:'Synthetic Doctor',clinic_ids:[clinicId]}),
+    db.doc(`users/${ids.admin}`).set({status:'approved',role:'clinic_admin',clinic_ids:[clinicId]}),
+    db.doc(`users/${ids.accounts}`).set({status:'approved',role:'accountant',clinic_ids:[clinicId]}),
+    db.doc(`clinics/${clinicId}/invoices/inv1`).set({patient_id:ids.patient,patient_name:'Synthetic Patient',lines:[{label:'Consultation',amount:800},{label:'Review',amount:200}],amount_paid:900,status:'paid'}),
     db.doc(`clinics/${clinicId}/patients/record-${n}`).set({first_name:'Synthetic',phone:'+919000000001',user_id:ids.patient}),
     db.doc(`clinics/${clinicId}/appointments/visit`).set({patient_name:'Synthetic Patient',phone:'+919000000001',created_by:ids.patient,status:'booked',practitioner_id:ids.doctor,duration_minutes:15,scheduled_at:Timestamp.fromDate(new Date('2026-11-02T04:00:00Z'))}),
     db.doc(`clinics/${clinicId}/appointments/busy`).set({patient_name:'Someone',phone:'+919000000002',created_by:ids.reception,status:'booked',practitioner_id:ids.doctor,duration_minutes:15,scheduled_at:Timestamp.fromDate(new Date('2026-11-02T05:00:00Z'))}),
   ]);
   const run=createPatientPortalHandler(db,()=>NOW);
   const as=(uid)=>(data)=>run({auth:{uid},data:{clinicId,...data}});
-  return {clinicId,ids,run,patient:as(ids.patient),other:as(ids.other),reception:as(ids.reception),doctor:as(ids.doctor)};
+  return {clinicId,ids,run,patient:as(ids.patient),other:as(ids.other),reception:as(ids.reception),doctor:as(ids.doctor),admin:as(ids.admin),accounts:as(ids.accounts)};
 }
 
 test('patient message is stored once and replays return the same result',async()=>{
@@ -138,4 +141,35 @@ test('outsiders and unapproved accounts are refused',async()=>{
   await db.doc(`users/${f.ids.other}`).update({status:'pending'});
   await assert.rejects(f.other({kind:'sendMessage',operationId:'s',topic:'general',text:'hi'}),e=>e.code==='permission-denied');
   await assert.rejects(f.run({auth:null,data:{}}),e=>e.code==='unauthenticated');
+});
+
+test('a records copy request is decided by a clinic admin with a reason',async()=>{
+  const f=await setup();
+  await assert.rejects(f.reception({kind:'requestDataCopy',operationId:'x',scope:'All my visit summaries'}),e=>e.code==='permission-denied');
+  await f.patient({kind:'requestDataCopy',operationId:'d1',scope:'Released visit summaries from October'});
+  await assert.rejects(f.patient({kind:'requestDataCopy',operationId:'d2',scope:'Again please'}),e=>e.code==='already-exists');
+  const saved=(await db.doc(`clinics/${f.clinicId}/patient_requests/d1`).get()).data();
+  assert.equal(saved.kind,'data_copy');assert.equal(saved.scope,'admin');
+  await assert.rejects(f.reception({kind:'reviewRequest',operationId:'r1',requestId:'d1',decision:'approve',note:'Fine'}),e=>e.code==='permission-denied');
+  await assert.rejects(f.doctor({kind:'reviewRequest',operationId:'r2',requestId:'d1',decision:'approve',note:'Fine'}),e=>e.code==='permission-denied');
+  await assert.rejects(f.admin({kind:'reviewRequest',operationId:'r3',requestId:'d1',decision:'approve'}),e=>e.code==='invalid-argument');
+  await f.admin({kind:'reviewRequest',operationId:'r4',requestId:'d1',decision:'approve',note:'Released to your portal'});
+  assert.equal((await db.doc(`clinics/${f.clinicId}/patient_requests/d1`).get()).data().status,'approved');
+});
+
+test('a billing review covers only own invoices and never moves money',async()=>{
+  const f=await setup();
+  await assert.rejects(f.other({kind:'requestBillingReview',operationId:'b0',invoiceId:'inv1',type:'refund',reason:'Not my bill'}),e=>e.code==='not-found');
+  await assert.rejects(f.patient({kind:'requestBillingReview',operationId:'b1',invoiceId:'inv1',type:'cash',reason:'Refund please'}),e=>e.code==='invalid-argument');
+  await f.patient({kind:'requestBillingReview',operationId:'b2',invoiceId:'inv1',type:'refund',reason:'Charged twice for review'});
+  await assert.rejects(f.patient({kind:'requestBillingReview',operationId:'b3',invoiceId:'inv1',type:'question',reason:'Another question'}),e=>e.code==='already-exists');
+  const saved=(await db.doc(`clinics/${f.clinicId}/patient_requests/b2`).get()).data();
+  assert.equal(saved.scope,'billing');assert.equal(saved.invoice_total,1000);assert.equal(saved.invoice_paid,900);
+  await assert.rejects(f.reception({kind:'reviewRequest',operationId:'r1',requestId:'b2',decision:'approve',note:'ok'}),e=>e.code==='permission-denied');
+  await assert.rejects(f.accounts({kind:'reviewRequest',operationId:'r2',requestId:'b2',decision:'approve',note:'Too much',amount:950}),e=>e.code==='invalid-argument');
+  await f.accounts({kind:'reviewRequest',operationId:'r3',requestId:'b2',decision:'approve',note:'Review fee refunded at the desk',amount:200});
+  const decided=(await db.doc(`clinics/${f.clinicId}/patient_requests/b2`).get()).data();
+  assert.equal(decided.status,'approved');assert.equal(decided.approved_amount,200);
+  const invoice=(await db.doc(`clinics/${f.clinicId}/invoices/inv1`).get()).data();
+  assert.equal(invoice.amount_paid,900);assert.equal(invoice.status,'paid');
 });

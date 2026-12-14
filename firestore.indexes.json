@@ -93,11 +93,23 @@
         {"fieldPath": "consent", "order": "ASCENDING"},
         {"fieldPath": "lease_expires_at", "order": "ASCENDING"}
       ]
+    },
+    {
+      "collectionGroup": "reminders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "source", "order": "ASCENDING"},
+        {"fieldPath": "scheduled_at", "order": "DESCENDING"}
+      ]
     }
   ],
   "fieldOverrides": [
     {"collectionGroup": "notification_rate_limits", "fieldPath": "expires_at", "ttl": true, "indexes": []},
     {"collectionGroup": "team_invites", "fieldPath": "email", "indexes": [
+      {"order": "ASCENDING", "queryScope": "COLLECTION"},
+      {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
+    ]},
+    {"collectionGroup": "reminder_rules", "fieldPath": "status", "indexes": [
       {"order": "ASCENDING", "queryScope": "COLLECTION"},
       {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
     ]}

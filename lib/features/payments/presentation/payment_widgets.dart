@@ -977,9 +977,13 @@ class PortalInvoicesSection extends StatefulWidget {
     this.repository,
     this.invoices,
     this.opener,
+    this.onAskAboutBill,
   });
   final String clinicId, patientId;
   final PaymentsRepository? repository;
+
+  /// Figma 66: lets the patient ask the clinic about a bill.
+  final void Function(ClinicInvoice invoice)? onAskAboutBill;
 
   /// For tests; defaults to the patient's invoices in the store.
   final Stream<List<ClinicInvoice>>? invoices;
@@ -1075,7 +1079,11 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
         );
         final detail = selected == null
             ? null
-            : _BillDetail(invoice: selected, money: money);
+            : _BillDetail(
+                invoice: selected,
+                money: money,
+                onAsk: widget.onAskAboutBill,
+              );
         return LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 900;
@@ -1301,9 +1309,10 @@ class _BillStatusPill extends StatelessWidget {
 }
 
 class _BillDetail extends StatelessWidget {
-  const _BillDetail({required this.invoice, required this.money});
+  const _BillDetail({required this.invoice, required this.money, this.onAsk});
   final ClinicInvoice invoice;
   final String Function(double) money;
+  final void Function(ClinicInvoice invoice)? onAsk;
 
   @override
   Widget build(BuildContext context) {
@@ -1386,6 +1395,15 @@ class _BillDetail extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          if (onAsk != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              key: const ValueKey('ask-about-bill'),
+              onPressed: () => onAsk!(invoice),
+              icon: const Icon(Icons.help_outline, size: 18),
+              label: Text(context.tr('review', 'askAboutBill')),
+            ),
+          ],
         ],
       ),
     );

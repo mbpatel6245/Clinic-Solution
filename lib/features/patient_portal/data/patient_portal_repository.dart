@@ -24,6 +24,7 @@ DateTime? _date(Object? value) => value is Timestamp
     ? value
     : null;
 int _int(Object? value) => value is num ? value.toInt() : 0;
+double _num(Object? value) => value is num ? value.toDouble() : 0;
 
 class PortalMessage {
   const PortalMessage({
@@ -86,6 +87,10 @@ class PortalRequest {
     this.originalStart,
     this.proposedStart,
     this.offeredStart,
+    this.invoiceId = '',
+    this.invoiceTotal = 0,
+    this.invoicePaid = 0,
+    this.approvedAmount,
     this.field = '',
     this.proposedValue = '',
     this.reason = '',
@@ -104,6 +109,12 @@ class PortalRequest {
         originalStart: _date(data['original_start']),
         proposedStart: _date(data['proposed_start']),
         offeredStart: _date(data['offered_start']),
+        invoiceId: '${data['invoice_id'] ?? ''}',
+        invoiceTotal: _num(data['invoice_total']),
+        invoicePaid: _num(data['invoice_paid']),
+        approvedAmount: data['approved_amount'] is num
+            ? (data['approved_amount'] as num).toDouble()
+            : null,
         field: '${data['field'] ?? ''}',
         proposedValue: '${data['proposed_value'] ?? ''}',
         reason: '${data['reason'] ?? ''}',
@@ -113,6 +124,14 @@ class PortalRequest {
   final String id, kind, scope, status, patientId, patientName;
   final String appointmentId, field, proposedValue, reason, reviewNote;
   final DateTime? originalStart, proposedStart, offeredStart, createdAt;
+
+  /// Billing reviews (Figma 66/67): the invoice and what it showed when asked.
+  final String invoiceId;
+  final double invoiceTotal, invoicePaid;
+
+  /// The amount a clinic approved for a billing review, if any. Approval is
+  /// a decision only; the refund itself is recorded on the invoice.
+  final double? approvedAmount;
   bool get pending => status == 'pending';
 
   /// The clinic offered another time; the patient has not answered yet.
@@ -250,11 +269,17 @@ class PatientPortalRepository {
         .where('patient_id', isEqualTo: patientId),
   );
 
-  Stream<List<PortalRequest>> pendingRequests({bool logisticsOnly = false}) {
+  /// [scope] narrows the list to one review queue; reception always gets
+  /// logistics only, and accounts staff may only read 'billing'.
+  Stream<List<PortalRequest>> pendingRequests({
+    bool logisticsOnly = false,
+    String? scope,
+  }) {
     Query<Map<String, dynamic>> query = _clinic
         .collection('patient_requests')
         .where('status', isEqualTo: 'pending');
-    if (logisticsOnly) query = query.where('scope', isEqualTo: 'logistics');
+    final only = logisticsOnly ? 'logistics' : scope;
+    if (only != null) query = query.where('scope', isEqualTo: only);
     return _requests(query);
   }
 
@@ -355,6 +380,43 @@ class PatientPortalRepository {
   }) => _run('respondOffer', operationId, {
     'requestId': requestId,
     'accept': accept,
+  });
+
+  /// Figma 64: ask the clinic for a copy of the patient's own records.
+  Future<void> requestDataCopy({
+    required String operationId,
+    required String scope,
+    String reason = '',
+  }) => _run('requestDataCopy', operationId, {
+    'scope': scope.trim(),
+    'reason': reason.trim(),
+  });
+
+  /// Figma 66: ask the clinic to review one of the patient's bills.
+  /// [type] is refund, correction or question.
+  Future<void> requestBillingReview({
+    required String operationId,
+    required String invoiceId,
+    required String type,
+    required String reason,
+  }) => _run('requestBillingReview', operationId, {
+    'invoiceId': invoiceId,
+    'type': type,
+    'reason': reason.trim(),
+  });
+
+  /// Billing review decision with an optional approved amount.
+  Future<void> reviewBilling({
+    required String operationId,
+    required String requestId,
+    required bool approve,
+    required String note,
+    double? amount,
+  }) => _run('reviewRequest', operationId, {
+    'requestId': requestId,
+    'decision': approve ? 'approve' : 'decline',
+    'note': note.trim(),
+    'amount': ?amount,
   });
 
   Future<void> requestCorrection({

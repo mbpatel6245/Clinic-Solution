@@ -22,6 +22,16 @@ bool portalLogisticsOnly(Set<AppRole> roles) => !roles.any(
   }.contains(r),
 );
 
+/// Records-copy (admin) and billing requests are decided by clinic
+/// administrators; accounts staff see billing in the Billing page.
+bool portalOfficeQueues(Set<AppRole> roles) => roles.any(
+  (r) => const {
+    AppRole.platformOwner,
+    AppRole.clinicAdmin,
+    AppRole.branchManager,
+  }.contains(r),
+);
+
 /// Clinic side of the patient portal: conversations and patient requests.
 class PatientInboxScreen extends StatefulWidget {
   const PatientInboxScreen({super.key, this.repository});
@@ -89,7 +99,11 @@ class _PatientInboxScreenState extends State<PatientInboxScreen> {
                   repository: repository,
                   logisticsOnly: logisticsOnly,
                 ),
-                _Requests(repository: repository, logisticsOnly: logisticsOnly),
+                _Requests(
+                  repository: repository,
+                  logisticsOnly: logisticsOnly,
+                  office: portalOfficeQueues(session.roles),
+                ),
               ],
             ),
           ),
@@ -527,9 +541,13 @@ class _ThreadPanel extends StatelessWidget {
 }
 
 class _Requests extends StatelessWidget {
-  const _Requests({required this.repository, required this.logisticsOnly});
+  const _Requests({
+    required this.repository,
+    required this.logisticsOnly,
+    required this.office,
+  });
   final PatientPortalRepository repository;
-  final bool logisticsOnly;
+  final bool logisticsOnly, office;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<PortalRequest>>(
@@ -541,7 +559,9 @@ class _Requests extends StatelessWidget {
       if (!snapshot.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
-      final items = snapshot.data!;
+      final items = snapshot.data!
+          .where((r) => office || (r.scope != 'admin' && r.scope != 'billing'))
+          .toList();
       if (items.isEmpty) {
         return Center(child: Text(portalText(context, 'noPendingRequests')));
       }
@@ -608,4 +628,73 @@ class _RequestCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Figma 66: the billing review queue, shown on the Billing page to clinic
+/// administrators and accounts staff.
+class BillingRequestsSection extends StatefulWidget {
+  const BillingRequestsSection({
+    super.key,
+    required this.clinicId,
+    this.repository,
+  });
+  final String clinicId;
+  final PatientPortalRepository? repository;
+
+  @override
+  State<BillingRequestsSection> createState() => _BillingRequestsSectionState();
+}
+
+class _BillingRequestsSectionState extends State<BillingRequestsSection> {
+  late final PatientPortalRepository _repo =
+      widget.repository ?? PatientPortalRepository(widget.clinicId);
+  late final Stream<List<PortalRequest>> _pending = _repo.pendingRequests(
+    scope: 'billing',
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<PortalRequest>>(
+    stream: _pending,
+    builder: (context, snapshot) {
+      final items = snapshot.data ?? const <PortalRequest>[];
+      if (items.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: AppSection(
+          title: reviewText(context, 'billingTitle'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final r in items)
+                ListTile(
+                  key: ValueKey('billing-request-${r.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    r.patientName.isEmpty
+                        ? portalText(context, 'patient')
+                        : r.patientName,
+                  ),
+                  subtitle: Text(
+                    r.reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<bool>(
+                        builder: (_) => StaffRequestReviewPage(
+                          repository: _repo,
+                          request: r,
+                        ),
+                      ),
+                    ),
+                    child: Text(reviewText(context, 'openReview')),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

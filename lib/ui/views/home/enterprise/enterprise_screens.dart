@@ -5,6 +5,9 @@ import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
+import '../../../../features/reminder_rule/presentation/reminder_rule_page.dart';
+import '../../../../features/patient_portal/presentation/patient_inbox_screen.dart'
+    show BillingRequestsSection;
 import '../../../../features/public_site/presentation/clinic_page_publisher.dart';
 import '../../../../features/owner/presentation/owner_dashboard.dart';
 import 'dart:convert';
@@ -204,6 +207,12 @@ class ClinicSetupScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.md),
                         ClinicPrivacyCard(clinic: clinic),
+                        const SizedBox(height: AppSpacing.md),
+                        AppointmentRemindersCard(
+                          key: ValueKey('reminders-${clinic.id}'),
+                          clinicId: clinic.id,
+                          clinicName: clinic.name,
+                        ),
                       ],
                     );
                     if (box.maxWidth < 1000) {
@@ -1760,6 +1769,11 @@ class BillingScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
+            if (_reviewsBilling(context))
+              BillingRequestsSection(
+                key: ValueKey(context.read<SessionController>().activeClinicId),
+                clinicId: context.read<SessionController>().activeClinicId,
+              ),
             if (!frontDesk) ...[
               ResponsiveGrid(
                 children: [
@@ -1790,6 +1804,21 @@ class BillingScreen extends StatelessWidget {
       );
     },
   );
+
+  /// Billing reviews go to clinic administrators and accounts staff.
+  static bool _reviewsBilling(BuildContext context) {
+    final session = context.read<SessionController>();
+    return !session.isAllClinics &&
+        session.activeClinicId.isNotEmpty &&
+        session.roles.any(
+          (r) => const {
+            AppRole.platformOwner,
+            AppRole.clinicAdmin,
+            AppRole.branchManager,
+            AppRole.accountant,
+          }.contains(r),
+        );
+  }
 
   Future<void> _invoiceDialog(BuildContext context) async {
     final patient = TextEditingController();

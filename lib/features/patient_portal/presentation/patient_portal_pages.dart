@@ -13,7 +13,9 @@ import '../../clinical/presentation/patient_clinical_copies.dart';
 import '../../payments/presentation/payment_widgets.dart';
 import '../data/patient_portal_repository.dart';
 import 'patient_portal_sections.dart';
+import 'patient_request_dialogs.dart';
 import 'portal_chat.dart';
+import 'request_review_pages.dart' show reviewText;
 
 /// Figma patient portal pages (17 records, 18 billing, 23 messages and
 /// 49 profile). Each one works on the clinic the patient has chosen.
@@ -497,6 +499,18 @@ class PatientBillingPage extends StatelessWidget {
             key: ValueKey('${scope.clinicId}/${scope.patientId}'),
             clinicId: scope.clinicId,
             patientId: scope.patientId,
+            onAskAboutBill: (invoice) async {
+              final sent = await showBillingReviewRequestDialog(
+                context,
+                repository: PatientPortalRepository(scope.clinicId),
+                invoiceId: invoice.id,
+              );
+              if (sent && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(reviewText(context, 'requestSent'))),
+                );
+              }
+            },
           ),
         ],
       ),
@@ -860,9 +874,33 @@ class _PatientProfilePageState extends State<PatientProfilePage>
               PortalCard(
                 title: portalText(context, 'privacySupportTitle'),
                 color: AppColors.soft,
-                child: Text(
-                  _clinic(context, 'privacySupportBody', scope.clinicName),
-                  style: Theme.of(context).textTheme.bodySmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _clinic(context, 'privacySupportBody', scope.clinicName),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      key: const ValueKey('request-records-copy'),
+                      onPressed: () async {
+                        final sent = await showDataCopyRequestDialog(
+                          context,
+                          repository: repository,
+                        );
+                        if (sent && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(reviewText(context, 'requestSent')),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.folder_copy_outlined, size: 18),
+                      label: Text(reviewText(context, 'requestRecordsCopy')),
+                    ),
+                  ],
                 ),
               ),
             ],
