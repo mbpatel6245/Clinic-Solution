@@ -542,19 +542,20 @@ class _HomeScreenState extends State<HomeScreen> {
             'clinicSetup' => 'imgSettings2',
             _ => null,
           };
-          final node = switch (selectedFeature) {
-            AppFeature.dashboard => '4_17763',
-            AppFeature.appointments => '4_18438',
-            AppFeature.reception => '12_4553',
-            _ => '4_18003',
-          };
+          // One icon set, tinted here: the exported SVGs carry the colours of
+          // the Figma frame they came from, which hid some icons when a
+          // different page was selected.
+          final color = id == selectedFeature.name
+              ? Colors.white
+              : UviloTheme.muted;
           return icon == null
               ? Icon(destinations.firstWhere((d) => d.feature.name == id).icon)
               : SizedBox(
                   width: 18,
                   height: 18,
                   child: SvgPicture.asset(
-                    'assets/figma/phase2/n${node}_$icon.svg',
+                    'assets/figma/phase2/n4_18003_$icon.svg',
+                    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
                   ),
                 );
         },

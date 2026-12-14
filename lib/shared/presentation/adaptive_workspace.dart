@@ -141,45 +141,50 @@ class AdaptiveWorkspace extends StatelessWidget {
                         padding: figmaNavigation
                             ? const EdgeInsets.fromLTRB(16, 0, 16, 6)
                             : EdgeInsets.zero,
-                        child: ListTile(
-                          minTileHeight: figmaNavigation ? 44 : null,
-                          minLeadingWidth: figmaNavigation ? 18 : null,
-                          titleTextStyle: figmaNavigation
-                              ? TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: destination.id == selectedId
-                                      ? Colors.white
-                                      : UviloTheme.ink,
-                                )
-                              : null,
-                          tileColor: figmaNavigation ? Colors.white : null,
-                          shape: figmaNavigation
-                              ? RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  side: BorderSide(
+                        // Own Material so tile colours paint inside the
+                        // scrolling list instead of over the header/footer.
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: ListTile(
+                            minTileHeight: figmaNavigation ? 44 : null,
+                            minLeadingWidth: figmaNavigation ? 18 : null,
+                            titleTextStyle: figmaNavigation
+                                ? TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
                                     color: destination.id == selectedId
-                                        ? UviloTheme.primary
-                                        : UviloTheme.border,
-                                  ),
-                                )
-                              : null,
-                          selected: destination.id == selectedId,
-                          selectedTileColor: figmaNavigation
-                              ? UviloTheme.primary
-                              : UviloTheme.soft,
-                          selectedColor: figmaNavigation
-                              ? Colors.white
-                              : UviloTheme.primary,
-                          leading:
-                              navigationIconBuilder?.call(destination.id) ??
-                              Icon(destination.icon),
-                          title: Text(destination.label),
-                          onTap: () {
-                            if (close) Navigator.of(context).pop();
-                            onSelect(destination.id);
-                          },
+                                        ? Colors.white
+                                        : UviloTheme.ink,
+                                  )
+                                : null,
+                            tileColor: figmaNavigation ? Colors.white : null,
+                            shape: figmaNavigation
+                                ? RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    side: BorderSide(
+                                      color: destination.id == selectedId
+                                          ? UviloTheme.primary
+                                          : UviloTheme.border,
+                                    ),
+                                  )
+                                : null,
+                            selected: destination.id == selectedId,
+                            selectedTileColor: figmaNavigation
+                                ? UviloTheme.primary
+                                : UviloTheme.soft,
+                            selectedColor: figmaNavigation
+                                ? Colors.white
+                                : UviloTheme.primary,
+                            leading:
+                                navigationIconBuilder?.call(destination.id) ??
+                                Icon(destination.icon),
+                            title: Text(destination.label),
+                            onTap: () {
+                              if (close) Navigator.of(context).pop();
+                              onSelect(destination.id);
+                            },
+                          ),
                         ),
                       ),
                   ],
