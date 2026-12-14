@@ -250,8 +250,8 @@ class _AdministrativePatientProfileViewState
               children: [
                 Text(
                   l('profile'),
-                  style: const TextStyle(
-                    fontSize: 28,
+                  style: TextStyle(
+                    fontSize: appPageTitleSize(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

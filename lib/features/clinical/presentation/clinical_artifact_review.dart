@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../core/design/uvilo_theme.dart';
 import '../../../shared/presentation/guarded_dialog_content.dart';
 import '../domain/clinical_artifact.dart';
 import '../data/firebase_clinical_artifact_repository.dart';

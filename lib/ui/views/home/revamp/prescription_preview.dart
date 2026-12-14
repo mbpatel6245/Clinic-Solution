@@ -1,7 +1,6 @@
 import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'dart:typed_data';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
-import '../../../../core/design/uvilo_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';

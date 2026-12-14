@@ -81,7 +81,7 @@ class DoctorMyDay extends StatelessWidget {
       child: Text('$label →', style: const TextStyle(fontSize: 11)),
     );
 
-    final metrics = ResponsiveGrid(
+    final metrics = AppMetricGrid(
       minimumItemWidth: 200,
       children: [
         AppMetricCard(

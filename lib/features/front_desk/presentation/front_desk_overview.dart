@@ -208,8 +208,8 @@ class FrontDeskOverview extends StatelessWidget {
               children: [
                 Text(
                   d('heading'),
-                  style: const TextStyle(
-                    fontSize: 30,
+                  style: TextStyle(
+                    fontSize: appPageTitleSize(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

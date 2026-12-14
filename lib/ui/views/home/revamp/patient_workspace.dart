@@ -1,7 +1,6 @@
 import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
-import '../../../../core/design/uvilo_theme.dart';
 import '../../../../features/clinical/presentation/clinical_record_overview.dart';
 import '../../../../features/patients/presentation/administrative_patient_profile.dart';
 import 'package:intl/intl.dart';

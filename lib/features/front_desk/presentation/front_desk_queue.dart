@@ -379,8 +379,8 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               children: [
                 Text(
                   d('arrivalHeading'),
-                  style: const TextStyle(
-                    fontSize: 30,
+                  style: TextStyle(
+                    fontSize: appPageTitleSize(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

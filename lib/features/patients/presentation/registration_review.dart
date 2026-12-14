@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../shared/presentation/guarded_dialog_content.dart';
 import 'package:intl/intl.dart';
-import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../domain/patient_directory.dart';

@@ -5,7 +5,6 @@ import 'package:printing/printing.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/review_flow.dart';
-import '../../../core/design/uvilo_theme.dart';
 import '../data/patient_clinical_artifacts.dart';
 import 'clinical_artifact_document.dart';
 import 'clinical_artifact_labels.dart';

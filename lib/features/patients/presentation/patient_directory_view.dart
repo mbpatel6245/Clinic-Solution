@@ -60,9 +60,10 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
       height: size,
       child: SvgPicture.asset('assets/figma/phase2/n4_18003_$name.svg'),
     );
+    final compact = AdaptiveTheme.isCompact(context);
     Widget summary(String title, String value, {Widget? icon}) => Card(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(compact ? 12 : 24),
         child: Row(
           children: [
             Expanded(
@@ -71,12 +72,14 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                 children: [
                   Text(
                     title.toUpperCase(),
+                    maxLines: compact ? 3 : null,
+                    overflow: compact ? TextOverflow.ellipsis : null,
                     style: const TextStyle(
                       fontSize: 10,
                       color: UviloTheme.muted,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: compact ? 4 : 6),
                   Text(
                     value,
                     style: const TextStyle(
@@ -87,7 +90,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                 ],
               ),
             ),
-            ?icon,
+            if (!compact) ?icon,
           ],
         ),
       ),
@@ -129,8 +132,8 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
               children: [
                 Text(
                   l('patients'),
-                  style: const TextStyle(
-                    fontSize: 30,
+                  style: TextStyle(
+                    fontSize: appPageTitleSize(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -146,16 +149,16 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
               l('directoryHint'),
               style: const TextStyle(color: UviloTheme.muted, fontSize: 13),
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: compact ? 16 : 24),
             LayoutBuilder(
               builder: (_, box) =>
-                  box.maxWidth >= 760 &&
+                  (compact || box.maxWidth >= 760) &&
                       MediaQuery.textScalerOf(context).scale(14) < 22
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (var i = 0; i < metrics.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 20),
+                          if (i > 0) SizedBox(width: compact ? 8 : 20),
                           Expanded(child: metrics[i]),
                         ],
                       ],
@@ -170,9 +173,9 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                       ],
                     ),
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: compact ? 16 : 24),
             AppSection(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(compact ? 12 : 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -233,10 +236,15 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                               for (final p in page.items)
                                 ListTile(
                                   contentPadding: const EdgeInsets.symmetric(
-                                    vertical: 10,
+                                    horizontal: 4,
                                   ),
                                   title: Text(p.fullName),
-                                  subtitle: Text('${p.id}\n${p.phone}'),
+                                  subtitle: Text(
+                                    [
+                                      p.id,
+                                      p.phone,
+                                    ].where((v) => v.isNotEmpty).join(' · '),
+                                  ),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: () => widget.onOpen(p),
                                 ),

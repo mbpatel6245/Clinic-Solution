@@ -376,8 +376,8 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                     children: [
                       Text(
                         l(own ? 'myCalendar' : 'schedule'),
-                        style: const TextStyle(
-                          fontSize: 28,
+                        style: TextStyle(
+                          fontSize: appPageTitleSize(context),
                           fontWeight: FontWeight.w600,
                         ),
                       ),

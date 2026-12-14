@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/design/app_theme.dart';
 
+/// Page title size: Figma 30 on tablets and desktops, 22 on phones.
+double appPageTitleSize(BuildContext context) =>
+    AdaptiveTheme.isCompact(context) ? 22 : 30;
+
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
