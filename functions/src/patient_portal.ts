@@ -18,9 +18,10 @@ export const TOPICS = ["appointment", "billing", "clinical", "general"] as const
 export const CONTACT_FIELDS = ["phone", "email", "address", "first_name", "last_name", "date_of_birth", "gender"] as const;
 export const CONSENTS = ["sms", "whatsapp", "email", "share_records"] as const;
 export const MESSAGE_LIMIT_PER_HOUR = 30;
-const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "updateConsent"];
+const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "requestDataCopy", "requestBillingReview", "updateConsent"];
+export const BILLING_REVIEW_TYPES = ["refund", "correction", "question"] as const;
 
-type Actor = {uid: string; name: string; patient: boolean; admin: boolean; clinical: boolean; reception: boolean};
+type Actor = {uid: string; name: string; patient: boolean; admin: boolean; clinical: boolean; reception: boolean; accounts: boolean};
 
 const id = (value: unknown, label = "identifier"): string => {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) {
@@ -52,6 +53,7 @@ export function actorFor(uid: string, user: DocumentData | undefined, clinic: Do
     admin: owner || (!patient && r.some((v) => ADMIN.includes(v))),
     clinical: !patient && r.some((v) => CLINICAL.includes(v)),
     reception: !patient && r.some((v) => RECEPTION.includes(v)),
+    accounts: !patient && r.some((v) => ["accountant", "accounts"].includes(v)),
   };
 }
 
@@ -97,6 +99,12 @@ async function moveVisit(
 }
 
 const staff = (a: Actor) => a.admin || a.clinical || a.reception;
+/** Who may decide a request, by its scope. */
+const mayReview = (a: Actor, scope: string) =>
+  scope === "clinical" ? a.admin || a.clinical :
+  scope === "admin" ? a.admin :
+  scope === "billing" ? a.admin || a.accounts :
+  staff(a);
 /** Reception handles logistics only; clinical content stays with clinicians. */
 const canSeeTopic = (a: Actor, topic: string) => a.patient || a.admin || a.clinical || topic !== "clinical";
 
@@ -115,7 +123,11 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
     return db.runTransaction(async (tx) => {
       const [actorDoc, clinicDoc, receipt] = await tx.getAll(actorRef, clinicRef, receiptRef);
       const actor = actorFor(uid, actorDoc.data(), clinicDoc.data(), clinicId);
-      if (!actor.patient && !staff(actor)) throw new HttpsError("permission-denied", "Patient portal access is unavailable");
+      // Accounts staff only decide billing reviews; the rest of the portal is not theirs.
+      const accountsOnly = !actor.patient && !staff(actor) && actor.accounts;
+      if (!actor.patient && !staff(actor) && !(accountsOnly && kind === "reviewRequest")) {
+        throw new HttpsError("permission-denied", "Patient portal access is unavailable");
+      }
       if (receipt.exists) {
         if (receipt.data()?.digest !== digest) throw new HttpsError("already-exists", "Operation ID was used with different details");
         return receipt.data()!.result as Record<string, unknown>;
@@ -212,6 +224,44 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
         });
         audit("portal_correction_requested", {field});
         result = {status: "pending", requestId: operationId};
+      } else if (kind === "requestDataCopy") {
+        // Figma 64: a copy of the patient's own records. Clinic admin checks
+        // identity and scope; nothing is exported by the request itself.
+        if (!actor.patient) throw new HttpsError("permission-denied", "Only patients request their records");
+        const scope = text(input.scope, 5, 500, "What you need");
+        const open = await tx.get(clinicRef.collection("patient_requests")
+          .where("patient_id", "==", uid).where("kind", "==", "data_copy").where("status", "==", "pending").limit(1));
+        if (!open.empty) throw new HttpsError("already-exists", "A records request is already pending");
+        tx.set(clinicRef.collection("patient_requests").doc(operationId), {
+          kind: "data_copy", scope: "admin", patient_id: uid, patient_name: actor.name,
+          proposed_value: scope, reason: text(input.reason ?? "", 0, 500, "Reason"), status: "pending",
+          created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp(),
+        });
+        audit("portal_data_copy_requested", {});
+        result = {status: "pending", requestId: operationId};
+      } else if (kind === "requestBillingReview") {
+        // Figma 66/67: a question, correction or refund enquiry about one of the
+        // patient's own invoices. No money moves and the invoice is not edited.
+        if (!actor.patient) throw new HttpsError("permission-denied", "Only patients ask about their bills");
+        const invoiceId = id(input.invoiceId, "invoice");
+        const type = String(input.type);
+        if (!(BILLING_REVIEW_TYPES as readonly string[]).includes(type)) throw new HttpsError("invalid-argument", "Choose what you need");
+        const reason = text(input.reason, 5, 500, "Reason");
+        const invoice = (await tx.get(clinicRef.collection("invoices").doc(invoiceId))).data();
+        if (!invoice || invoice.patient_id !== uid) throw new HttpsError("not-found", "Invoice not found");
+        const open = await tx.get(clinicRef.collection("patient_requests")
+          .where("invoice_id", "==", invoiceId).where("status", "==", "pending").limit(1));
+        if (!open.empty) throw new HttpsError("already-exists", "A request for this bill is already pending");
+        const lines = Array.isArray(invoice.lines) ? invoice.lines as Array<Record<string, unknown>> : [];
+        const total = lines.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
+        tx.set(clinicRef.collection("patient_requests").doc(operationId), {
+          kind: "billing_review", scope: "billing", patient_id: uid, patient_name: actor.name,
+          invoice_id: invoiceId, field: type, reason, status: "pending",
+          invoice_total: total, invoice_paid: Number(invoice.amount_paid) || 0,
+          created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp(),
+        });
+        audit("portal_billing_review_requested", {invoice_id: invoiceId, type});
+        result = {status: "pending", requestId: operationId};
       } else if (kind === "withdrawRequest" || kind === "reviewRequest" || kind === "respondOffer") {
         const requestRef = clinicRef.collection("patient_requests").doc(id(input.requestId, "request"));
         const item = (await tx.get(requestRef)).data();
@@ -247,12 +297,14 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
           audit("portal_request_withdrawn", {request_id: requestRef.id});
           result = {status: "withdrawn"};
         } else {
-          if (actor.patient || !(item.scope === "clinical" ? actor.admin || actor.clinical : staff(actor))) {
+          if (actor.patient || !mayReview(actor, item.scope)) {
             throw new HttpsError("permission-denied", "You cannot review this request");
           }
           const decision = String(input.decision);
           if (!["approve", "decline", "offer"].includes(decision)) throw new HttpsError("invalid-argument", "Approve, offer or decline");
-          const note = text(input.note ?? "", decision === "approve" ? 0 : 3, 500, "Note");
+          // Records and billing answers always explain the outcome to the patient.
+          const explained = item.kind === "data_copy" || item.kind === "billing_review";
+          const note = text(input.note ?? "", decision === "approve" && !explained ? 0 : 3, 500, "Note");
           const reviewed = {reviewed_by: uid, reviewed_at: FieldValue.serverTimestamp(), review_note: note, updated_at: FieldValue.serverTimestamp()};
           if (decision === "offer") {
             // Figma 58: offer another time. The booking stays as it is until
@@ -266,6 +318,17 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
             tx.update(requestRef, {status: "offered", offered_start: Timestamp.fromDate(start), ...reviewed});
           } else if (decision === "decline") {
             tx.update(requestRef, {status: "declined", ...reviewed});
+          } else if (item.kind === "data_copy") {
+            tx.update(requestRef, {status: "approved", ...reviewed});
+          } else if (item.kind === "billing_review") {
+            // Approval is a decision only: the refund or correction is made
+            // through billing and recorded on the invoice separately.
+            const raw = input.amount;
+            const amount = raw === undefined || raw === null || raw === "" ? 0 : Number(raw);
+            if (!Number.isFinite(amount) || amount < 0 || amount > Number(item.invoice_paid ?? 0)) {
+              throw new HttpsError("invalid-argument", "The amount cannot exceed what was paid");
+            }
+            tx.update(requestRef, {status: "approved", approved_amount: Math.round(amount * 100) / 100, ...reviewed});
           } else if (item.kind === "cancel" || item.kind === "reschedule") {
             const appointmentRef = clinicRef.collection("appointments").doc(item.appointment_id);
             const appointment = (await tx.get(appointmentRef)).data();

@@ -14,7 +14,7 @@ before(async () => {
   await env.withSecurityRulesDisabled(async context => {
     const store = context.firestore();
     for (const id of ['a','b']) await setDoc(doc(store,`clinics/${id}`),{active:true});
-    for (const [uid,role,clinic] of [['doctor','doctor','a'],['staff','receptionist','a'],['patient','patient','a'],['other','patient','a'],['pharmacy','pharmacist','a'],['outsider','doctor','b']]) {
+    for (const [uid,role,clinic] of [['doctor','doctor','a'],['staff','receptionist','a'],['patient','patient','a'],['other','patient','a'],['pharmacy','pharmacist','a'],['accounts','accountant','a'],['outsider','doctor','b']]) {
       await setDoc(doc(store,`users/${uid}`),{role,status:'approved',active_clinic_id:clinic,clinic_ids:[clinic],clinic_roles:{[clinic]:role}});
     }
     await setDoc(doc(store,'clinics/a/patient_conversations/patient'),{patient_id:'patient',unread_for_staff:1});
@@ -22,6 +22,7 @@ before(async () => {
     await setDoc(doc(store,'clinics/a/patient_conversations/patient/messages/clinical'),{topic:'clinical',text:'Rash'});
     await setDoc(doc(store,'clinics/a/patient_requests/visit'),{patient_id:'patient',scope:'logistics',kind:'cancel',status:'pending'});
     await setDoc(doc(store,'clinics/a/patient_requests/chart'),{patient_id:'patient',scope:'clinical',kind:'correction',status:'pending'});
+    await setDoc(doc(store,'clinics/a/patient_requests/bill'),{patient_id:'patient',scope:'billing',kind:'billing_review',status:'pending'});
     await setDoc(doc(store,'clinics/a/patient_consents/patient'),{patient_id:'patient',sms:true});
     await setDoc(doc(store,'clinics/a/portal_receipts/patient_op'),{digest:'x'});
   });
@@ -55,6 +56,13 @@ test('reception sees logistics only; clinicians see everything; others nothing',
     await assertFails(getDocs(collection(db(uid),'clinics/a/patient_conversations')));
     await assertFails(getDoc(doc(db(uid),'clinics/a/patient_requests/visit')));
   }
+});
+test('accounts read billing reviews only',async()=>{
+  const a=db('accounts');
+  await assertSucceeds(getDoc(doc(a,'clinics/a/patient_requests/bill')));
+  await assertSucceeds(getDocs(query(collection(a,'clinics/a/patient_requests'),where('scope','==','billing'))));
+  await assertFails(getDoc(doc(a,'clinics/a/patient_requests/visit')));
+  await assertFails(getDoc(doc(db('staff'),'clinics/a/patient_requests/bill')));
 });
 test('nobody writes portal collections directly',async()=>{
   for (const uid of ['patient','staff','doctor']) {

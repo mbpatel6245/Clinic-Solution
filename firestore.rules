@@ -640,7 +640,8 @@ service cloud.firestore {
       match /patient_requests/{requestId} {
         allow read: if ownPortal(resource.data.patient_id) ||
           isClinicAdmin(clinicId) || isClinical(clinicId) ||
-          (isReception(clinicId) && resource.data.scope == 'logistics');
+          (isReception(clinicId) && resource.data.scope == 'logistics') ||
+          (isAccounts(clinicId) && resource.data.scope == 'billing');
         allow write: if false;
       }
       match /patient_consents/{patientId} {
