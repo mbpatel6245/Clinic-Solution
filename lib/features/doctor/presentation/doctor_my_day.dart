@@ -81,7 +81,7 @@ class DoctorMyDay extends StatelessWidget {
       child: Text('$label →', style: const TextStyle(fontSize: 11)),
     );
 
-    final metrics = ResponsiveGrid(
+    final metrics = AppMetricGrid(
       minimumItemWidth: 200,
       children: [
         AppMetricCard(
@@ -117,7 +117,7 @@ class DoctorMyDay extends StatelessWidget {
             key: const Key('doctor-next-patient'),
             color: AppColors.soft,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: appPanelPadding(context),
               child: Wrap(
                 spacing: AppSpacing.lg,
                 runSpacing: AppSpacing.md,

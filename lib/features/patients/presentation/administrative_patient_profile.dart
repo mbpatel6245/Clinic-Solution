@@ -238,7 +238,7 @@ class _AdministrativePatientProfileViewState
       ),
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: AppPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -250,8 +250,8 @@ class _AdministrativePatientProfileViewState
               children: [
                 Text(
                   l('profile'),
-                  style: const TextStyle(
-                    fontSize: 28,
+                  style: TextStyle(
+                    fontSize: appPageTitleSize(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

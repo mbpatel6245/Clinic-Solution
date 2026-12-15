@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../core/design/uvilo_theme.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
@@ -287,7 +286,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
       ),
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: Scaffold(
         // The page heading names the screen, as in Figma.
         appBar: AppBar(),

@@ -45,7 +45,27 @@ class UviloIdentity extends StatelessWidget {
   );
 }
 
+/// An action for the phone header's overflow menu: icon, label and what to
+/// do. On phones the header keeps only [AdaptiveWorkspace.compactActions]
+/// as icons and lists these under one "More options" button, the Material 3
+/// top app bar pattern, instead of a second row of unlabeled icons.
+final class WorkspaceMenuAction {
+  const WorkspaceMenuAction({
+    required this.icon,
+    required this.label,
+    required this.onSelected,
+  });
+  final IconData icon;
+  final String label;
+  final void Function(BuildContext context) onSelected;
+}
+
 /// The caller supplies only permitted destinations; server access is independent.
+///
+/// Material 3 window sizes: phones (< 600 dp) get a 56 dp top bar, a bottom
+/// navigation bar and a drawer for the rest; tablets (600 to 1000 dp, or
+/// short landscape windows) get a labelled navigation rail; wider windows
+/// keep the Figma sidebar.
 class AdaptiveWorkspace extends StatelessWidget {
   const AdaptiveWorkspace({
     super.key,
@@ -56,6 +76,8 @@ class AdaptiveWorkspace extends StatelessWidget {
     required this.child,
     this.clinicLabel = '',
     this.actions = const [],
+    this.compactActions = const [],
+    this.compactMenu = const [],
     this.figmaNavigation = false,
     this.navigationIconBuilder,
     this.workspaceLabel = '',
@@ -65,11 +87,22 @@ class AdaptiveWorkspace extends StatelessWidget {
   final String selectedId, title, clinicLabel;
   final ValueChanged<String> onSelect;
   final Widget child;
+
+  /// Header actions on tablets and desktops.
   final List<Widget> actions;
+
+  /// Header icons kept on phones (keep to one or two).
+  final List<Widget> compactActions;
+
+  /// Everything else on phones, in the header's overflow menu. When both
+  /// phone lists are empty, phones show [actions] in a row under the header.
+  final List<WorkspaceMenuAction> compactMenu;
   final bool figmaNavigation;
   final Widget Function(String id)? navigationIconBuilder;
   final String workspaceLabel;
   final Widget? footer;
+
+  static const double sidebarBreakpoint = 1000;
 
   @override
   Widget build(BuildContext context) {
@@ -81,14 +114,15 @@ class AdaptiveWorkspace extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, size) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final expanded = size.maxWidth >= 1200 && scale < 1.6;
+        final expanded = size.maxWidth >= sidebarBreakpoint && scale < 1.6;
         final rail =
             destinations.length > 1 &&
             size.maxWidth >= 600 &&
             !expanded &&
-            size.maxHeight >= 600 &&
+            size.maxHeight >= 480 &&
             scale < 1.6;
         final compact = !expanded && !rail;
+        final phoneHeader = compactActions.isNotEmpty || compactMenu.isNotEmpty;
         final selected = destinations.indexWhere((d) => d.id == selectedId);
         Widget menu(bool close) => SafeArea(
           child: Column(
@@ -100,7 +134,7 @@ class AdaptiveWorkspace extends StatelessWidget {
               ),
               if (clinicLabel.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.fromLTRB(16, close ? 0 : 16, 16, 16),
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
@@ -124,7 +158,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                 ),
               if (workspaceLabel.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: EdgeInsets.fromLTRB(16, close ? 0 : 12, 16, 12),
                   child: Text(
                     workspaceLabel.toUpperCase(),
                     style: const TextStyle(
@@ -138,7 +172,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                   children: [
                     for (final destination in destinations)
                       Padding(
-                        padding: figmaNavigation
+                        padding: figmaNavigation || close
                             ? const EdgeInsets.fromLTRB(16, 0, 16, 6)
                             : EdgeInsets.zero,
                         // Own Material so tile colours paint inside the
@@ -151,7 +185,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                             titleTextStyle: figmaNavigation
                                 ? TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 12,
+                                    fontSize: close ? 14 : 12,
                                     fontWeight: FontWeight.w500,
                                     color: destination.id == selectedId
                                         ? Colors.white
@@ -159,14 +193,16 @@ class AdaptiveWorkspace extends StatelessWidget {
                                   )
                                 : null,
                             tileColor: figmaNavigation ? Colors.white : null,
-                            shape: figmaNavigation
+                            shape: figmaNavigation || close
                                 ? RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(8),
-                                    side: BorderSide(
-                                      color: destination.id == selectedId
-                                          ? UviloTheme.primary
-                                          : UviloTheme.border,
-                                    ),
+                                    side: figmaNavigation
+                                        ? BorderSide(
+                                            color: destination.id == selectedId
+                                                ? UviloTheme.primary
+                                                : UviloTheme.border,
+                                          )
+                                        : BorderSide.none,
                                   )
                                 : null,
                             selected: destination.id == selectedId,
@@ -195,31 +231,16 @@ class AdaptiveWorkspace extends StatelessWidget {
             ],
           ),
         );
+        final navigationColor = figmaNavigation
+            ? const Color(0xFFEAF7F8)
+            : Colors.white;
         return Scaffold(
           drawer: compact
               ? Drawer(
-                  child: Builder(
-                    builder: (drawerContext) => SafeArea(
-                      child: ListView(
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: UviloIdentity(),
-                          ),
-                          for (final destination in destinations)
-                            ListTile(
-                              leading: Icon(destination.icon),
-                              title: Text(destination.label),
-                              selected: destination.id == selectedId,
-                              onTap: () {
-                                Navigator.pop(drawerContext);
-                                onSelect(destination.id);
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  width: 304,
+                  backgroundColor: navigationColor,
+                  shape: const RoundedRectangleBorder(),
+                  child: Builder(builder: (drawerContext) => menu(true)),
                 )
               : null,
           body: SafeArea(
@@ -228,35 +249,17 @@ class AdaptiveWorkspace extends StatelessWidget {
                 if (expanded)
                   SizedBox(
                     width: 216,
-                    child: Material(
-                      color: figmaNavigation
-                          ? const Color(0xFFEAF7F8)
-                          : Colors.white,
-                      child: menu(false),
-                    ),
+                    child: Material(color: navigationColor, child: menu(false)),
                   ),
-                if (rail)
-                  NavigationRail(
-                    selectedIndex: selected,
-                    onDestinationSelected: (index) =>
-                        onSelect(destinations[index].id),
-                    labelType: NavigationRailLabelType.none,
-                    leading: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.local_hospital_outlined),
-                    ),
-                    destinations: destinations
-                        .map(
-                          (d) => NavigationRailDestination(
-                            icon: Tooltip(
-                              message: d.label,
-                              child: Icon(d.icon),
-                            ),
-                            label: Text(d.label),
-                          ),
-                        )
-                        .toList(),
+                if (rail) ...[
+                  _WorkspaceRail(
+                    destinations: destinations,
+                    selected: selected,
+                    onSelect: onSelect,
+                    background: navigationColor,
                   ),
+                  const VerticalDivider(width: 1),
+                ],
                 Expanded(
                   child: Column(
                     children: [
@@ -267,31 +270,69 @@ class AdaptiveWorkspace extends StatelessWidget {
                             bottom: BorderSide(color: UviloTheme.border),
                           ),
                         ),
+                        constraints: BoxConstraints(
+                          minHeight: compact ? 56 : 64,
+                        ),
                         padding: EdgeInsets.symmetric(
-                          horizontal: compact ? 12 : 24,
-                          vertical: 12,
+                          horizontal: compact ? 4 : 24,
+                          vertical: compact ? 4 : 8,
                         ),
                         child: Row(
                           children: [
                             if (compact)
                               Builder(
                                 builder: (c) => IconButton(
-                                  tooltip: 'Open navigation',
+                                  tooltip: MaterialLocalizations.of(
+                                    c,
+                                  ).openAppDrawerTooltip,
                                   onPressed: () => Scaffold.of(c).openDrawer(),
                                   icon: const Icon(Icons.menu),
                                 ),
                               ),
+                            if (compact) const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 title,
-                                style: Theme.of(context).textTheme.titleMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                             if (!compact) ...actions,
+                            if (compact && phoneHeader) ...[
+                              ...compactActions,
+                              if (compactMenu.isNotEmpty)
+                                PopupMenuButton<WorkspaceMenuAction>(
+                                  tooltip: MaterialLocalizations.of(
+                                    context,
+                                  ).moreButtonTooltip,
+                                  icon: const Icon(Icons.more_vert),
+                                  onSelected: (action) =>
+                                      action.onSelected(context),
+                                  itemBuilder: (_) => [
+                                    for (final action in compactMenu)
+                                      PopupMenuItem(
+                                        value: action,
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              action.icon,
+                                              size: 20,
+                                              color: UviloTheme.muted,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Flexible(child: Text(action.label)),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                            ],
                           ],
                         ),
                       ),
-                      if (compact && actions.isNotEmpty)
+                      if (compact && !phoneHeader && actions.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.all(12),
                           child: Wrap(
@@ -317,27 +358,65 @@ class AdaptiveWorkspace extends StatelessWidget {
                     final visible = destinations.take(4).toList();
                     final extra = destinations.length > 4;
                     final index = visible.indexWhere((d) => d.id == selectedId);
-                    return NavigationBar(
-                      selectedIndex: index < 0 ? visible.length : index,
-                      onDestinationSelected: (i) {
-                        if (i == visible.length) {
-                          Scaffold.of(c).openDrawer();
-                        } else {
-                          onSelect(visible[i].id);
-                        }
-                      },
-                      destinations: [
-                        for (final d in visible)
-                          NavigationDestination(
-                            icon: Icon(d.icon),
-                            label: d.label,
+                    return DecoratedBox(
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: UviloTheme.border),
+                        ),
+                      ),
+                      child: NavigationBar(
+                        height: 64,
+                        backgroundColor: Colors.white,
+                        indicatorColor: UviloTheme.soft,
+                        labelBehavior:
+                            NavigationDestinationLabelBehavior.alwaysShow,
+                        labelTextStyle: WidgetStateProperty.resolveWith(
+                          (states) => TextStyle(
+                            fontSize: 11,
+                            overflow: TextOverflow.ellipsis,
+                            fontWeight: states.contains(WidgetState.selected)
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: states.contains(WidgetState.selected)
+                                ? UviloTheme.primary
+                                : UviloTheme.muted,
                           ),
-                        if (extra)
-                          const NavigationDestination(
-                            icon: Icon(Icons.more_horiz),
-                            label: 'More',
-                          ),
-                      ],
+                        ),
+                        selectedIndex: index < 0 ? visible.length : index,
+                        onDestinationSelected: (i) {
+                          if (i == visible.length) {
+                            Scaffold.of(c).openDrawer();
+                          } else {
+                            onSelect(visible[i].id);
+                          }
+                        },
+                        destinations: [
+                          for (final d in visible)
+                            NavigationDestination(
+                              icon: Icon(d.icon, color: UviloTheme.muted),
+                              selectedIcon: Icon(
+                                d.icon,
+                                color: UviloTheme.primary,
+                              ),
+                              label: d.label,
+                              tooltip: d.label,
+                            ),
+                          if (extra)
+                            NavigationDestination(
+                              icon: const Icon(
+                                Icons.more_horiz,
+                                color: UviloTheme.muted,
+                              ),
+                              selectedIcon: const Icon(
+                                Icons.more_horiz,
+                                color: UviloTheme.primary,
+                              ),
+                              label: MaterialLocalizations.of(
+                                c,
+                              ).moreButtonTooltip,
+                            ),
+                        ],
+                      ),
                     );
                   },
                 )
@@ -346,6 +425,81 @@ class AdaptiveWorkspace extends StatelessWidget {
       },
     );
   }
+}
+
+/// Tablet navigation: labelled rail with the Uvilo mark, scrolling when a
+/// role has more destinations than fit the height.
+class _WorkspaceRail extends StatelessWidget {
+  const _WorkspaceRail({
+    required this.destinations,
+    required this.selected,
+    required this.onSelect,
+    required this.background,
+  });
+  final List<WorkspaceDestination> destinations;
+  final int selected;
+  final ValueChanged<String> onSelect;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: IntrinsicHeight(
+          child: NavigationRail(
+            backgroundColor: background,
+            minWidth: 92,
+            selectedIndex: selected,
+            onDestinationSelected: (index) => onSelect(destinations[index].id),
+            labelType: NavigationRailLabelType.all,
+            indicatorColor: UviloTheme.primary,
+            selectedIconTheme: const IconThemeData(color: Colors.white),
+            unselectedIconTheme: const IconThemeData(color: UviloTheme.muted),
+            // From the theme so the rail keeps the locale's font family.
+            selectedLabelTextStyle: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(
+                  fontSize: 11,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: UviloTheme.primary,
+                ),
+            unselectedLabelTextStyle: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(
+                  fontSize: 11,
+                  height: 1.3,
+                  fontWeight: FontWeight.w500,
+                  color: UviloTheme.ink,
+                ),
+            leading: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+              child: SvgPicture.asset(
+                'assets/brand/uvilo-mark.svg',
+                width: 28,
+                height: 28,
+                semanticsLabel: 'Uvilo logo',
+              ),
+            ),
+            destinations: [
+              for (final d in destinations)
+                NavigationRailDestination(
+                  icon: Icon(d.icon),
+                  label: SizedBox(
+                    width: 84,
+                    child: Text(
+                      d.label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class AdaptiveContent extends StatelessWidget {

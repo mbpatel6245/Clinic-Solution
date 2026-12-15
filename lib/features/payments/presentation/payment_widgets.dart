@@ -1053,6 +1053,10 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
         selected ??= unpaid.firstOrNull ?? invoices.firstOrNull;
         final summary = ResponsiveGrid(
           minimumItemWidth: 240,
+          compactMinimumItemWidth: 150,
+          spacing: AdaptiveTheme.isCompact(context)
+              ? AppSpacing.sm
+              : AppSpacing.md,
           children: [
             _BillTotalCard(
               label: t('outstanding'),
@@ -1146,33 +1150,56 @@ class _BillTotalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final compact = AdaptiveTheme.isCompact(context);
+    final amount = Text(
+      value,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+    );
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(compact ? 12 : AppSpacing.md),
       decoration: _billPanel(),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+      // Phones: badge under the amount so two cards fit side by side.
+      child: compact
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: text.labelSmall?.copyWith(color: AppColors.inkMuted),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                Text(
-                  value,
-                  style: text.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                amount,
+                if (badge != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  AppStatusPill(badge!, tone: tone),
+                ],
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label.toUpperCase(),
+                        style: text.labelSmall?.copyWith(
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      amount,
+                    ],
                   ),
                 ),
+                if (badge != null) AppStatusPill(badge!, tone: tone),
               ],
             ),
-          ),
-          if (badge != null) AppStatusPill(badge!, tone: tone),
-        ],
-      ),
     );
   }
 }
@@ -1197,8 +1224,18 @@ class _BillHistory extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).toString();
     final muted = text.labelSmall?.copyWith(color: AppColors.inkMuted);
+    final compact = AdaptiveTheme.isCompact(context);
+    Widget action(ClinicInvoice invoice) => invoice.balance >= 1
+        ? OutlinedButton(
+            onPressed: busyId == null ? () => onPay(invoice) : null,
+            child: Text(t('payNow')),
+          )
+        : TextButton(
+            onPressed: () => onSelect(invoice),
+            child: Text(t('viewBill')),
+          );
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(compact ? 12 : AppSpacing.md),
       decoration: _billPanel(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1210,6 +1247,58 @@ class _BillHistory extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           if (invoices.isEmpty)
             Text(t('noBills'))
+          else if (compact)
+            // Phones: one two-line row per bill instead of a squeezed table.
+            for (final invoice in invoices)
+              InkWell(
+                onTap: () => onSelect(invoice),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: invoice.id == selectedId ? AppColors.soft : null,
+                    border: const Border(
+                      bottom: BorderSide(color: AppColors.line),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              money(invoice.total),
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  DateFormat.yMMMd(
+                                    locale,
+                                  ).format(invoice.issuedAt),
+                                  style: muted,
+                                ),
+                                _BillStatusPill(invoice: invoice),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      action(invoice),
+                    ],
+                  ),
+                ),
+              )
           else ...[
             Container(
               padding: const EdgeInsets.symmetric(

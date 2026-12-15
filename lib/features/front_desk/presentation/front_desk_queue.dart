@@ -367,7 +367,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
       ],
     );
     return Theme(
-      data: UviloTheme.light,
+      data: Theme.of(context),
       child: AppPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -379,8 +379,8 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               children: [
                 Text(
                   d('arrivalHeading'),
-                  style: const TextStyle(
-                    fontSize: 30,
+                  style: TextStyle(
+                    fontSize: appPageTitleSize(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

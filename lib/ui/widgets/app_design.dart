@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/design/app_theme.dart';
 
+/// Page title size: Figma 30 on tablets and desktops, 22 on phones.
+double appPageTitleSize(BuildContext context) =>
+    AdaptiveTheme.isCompact(context) ? 22 : 30;
+
+/// Panel padding: Figma 24 on tablets and desktops, Material 3 compact 16
+/// on phones.
+EdgeInsets appPanelPadding(BuildContext context) =>
+    EdgeInsets.all(AdaptiveTheme.isCompact(context) ? 16 : 24);
+
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
@@ -22,7 +31,9 @@ class AppPage extends StatelessWidget {
         controller: controller,
         padding:
             AppBreakpoints.pagePadding(constraints.maxWidth) +
-            const EdgeInsets.only(bottom: 96),
+            EdgeInsets.only(
+              bottom: constraints.maxWidth < AppBreakpoints.compact ? 24 : 96,
+            ),
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxWidth),
@@ -52,43 +63,51 @@ class AppSection extends StatelessWidget {
   final AppPanelTone tone;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: tone == AppPanelTone.highlight ? AppColors.soft : null,
-    shape: tone == AppPanelTone.highlight
-        ? const RoundedRectangleBorder(
-            side: BorderSide(color: AppColors.softLine),
-            borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-          )
-        : null,
-    child: Padding(
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null || trailing != null) ...[
-            Row(
-              children: [
-                if (title != null)
-                  Expanded(
-                    child: Text(
-                      title!,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final compact = AdaptiveTheme.isCompact(context);
+    // Phones get the Material 3 compact 16 dp panel padding; a padding the
+    // caller chose stays as it is.
+    final inner = compact && padding == const EdgeInsets.all(AppSpacing.lg)
+        ? const EdgeInsets.all(AppSpacing.md)
+        : padding;
+    return Card(
+      color: tone == AppPanelTone.highlight ? AppColors.soft : null,
+      shape: tone == AppPanelTone.highlight
+          ? const RoundedRectangleBorder(
+              side: BorderSide(color: AppColors.softLine),
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+            )
+          : null,
+      child: Padding(
+        padding: inner,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null || trailing != null) ...[
+              Row(
+                children: [
+                  if (title != null)
+                    Expanded(
+                      child: Text(
+                        title!,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ?trailing,
-              ],
-            ),
-            const SizedBox(height: 18),
+                  ?trailing,
+                ],
+              ),
+              SizedBox(height: compact ? 12 : 18),
+            ],
+            child,
           ],
-          child,
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 enum AppPanelTone { plain, highlight }
@@ -116,25 +135,35 @@ class AppPageHeading extends StatelessWidget {
           title,
           style: TextStyle(
             color: AppColors.ink,
-            fontSize: compact ? 24 : 30,
+            fontSize: compact ? 22 : 30,
             fontWeight: FontWeight.w600,
             height: 1.3,
           ),
         ),
         if (introduction != null && introduction!.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
           Text(
             introduction!,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.inkMuted,
-              fontSize: 13,
-              height: 1.6,
+              fontSize: compact ? 12 : 13,
+              height: compact ? 1.5 : 1.6,
             ),
           ),
         ],
       ],
     );
     if (actions.isEmpty) return text;
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text,
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: actions),
+        ],
+      );
+    }
     return Wrap(
       spacing: AppSpacing.lg,
       runSpacing: AppSpacing.md,
@@ -238,45 +267,73 @@ class AppMetricCard extends StatelessWidget {
   final String? caption;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.inkMuted,
-              fontSize: 12,
-              height: 1.6,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.ink,
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (caption != null) ...[
-            const SizedBox(height: 12),
+  Widget build(BuildContext context) {
+    final compact = AdaptiveTheme.isCompact(context);
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 12 : 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              caption!,
-              style: const TextStyle(
+              label,
+              maxLines: compact ? 2 : null,
+              overflow: compact ? TextOverflow.ellipsis : null,
+              style: TextStyle(
                 color: AppColors.inkMuted,
-                fontSize: 11,
-                height: 1.6,
+                fontSize: compact ? 11 : 12,
+                height: compact ? 1.4 : 1.6,
               ),
             ),
+            SizedBox(height: compact ? 4 : 12),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.ink,
+                fontSize: compact ? 22 : 30,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (caption != null) ...[
+              SizedBox(height: compact ? 2 : 12),
+              Text(
+                caption!,
+                maxLines: compact ? 1 : null,
+                overflow: compact ? TextOverflow.ellipsis : null,
+                style: const TextStyle(
+                  color: AppColors.inkMuted,
+                  fontSize: 11,
+                  height: 1.6,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
+    );
+  }
+}
+
+/// Two metric tiles per row on phones, as many as fit elsewhere; for KPI
+/// rows that would otherwise stack one tall card per line.
+class AppMetricGrid extends StatelessWidget {
+  const AppMetricGrid({
+    super.key,
+    required this.children,
+    this.minimumItemWidth = 200,
+  });
+
+  final List<Widget> children;
+  final double minimumItemWidth;
+
+  @override
+  Widget build(BuildContext context) => ResponsiveGrid(
+    minimumItemWidth: minimumItemWidth,
+    compactMinimumItemWidth: 140,
+    spacing: AdaptiveTheme.isCompact(context) ? AppSpacing.sm : AppSpacing.md,
+    children: children,
   );
 }
 
@@ -311,7 +368,9 @@ class WorkspaceTabs extends StatelessWidget {
                 onTap: () => onSelected(index),
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(2, 14, 2, 12),
-                  margin: const EdgeInsets.only(right: 26),
+                  margin: EdgeInsets.only(
+                    right: AdaptiveTheme.isCompact(context) ? 18 : 26,
+                  ),
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
@@ -363,20 +422,27 @@ class ResponsiveGrid extends StatelessWidget {
     super.key,
     required this.children,
     this.minimumItemWidth = 230,
+    this.compactMinimumItemWidth,
     this.spacing = AppSpacing.md,
   });
 
   final List<Widget> children;
   final double minimumItemWidth;
+
+  /// Used instead of [minimumItemWidth] on phones, e.g. to keep two short
+  /// metric tiles side by side.
+  final double? compactMinimumItemWidth;
   final double spacing;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final count =
-          ((constraints.maxWidth + spacing) / (minimumItemWidth + spacing))
-              .floor()
-              .clamp(1, children.length);
+      final min = AdaptiveTheme.isCompact(context)
+          ? compactMinimumItemWidth ?? minimumItemWidth
+          : minimumItemWidth;
+      final count = ((constraints.maxWidth + spacing) / (min + spacing))
+          .floor()
+          .clamp(1, children.length);
       final width = (constraints.maxWidth - spacing * (count - 1)) / count;
       return Wrap(
         spacing: spacing,

@@ -166,8 +166,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: ClinicBrand.name,
       debugShowCheckedModeBanner: false,
-      builder: (context, child) =>
-          BrandedAppFrame(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => BrandedAppFrame(
+        child: AdaptiveTheme(child: child ?? const SizedBox.shrink()),
+      ),
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
