@@ -24,7 +24,7 @@
       "name": "Solo",
       "interval": "monthly",
       "amount_paise": 149900,
-      "razorpay_plan_id": "",
+      "razorpay_plan_id": "plan_UDBdueP2IMx9xJ",
       "active": true,
       "total_count": 120,
       "limits": {
@@ -43,7 +43,7 @@
       "name": "Solo",
       "interval": "yearly",
       "amount_paise": 1499000,
-      "razorpay_plan_id": "",
+      "razorpay_plan_id": "plan_UDBf09lwWgJP6m",
       "active": true,
       "total_count": 10,
       "limits": {
@@ -62,7 +62,7 @@
       "name": "Clinic",
       "interval": "monthly",
       "amount_paise": 349900,
-      "razorpay_plan_id": "",
+      "razorpay_plan_id": "plan_UDBgBWqagdteNp",
       "active": true,
       "total_count": 120,
       "limits": {
@@ -81,7 +81,7 @@
       "name": "Clinic",
       "interval": "yearly",
       "amount_paise": 3499000,
-      "razorpay_plan_id": "",
+      "razorpay_plan_id": "plan_UDBhKhmg9VvT5X",
       "active": true,
       "total_count": 10,
       "limits": {
