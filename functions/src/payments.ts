@@ -307,33 +307,35 @@ export function createRazorpayEventHandler(db: Firestore) {
   };
 }
 
-// Payments stay off until the Razorpay keys are set and this flag is true.
-const paymentsEnabled = process.env.CLINIC_PAYMENTS_ENABLED === "true";
-const RAZORPAY_KEY_ID = paymentsEnabled ? defineSecret("RAZORPAY_KEY_ID") : undefined;
-const RAZORPAY_KEY_SECRET = paymentsEnabled ? defineSecret("RAZORPAY_KEY_SECRET") : undefined;
-const RAZORPAY_WEBHOOK_SECRET = paymentsEnabled ? defineSecret("RAZORPAY_WEBHOOK_SECRET") : undefined;
-const keySecrets = paymentsEnabled ? [RAZORPAY_KEY_ID!, RAZORPAY_KEY_SECRET!] : [];
+// Payments stay off until this flag is true. The Razorpay secrets are always
+// bound to the functions: binding them only when the flag was set at deploy
+// time left them unbound in production (empty keys, Razorpay 401).
+const paymentsEnabled = () => process.env.CLINIC_PAYMENTS_ENABLED === "true";
+const RAZORPAY_KEY_ID = defineSecret("RAZORPAY_KEY_ID");
+const RAZORPAY_KEY_SECRET = defineSecret("RAZORPAY_KEY_SECRET");
+const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
+const keySecrets = [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET];
 const liveApi = () => {
-  if (!paymentsEnabled) throw new HttpsError("failed-precondition", "payments-disabled");
-  return razorpayHttp(RAZORPAY_KEY_ID!.value(), RAZORPAY_KEY_SECRET!.value());
+  if (!paymentsEnabled()) throw new HttpsError("failed-precondition", "payments-disabled");
+  return razorpayHttp(RAZORPAY_KEY_ID.value(), RAZORPAY_KEY_SECRET.value());
 };
 
 export const paymentCommand = onCall({region: REGION, secrets: keySecrets}, (request) =>
   createPaymentHandler(getFirestore(), liveApi)({auth: request.auth as never, data: request.data ?? {}}));
 
 export const razorpayWebhook = onRequest(
-  {region: REGION, secrets: paymentsEnabled ? [...keySecrets, RAZORPAY_WEBHOOK_SECRET!] : []},
+  {region: REGION, secrets: [...keySecrets, RAZORPAY_WEBHOOK_SECRET]},
   async (request, response) => {
     if (request.method !== "POST") {
       response.status(405).send("Method not allowed");
       return;
     }
-    if (!paymentsEnabled) {
+    if (!paymentsEnabled()) {
       response.status(503).send("Payments are disabled");
       return;
     }
     const raw = request.rawBody;
-    if (!raw || !validRazorpaySignature(raw, String(request.get("x-razorpay-signature") ?? ""), RAZORPAY_WEBHOOK_SECRET!.value())) {
+    if (!raw || !validRazorpaySignature(raw, String(request.get("x-razorpay-signature") ?? ""), RAZORPAY_WEBHOOK_SECRET.value())) {
       response.status(401).send("Invalid signature");
       return;
     }
