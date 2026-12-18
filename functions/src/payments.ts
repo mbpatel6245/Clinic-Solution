@@ -82,7 +82,12 @@ export type BillingPlan = {
   active?: boolean; total_count?: number; features?: Record<string, boolean>;
 };
 
-export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now: () => Date = () => new Date()) {
+/**
+ * keyId returns the public Razorpay key id, which the app needs to open
+ * Razorpay Checkout in place (web dialog, Android/iOS SDK). It is not secret.
+ */
+export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now: () => Date = () => new Date(),
+  keyId: () => string = () => "") {
   return async (request: {auth?: {uid: string} | null; data: Record<string, unknown>}) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
     const uid = request.auth.uid, input = request.data ?? {};
@@ -155,7 +160,7 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       const createdMs = current?.created_at instanceof Timestamp ? current.created_at.toMillis() : 0;
       if (status === "created" && current?.plan_code === planCode &&
         now().getTime() - createdMs < SUBSCRIPTION_CHECKOUT_HOURS * 3600 * 1000) {
-        return {subscriptionId: current.subscription_id, url: current.short_url, reused: true};
+        return {subscriptionId: current.subscription_id, url: current.short_url, reused: true, keyId: keyId()};
       }
       const sub = await api().createSubscription({
         plan_id: plan.razorpay_plan_id, total_count: plan.total_count ?? 120, quantity: 1, customer_notify: 1,
@@ -168,7 +173,7 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
         created_at: FieldValue.serverTimestamp(), last_event_at: 0,
       });
       await audit("subscription_started", {subscription_id: sub.id, plan_code: planCode});
-      return {subscriptionId: sub.id, url: sub.short_url, reused: false};
+      return {subscriptionId: sub.id, url: sub.short_url, reused: false, keyId: keyId()};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");
   };
@@ -317,11 +322,11 @@ const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
 const keySecrets = [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET];
 const liveApi = () => {
   if (!paymentsEnabled()) throw new HttpsError("failed-precondition", "payments-disabled");
-  return razorpayHttp(RAZORPAY_KEY_ID.value(), RAZORPAY_KEY_SECRET.value());
+  return razorpayHttp(RAZORPAY_KEY_ID.value().trim(), RAZORPAY_KEY_SECRET.value().trim());
 };
 
 export const paymentCommand = onCall({region: REGION, secrets: keySecrets}, (request) =>
-  createPaymentHandler(getFirestore(), liveApi)({auth: request.auth as never, data: request.data ?? {}}));
+  createPaymentHandler(getFirestore(), liveApi, undefined, () => RAZORPAY_KEY_ID.value().trim())({auth: request.auth as never, data: request.data ?? {}}));
 
 export const razorpayWebhook = onRequest(
   {region: REGION, secrets: [...keySecrets, RAZORPAY_WEBHOOK_SECRET]},
@@ -335,7 +340,7 @@ export const razorpayWebhook = onRequest(
       return;
     }
     const raw = request.rawBody;
-    if (!raw || !validRazorpaySignature(raw, String(request.get("x-razorpay-signature") ?? ""), RAZORPAY_WEBHOOK_SECRET.value())) {
+    if (!raw || !validRazorpaySignature(raw, String(request.get("x-razorpay-signature") ?? ""), RAZORPAY_WEBHOOK_SECRET.value().trim())) {
       response.status(401).send("Invalid signature");
       return;
     }

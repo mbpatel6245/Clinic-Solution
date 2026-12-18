@@ -143,6 +143,27 @@ class ClinicSubscription {
   bool get awaitingCheckout => status == 'created';
 }
 
+/// What the server returns when a clinic starts a plan: the hosted page
+/// address, and what the app needs to open Razorpay Checkout in place.
+@immutable
+class PlanCheckout {
+  const PlanCheckout({
+    required this.url,
+    this.subscriptionId = '',
+    this.keyId = '',
+  });
+  factory PlanCheckout.fromMap(Map<String, dynamic> m) => PlanCheckout(
+    url: '${m['url'] ?? ''}',
+    subscriptionId: '${m['subscriptionId'] ?? ''}',
+    keyId: '${m['keyId'] ?? ''}',
+  );
+  final String url, subscriptionId, keyId;
+
+  /// Razorpay Checkout needs the public key id and the subscription id.
+  bool get canOpenInApp =>
+      keyId.startsWith('rzp_') && subscriptionId.startsWith('sub_');
+}
+
 /// Why a payment action failed, as a label key in the `payments` namespace.
 class PaymentFailure implements Exception {
   const PaymentFailure(this.key);
@@ -245,9 +266,10 @@ class PaymentsRepository {
         .map((s) => _int(s.data()?['clinical_records']));
   }
 
-  /// Returns the Razorpay checkout address for the chosen plan.
-  Future<String> startPlan(String planCode) async =>
-      '${(await _run({'action': 'startSubscription', 'planCode': planCode}))['url']}';
+  /// Starts (or reuses) the Razorpay subscription for the chosen plan.
+  Future<PlanCheckout> startPlan(String planCode) async => PlanCheckout.fromMap(
+    await _run({'action': 'startSubscription', 'planCode': planCode}),
+  );
 
   Future<void> cancelPlan() => _run({'action': 'cancelSubscription'});
 }

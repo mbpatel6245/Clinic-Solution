@@ -4,6 +4,7 @@ import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
 import 'package:clinic_solution/data/datasources/enterprise_models.dart';
 import 'package:clinic_solution/features/payments/data/payments_repository.dart';
 import 'package:clinic_solution/features/payments/presentation/payment_widgets.dart';
+import 'package:clinic_solution/features/payments/presentation/razorpay_checkout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,6 +112,58 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Payment received. Thank you.'), findsOneWidget);
+  });
+
+  testWidgets('plan checkout opens in the app when the key is known', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    final launched = <SubscriptionCheckout>[];
+    final repo = _Repo(
+      (input) async => {
+        'url': 'https://rzp.io/s/1',
+        'subscriptionId': 'sub_123',
+        'keyId': 'rzp_live_abc',
+      },
+    );
+    await tester.pumpWidget(
+      _wrap(
+        ClinicPlanSection(
+          clinicId: 'c1',
+          repository: repo,
+          opener: (u) async {
+            opened.add(u);
+            return true;
+          },
+          checkout: (c) async {
+            launched.add(c);
+            return CheckoutOutcome.paid;
+          },
+        ),
+      ),
+    );
+    repo.sub.add(null);
+    repo.planList.add(const [
+      BillingPlan(
+        code: 'clinic',
+        name: 'Clinic',
+        amountPaise: 99900,
+        interval: 'monthly',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
+    expect(launched.single.subscriptionId, 'sub_123');
+    expect(launched.single.keyId, 'rzp_live_abc');
+    expect(
+      opened,
+      isEmpty,
+      reason: 'no browser tab when checkout opens in place',
+    );
+    expect(find.textContaining('Payment received.'), findsOneWidget);
   });
 
   testWidgets('admins choose a plan and can cancel an active one', (

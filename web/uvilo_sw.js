@@ -8,7 +8,7 @@
 // traffic never pass through this cache, and Firestore keeps its own
 // offline data in IndexedDB.
 
-const CACHE = 'uvilo-app-shell-v2';
+const CACHE = 'uvilo-app-shell-v3';
 // Only the page itself falls back to the offline copy after this long.
 // App code (main.dart.js is several MB) is never cut off by a timer: a slow
 // connection must still get the new release, not last week's cached one.
@@ -24,6 +24,7 @@ const SHELL = [
   'manifest.json',
   'marketing.css',
   'marketing.js',
+  'razorpay_checkout.js',
   'favicon.png',
   'sqlite3.wasm',
   'drift_worker.dart.js',
