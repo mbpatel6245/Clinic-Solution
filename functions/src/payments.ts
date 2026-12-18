@@ -1,3 +1,4 @@
+import {billingClinicId} from "./branches.js";
 import {createHash, createHmac, timingSafeEqual} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
 import {defineSecret} from "firebase-functions/params";
@@ -138,6 +139,9 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
 
     if (action === "startSubscription" || action === "cancelSubscription") {
       if (!actor.admin || actor.patient) throw new HttpsError("permission-denied", "Only clinic administrators manage the plan");
+      if (billingClinicId(clinicDoc.data(), clinicId) !== clinicId) {
+        throw new HttpsError("failed-precondition", "branch-uses-main-plan");
+      }
       const subRef = clinicRef.collection("billing").doc("subscription");
       const current = (await subRef.get()).data();
       if (action === "cancelSubscription") {
@@ -277,6 +281,7 @@ export function createRazorpayEventHandler(db: Firestore) {
         const clinicRef = db.doc(`clinics/${clinicId}`);
         const subRef = clinicRef.collection("billing").doc("subscription");
         const stored = (await tx.get(subRef)).data();
+        const branches = await tx.get(db.collection("clinics").where("parent_clinic_id", "==", clinicId));
         const status = String(sub.status ?? "");
         if (!stored || typeof sub.id !== "string" || stored.subscription_id !== sub.id) {
           record();
@@ -290,9 +295,11 @@ export function createRazorpayEventHandler(db: Firestore) {
             current_end: Number(sub.current_end ?? 0) || null,
             updated_at: FieldValue.serverTimestamp(),
           });
-          // A paid plan lifts the Free plan's monthly record limit at once.
+          // A paid plan lifts the Free plan's monthly record limit at once,
+          // for the main clinic and its branches.
           if (["authenticated", "active"].includes(status)) {
             tx.set(clinicRef, {record_quota_blocked_month: FieldValue.delete()}, {merge: true});
+            for (const b of branches.docs) tx.update(b.ref, {record_quota_blocked_month: FieldValue.delete()});
           }
         }
         const payment = event.payload?.payment?.entity;

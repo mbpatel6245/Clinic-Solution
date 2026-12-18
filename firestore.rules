@@ -305,6 +305,11 @@ service cloud.firestore {
       allow read: if belongsTo(clinicId) ||
         (signedIn() && globalRole() == 'patient' &&
           resource.data.get('active', true) == true);
+      // Administrators of a main clinic see its branches, archived ones too,
+      // so they can manage locations. Only branchCommand creates or archives
+      // a branch, and parent_clinic_id is never writable from the app.
+      allow read: if resource.data.get('parent_clinic_id', '') != '' &&
+        isDirectClinicAdmin(resource.data.get('parent_clinic_id', ''));
       allow create: if isPlatformOwner();
       allow update: if isPlatformOwner() ||
         (isDirectClinicAdmin(clinicId) &&

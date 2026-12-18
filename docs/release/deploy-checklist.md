@@ -188,4 +188,21 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
    the rule on. Sending still needs notifications set up (section 2.1); with
    notifications off, queued reminders end as "skipped".
 
+## 9. Branches and plan locations
+
+1. Deploy the rules and the changed functions together:
+   `firebase deploy --only firestore:rules,functions:branchCommand,functions:paymentCommand,functions:razorpayWebhook,functions:countClinicalRecord,functions:prepareClinicalAiDraft,functions:approveInvitedMember`.
+   No new index is needed.
+2. Each plan's `limits.locations` in `platform_settings/billing` caps the main
+   clinic plus its active branches (Free 1, Solo 1, Clinic 2). Like the other
+   limits, it applies only once `enforce_plans` is `true`; before that, any
+   number of branches can be added.
+3. A clinic administrator adds a branch in **Clinic settings > Branches and
+   locations**. A branch is its own clinic (address, hours, patients, team,
+   public page) that uses the main clinic's plan: records and doctor and staff
+   seats are counted across all locations, and the branch has no plan page.
+4. Archiving a branch keeps its records but closes it to its team and to
+   bookings, and frees the location. If a plan lapses below the branches in
+   use, existing branches keep working but none can be added or restored.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

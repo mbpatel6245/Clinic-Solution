@@ -309,6 +309,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       ('clinical_records_per_month', 'recordsPerMonth'),
       ('doctors', 'doctorSeats'),
       ('staff', 'staffSeats'),
+      ('locations', 'locationSeats'),
     ])
       if (p.limits[key] != null)
         _t(label).replaceAll('{count}', '${p.limits[key]}'),
