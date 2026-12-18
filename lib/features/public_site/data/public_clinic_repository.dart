@@ -9,8 +9,9 @@ const publicSiteUrl = String.fromEnvironment(
   defaultValue: 'https://clinic.orbyteza.com',
 );
 
-/// Hash routes work on the current static hosting without server rewrites.
-String publicClinicUrl(String code) => '$publicSiteUrl/#/c/$code';
+/// Clean path; the host rewrites unknown paths to index.html. Older posters
+/// with /#/c/ links still open the same page.
+String publicClinicUrl(String code) => '$publicSiteUrl/c/$code';
 
 class PublicDoctor {
   const PublicDoctor({

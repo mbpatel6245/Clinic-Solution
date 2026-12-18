@@ -516,7 +516,6 @@ class _HomeScreenState extends State<HomeScreen> {
       data: Theme.of(context),
       child: AdaptiveWorkspace(
         figmaNavigation: true,
-        workspaceLabel: session.role.displayName,
         footer: Row(
           children: [
             const CircleAvatar(

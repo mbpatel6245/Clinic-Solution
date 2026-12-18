@@ -40,7 +40,7 @@ final _knownTopLevel = <String>{
 
 final GoRouter router = GoRouter(
   navigatorKey: navigatorKey,
-  initialLocation: initialClinicLocation(web: kIsWeb, uri: Uri.base),
+  initialLocation: initialClinicLocation(web: kIsWeb, uri: launchUri),
   overridePlatformDefaultLocation: kIsWeb,
   errorPageBuilder: (context, state) => _page(state, const NotFoundScreen()),
   redirect: (context, state) {
