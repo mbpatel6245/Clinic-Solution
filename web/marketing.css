@@ -161,6 +161,18 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .included .icon { width: 15px; height: 15px; color: var(--teal); }
 .plan .button { align-self: flex-start; margin-top: auto; }
 
+/* App downloads (links come from downloads/manifest.json, see marketing.js) */
+.app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.app-card { background: var(--page); }
+.app-card .panel-heading .icon { width: 28px; height: 28px; color: var(--teal); }
+.app-card h3 { font-size: 19px; font-weight: 600; line-height: 1.3; }
+.app-card p.fine { font-size: 11px; }
+.app-card .button { align-self: flex-start; margin-top: auto; }
+.app-card .button[aria-disabled=true] { pointer-events: none; color: var(--muted); background: transparent; }
+.app-card.current { background: var(--tint); border-color: var(--line-strong); }
+.web-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 28px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.web-note .icon { color: var(--teal); }
+
 /* Start + FAQ */
 .section.compact { padding-block: 64px; }
 .two-col { display: flex; gap: 80px; align-items: flex-start; }
@@ -214,7 +226,7 @@ html[data-experience=app] #loading:not([hidden]) { display: flex; }
   .portal { flex-basis: 50%; }
   .split-copy.narrow { flex-basis: 360px; }
   .analytics-copy { flex-basis: 45%; }
-  .plans { grid-template-columns: repeat(2, 1fr); }
+  .plans, .app-grid { grid-template-columns: repeat(2, 1fr); }
   .two-col { gap: 56px; }
   .two-col-intro { flex-basis: 360px; }
 }
@@ -247,7 +259,7 @@ html[data-experience=app] #loading:not([hidden]) { display: flex; }
   h2, .h-36, .h-38 { font-size: 28px; }
   .hero-description { font-size: 16px; }
   .care-note { left: 12px; right: 12px; bottom: 12px; padding: 16px; }
-  .journey-steps, .plans, .two-panels, .vitals { grid-template-columns: 1fr; }
+  .journey-steps, .plans, .app-grid, .two-panels, .vitals { grid-template-columns: 1fr; }
   .vitals { gap: 12px; }
   .consultation, .portal { padding: 20px; }
   .bars { gap: 8px; }
