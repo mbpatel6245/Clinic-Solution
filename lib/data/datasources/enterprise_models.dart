@@ -30,6 +30,7 @@ class ClinicProfile {
     this.clinicalV3 = false,
     this.clinicalArtifactsV1 = false,
     this.shareClinicalArtifactsWithPatients = false,
+    this.aiEnabled = false,
   });
 
   final String id;
@@ -49,6 +50,10 @@ class ClinicProfile {
   final bool clinicalV3;
   final bool clinicalArtifactsV1;
   final bool shareClinicalArtifactsWithPatients;
+
+  /// The clinic's opt-in to AI drafts (lab scan, decision support). The
+  /// server still checks its own switch, the plan and the user's role.
+  final bool aiEnabled;
 
   bool isOpenAt(DateTime value) {
     if (!active || !workingDays.contains(value.weekday)) return false;
@@ -92,6 +97,7 @@ class ClinicProfile {
       clinicalArtifactsV1: data['clinical_artifacts_v1'] != false,
       shareClinicalArtifactsWithPatients:
           data['share_clinical_artifacts_with_patients'] == true,
+      aiEnabled: data['ai_enabled'] == true,
       openingTime: data['opening_time']?.toString() ?? '09:00',
       closingTime: data['closing_time']?.toString() ?? '18:00',
       workingDays: (data['working_days'] as Iterable? ?? [1, 2, 3, 4, 5, 6])
@@ -119,6 +125,7 @@ class ClinicProfile {
     'share_prescriptions_with_patients': sharePrescriptionsWithPatients,
     'share_clinical_artifacts_with_patients':
         shareClinicalArtifactsWithPatients,
+    'ai_enabled': aiEnabled,
     'updated_at': FieldValue.serverTimestamp(),
   };
 
@@ -136,6 +143,7 @@ class ClinicProfile {
     Set<int>? workingDays,
     bool? sharePrescriptionsWithPatients,
     bool? shareClinicalArtifactsWithPatients,
+    bool? aiEnabled,
   }) => ClinicProfile(
     id: id,
     name: name ?? this.name,
@@ -157,6 +165,7 @@ class ClinicProfile {
         this.shareClinicalArtifactsWithPatients,
     sharePrescriptionsWithPatients:
         sharePrescriptionsWithPatients ?? this.sharePrescriptionsWithPatients,
+    aiEnabled: aiEnabled ?? this.aiEnabled,
   );
 }
 

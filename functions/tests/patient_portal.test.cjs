@@ -173,3 +173,19 @@ test('a billing review covers only own invoices and never moves money',async()=>
   const invoice=(await db.doc(`clinics/${f.clinicId}/invoices/inv1`).get()).data();
   assert.equal(invoice.amount_paid,900);assert.equal(invoice.status,'paid');
 });
+
+test('front desk routes a clinical question to the next visit doctor; reception then loses it',async()=>{
+  const f=await setup();
+  await db.doc(`clinics/${f.clinicId}/appointments/visit`).update({practitioner_name:'Synthetic Doctor'});
+  await f.patient({kind:'sendMessage',operationId:'m1',topic:'appointment',text:'Should I bring my glucose readings?'});
+  await assert.rejects(f.patient({kind:'routeToClinician',operationId:'p1',patientId:f.ids.patient,messageId:'m1',note:'Asks what to bring'}),e=>e.code==='permission-denied');
+  await assert.rejects(f.reception({kind:'routeToClinician',operationId:'r0',patientId:f.ids.patient,messageId:'m1',note:'x'}),e=>e.code==='invalid-argument');
+  const result=await f.reception({kind:'routeToClinician',operationId:'r1',patientId:f.ids.patient,messageId:'m1',note:'Asks what to bring. Please confirm.'});
+  assert.equal(result.status,'routed');assert.equal(result.assignedClinicianName,'Synthetic Doctor');
+  const message=(await db.doc(`clinics/${f.clinicId}/patient_conversations/${f.ids.patient}/messages/m1`).get()).data();
+  assert.equal(message.topic,'clinical');assert.equal(message.original_topic,'appointment');assert.equal(message.assigned_clinician_id,f.ids.doctor);
+  const summary=(await db.doc(`clinics/${f.clinicId}/patient_conversations/${f.ids.patient}`).get()).data();
+  assert.equal(summary.needs_clinical_reply,true);
+  await assert.rejects(f.reception({kind:'routeToClinician',operationId:'r2',patientId:f.ids.patient,messageId:'m1',note:'Again please'}),e=>e.code==='failed-precondition');
+  await assert.rejects(f.reception({kind:'routeToClinician',operationId:'r3',patientId:f.ids.patient,messageId:'none',note:'Missing one'}),e=>e.code==='not-found');
+});

@@ -95,6 +95,9 @@ test('reviewed lab and care copies enforce author-only drafts, separate patient 
   await assertFails(setDoc(doc(db('artifact-doctor'),`${base}/laboratory/forged`),{record_type:'observation',clinical_artifact_id:'care'}));
   await assertFails(updateDoc(doc(db('artifact-admin'),base),{clinical_artifacts_v1:false}));
   await assertSucceeds(updateDoc(doc(db('artifact-admin'),base),{share_clinical_artifacts_with_patients:false,updated_at:serverTimestamp()}));
+  // Clinic admins opt in to AI drafts; doctors cannot, and the server still checks the plan.
+  await assertSucceeds(updateDoc(doc(db('artifact-admin'),base),{ai_enabled:true,updated_at:serverTimestamp()}));
+  await assertFails(updateDoc(doc(db('artifact-doctor'),base),{ai_enabled:false}));
   await assertSucceeds(getDocs(query(collection(db('artifact-admin'),`${base}/clinical_artifact_copies`),where('shared','==',true))));
   await assertFails(getDoc(doc(db('artifact-patient'),`${base}/clinical_artifact_copies/care`)));
   await assertSucceeds(updateDoc(doc(db('artifact-admin'),`${base}/clinical_artifact_copies/care`),{shared:false,updated_at:serverTimestamp()}));

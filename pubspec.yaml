@@ -63,6 +63,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
   razorpay_flutter: ^1.4.7
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

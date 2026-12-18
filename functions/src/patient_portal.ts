@@ -18,7 +18,7 @@ export const TOPICS = ["appointment", "billing", "clinical", "general"] as const
 export const CONTACT_FIELDS = ["phone", "email", "address", "first_name", "last_name", "date_of_birth", "gender"] as const;
 export const CONSENTS = ["sms", "whatsapp", "email", "share_records"] as const;
 export const MESSAGE_LIMIT_PER_HOUR = 30;
-const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "requestDataCopy", "requestBillingReview", "updateConsent"];
+const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "requestDataCopy", "requestBillingReview", "updateConsent", "routeToClinician"];
 export const BILLING_REVIEW_TYPES = ["refund", "correction", "question"] as const;
 
 type Actor = {uid: string; name: string; patient: boolean; admin: boolean; clinical: boolean; reception: boolean; accounts: boolean};
@@ -177,6 +177,35 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
           }, {merge: true});
           result = {status: "stored", messageId: operationId};
         }
+      } else if (kind === "routeToClinician") {
+        // Figma 61: front-desk staff hand a clinical question in a logistics
+        // thread to the clinicians. Staff never answer it, and once routed
+        // the rules hide the message from reception.
+        if (actor.patient || !staff(actor)) throw new HttpsError("permission-denied", "Only clinic staff route messages");
+        const patientId = id(input.patientId, "patient"), messageId = id(input.messageId, "message");
+        const note = text(input.note, 3, 500, "Hand-off note");
+        const conversationRef = clinicRef.collection("patient_conversations").doc(patientId);
+        const messageRef = conversationRef.collection("messages").doc(messageId);
+        const message = (await tx.get(messageRef)).data();
+        if (!message || message.sender_role !== "patient") throw new HttpsError("not-found", "Message not found");
+        if (message.topic === "clinical") throw new HttpsError("failed-precondition", "This message is already with the clinicians");
+        // The doctor of the patient's next visit, when there is one.
+        const visits = await Promise.all(["patient_user_id", "patient_id", "created_by"].map((field) =>
+          tx.get(clinicRef.collection("appointments").where(field, "==", patientId).limit(50))));
+        const next = visits.flatMap((q) => q.docs.map((d) => d.data()))
+          .filter((a) => a.scheduled_at instanceof Timestamp && a.scheduled_at.toDate() >= at &&
+            ["booked", "pending", "confirmed"].includes(a.status) && a.practitioner_id)
+          .sort((a, b) => a.scheduled_at.toMillis() - b.scheduled_at.toMillis())[0];
+        const clinician = next ? {assigned_clinician_id: String(next.practitioner_id),
+          assigned_clinician_name: String(next.practitioner_name ?? "")} : {};
+        tx.update(messageRef, {
+          topic: "clinical", original_topic: message.topic, handoff_note: note,
+          routed_by: uid, routed_by_name: actor.name, routed_at: FieldValue.serverTimestamp(), ...clinician,
+        });
+        tx.set(conversationRef, {has_clinical: true, needs_clinical_reply: true, ...clinician}, {merge: true});
+        audit("portal_message_routed", {patient_id: patientId, message_id: messageId, assigned: !!next});
+        result = {status: "routed", assignedClinicianName: next ? clinician.assigned_clinician_name || null : null,
+          nextVisitAt: next ? next.scheduled_at.toDate().toISOString() : null};
       } else if (kind === "requestChange") {
         if (!actor.patient) throw new HttpsError("permission-denied", "Only patients request visit changes");
         const appointmentId = id(input.appointmentId, "appointment");

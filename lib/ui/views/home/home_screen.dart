@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../../core/auth/app_role.dart';
 import '../../../core/auth/login_portal.dart';
 import '../../../features/patient_portal/presentation/patient_inbox_screen.dart';
+import '../../../features/access_requests/presentation/restricted_workspace.dart';
 import '../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../../../core/constants/locale_key.dart';
 import '../../../core/design/app_theme.dart';
@@ -93,6 +94,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final strings = AppLocalizations.of(context)!;
     final labels = RevampLabels.of(context);
     final session = context.watch<SessionController>();
+    // Figma 54: an account signed out without asking leaves the workspace
+    // at once, so no patient data stays on screen.
+    if (session.sessionExpired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.go('/session-expired');
+      });
+      return const Scaffold(body: SizedBox.shrink());
+    }
     if (session.isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -113,6 +122,23 @@ class _HomeScreenState extends State<HomeScreen> {
       _passwordDialogShown = true;
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _changePassword(context),
+      );
+    }
+    // Figma 55: the active clinic is no longer one of this account's
+    // clinics (for example after being removed from it).
+    if (!session.roles.contains(AppRole.platformOwner) &&
+        !session.roles.contains(AppRole.patient) &&
+        session.activeClinicId.isNotEmpty &&
+        session.clinicIds.isNotEmpty &&
+        !session.clinicIds.contains('default-clinic') &&
+        !session.clinicIds.contains(session.activeClinicId)) {
+      return RestrictedWorkspaceScreen(
+        reason: RestrictedReason.wrongClinic,
+        name: session.displayName,
+        clinicName: '',
+        roles: session.roles,
+        onReturnToClinic: () => session.selectClinic(session.clinicIds.first),
+        onSignOut: () => _logOut(context),
       );
     }
     context.read<FirebaseFireStore>().useClinic(session.activeClinicId);
@@ -499,7 +525,16 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     if (destinations.isEmpty) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      // Figma 55: nothing this account's roles may open here.
+      return RestrictedWorkspaceScreen(
+        reason: RestrictedReason.noAccess,
+        name: session.displayName,
+        clinicName: session.clinicName,
+        roles: session.roles,
+        clinicId: session.activeClinicId,
+        uid: ClinicAuth.instance.currentUser?.uid ?? '',
+        onSignOut: () => _logOut(context),
+      );
     }
     final selectedIndex = _selectedIndex.clamp(0, destinations.length - 1);
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.medium;

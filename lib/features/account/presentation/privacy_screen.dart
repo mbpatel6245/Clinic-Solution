@@ -80,8 +80,10 @@ const privacySections = <LegalSection>[
         'their use of the data: Google Cloud and Firebase for storage and '
         'sign-in; Razorpay for payments; the SMS, WhatsApp or email provider '
         'a clinic turns on for reminders (such as MSG91); and, only if a '
-        'clinic turns on AI drafts, Google Vertex AI for the text a doctor '
-        'chooses to send, which the doctor checks before saving. We disclose '
+        'clinic turns on AI assistance, Google Vertex AI for the text or lab '
+        'report a doctor chooses to send, which is processed to prepare a '
+        'draft, not kept by Uvilo, and checked by the doctor before anything '
+        'is saved. We disclose '
         'data to authorities only when Indian law requires it.',
   ),
   (

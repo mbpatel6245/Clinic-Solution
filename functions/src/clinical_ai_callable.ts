@@ -17,7 +17,7 @@ const handler = createClinicalAiHandler({
     const member = Array.isArray(p.clinic_ids) && p.clinic_ids.includes(input.clinicId);
     const roles = p.clinic_role_lists?.[input.clinicId] ?? [p.clinic_roles?.[input.clinicId] ?? p.role];
     const clinician = Array.isArray(roles) && roles.some(r => ["doctor","physician","admin","administrator","clinicadmin","branchmanager"].includes(normalize(r)));
-    const module = input.task === "lab_text" ? "laboratory" : "clinical";
+    const module = input.task === "lab_text" || input.task === "lab_document" ? "laboratory" : "clinical";
     const enabledModules = Array.isArray(c.enabled_modules) && c.enabled_modules.length
       ? c.enabled_modules : ["patients","appointments","clinical","billing","expenses","reports"];
     return user.exists && clinic.exists && p.status === "approved" && c.active !== false &&
@@ -50,11 +50,16 @@ async function generateVertexDraft(input:AiInput):Promise<unknown> {
   }
   const host = location === "global" ? "aiplatform.googleapis.com" : `${location}-aiplatform.googleapis.com`;
   const {access_token:token} = await applicationDefault().getAccessToken();
+  // A scanned report goes to the model as the file itself; reviewed facts
+  // for decision support as JSON. Neither is logged or stored.
+  const parts = input.task === "lab_document" ?
+    [{inlineData:{mimeType:input.document!.mimeType,data:input.document!.data}},{text:"Extract the results from the attached report."}] :
+    [{text:input.task === "decision_support" ? JSON.stringify({facts:input.facts}) : input.text}];
   try {
     const response = await fetch(`https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`,{
-      method:"POST",signal:AbortSignal.timeout(45_000),
+      method:"POST",signal:AbortSignal.timeout(100_000),
       headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
-      body:JSON.stringify({systemInstruction:{parts:[{text:aiInstructions(input)}]},contents:[{role:"user",parts:[{text:input.text}]}],generationConfig:{temperature:0,maxOutputTokens:4096,responseMimeType:"application/json"}}),
+      body:JSON.stringify({systemInstruction:{parts:[{text:aiInstructions(input)}]},contents:[{role:"user",parts}],generationConfig:{temperature:0,maxOutputTokens:8192,responseMimeType:"application/json"}}),
     });
     if (!response.ok) throw new Error("Provider unavailable");
     const result = await response.json() as {candidates?: {finishReason?:string;content?:{parts?:{text?:string}[]}}[]};
@@ -67,4 +72,4 @@ async function generateVertexDraft(input:AiInput):Promise<unknown> {
   }
 }
 
-export const prepareClinicalAiDraft = onCall({region:"asia-south1",enforceAppCheck:true,timeoutSeconds:60,maxInstances:2,concurrency:4},request => handler(request.auth?.uid,request.data));
+export const prepareClinicalAiDraft = onCall({region:"asia-south1",enforceAppCheck:true,timeoutSeconds:120,memory:"512MiB",maxInstances:3,concurrency:4},request => handler(request.auth?.uid,request.data));
