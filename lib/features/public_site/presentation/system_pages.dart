@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design/app_theme.dart';
+import '../../../core/design/clinic_brand.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../shared/presentation/adaptive_workspace.dart';
 import '../../../ui/widgets/app_design.dart';
@@ -46,16 +47,34 @@ class PublicShell extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  InkWell(
-                    onTap: () => context.go('/find'),
-                    child: const UviloIdentity(),
+                  if (GoRouter.maybeOf(context)?.canPop() ?? false)
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).backButtonTooltip,
+                      onPressed: () => context.pop(),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: InkWell(
+                        onTap: () => context.go('/find'),
+                        child: const UviloIdentity(),
+                      ),
+                    ),
                   ),
-                  const Spacer(),
-                  if (!narrow)
+                  const SizedBox(width: AppSpacing.sm),
+                  if (!narrow) ...[
+                    TextButton(
+                      onPressed: () => context.go('/about'),
+                      child: Text(brandText(context, 'aboutSupport')),
+                    ),
                     TextButton(
                       onPressed: () => context.go('/find'),
                       child: Text(systemText(context, 'findDoctor')),
                     ),
+                  ],
                   const SizedBox(width: AppSpacing.xs),
                   OutlinedButton(
                     onPressed: () => context.go('/login'),
@@ -93,6 +112,7 @@ class PublicShell extends StatelessWidget {
                                 accountText(context, 'refundPolicy'),
                               ),
                               ('/contact', systemText(context, 'contact')),
+                              ('/about', brandText(context, 'aboutSupport')),
                             ])
                               TextButton(
                                 style: TextButton.styleFrom(
@@ -102,11 +122,9 @@ class PublicShell extends StatelessWidget {
                                 onPressed: () => context.go(path),
                                 child: Text(label),
                               ),
-                            Text(
-                              'Uvilo · $companyLegalName',
-                              style: text.bodySmall?.copyWith(
-                                color: AppColors.inkMuted,
-                              ),
+                            const OrbytezaByline(
+                              fontSize: 12,
+                              prefixKey: 'uviloBy',
                             ),
                           ],
                         ),
@@ -338,9 +356,10 @@ class _ContactScreenState extends State<ContactScreen> {
       '',
       _message.text.trim(),
     ].join('\n');
+    final recipient = _recipient;
     final uri = Uri(
       scheme: 'mailto',
-      path: privacyContactEmail,
+      path: recipient,
       query: _encode({'subject': 'Uvilo: $topic', 'body': body}),
     );
     final ok = await widget.opener(uri);
@@ -350,15 +369,19 @@ class _ContactScreenState extends State<ContactScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            systemText(
-              context,
-              'noMailApp',
-            ).replaceAll('{email}', privacyContactEmail),
+            systemText(context, 'noMailApp').replaceAll('{email}', recipient),
           ),
         ),
       );
     }
   }
+
+  /// Product questions go to support; the rest to the business inbox.
+  String get _recipient => switch (_topic) {
+    'topicSupport' => ClinicBrand.supportEmail,
+    'topicNetwork' => ClinicBrand.inquiryEmail,
+    _ => privacyContactEmail,
+  };
 
   static String _encode(Map<String, String> params) => params.entries
       .map(

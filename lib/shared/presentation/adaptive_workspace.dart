@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/design/clinic_brand.dart';
 import '../../core/design/uvilo_theme.dart';
 
 final class WorkspaceDestination {
@@ -13,7 +14,12 @@ final class WorkspaceDestination {
 }
 
 class UviloIdentity extends StatelessWidget {
-  const UviloIdentity({super.key});
+  const UviloIdentity({super.key, this.showCompany = true});
+
+  /// Shows "by Orbyteza Tech LLP" under the product name. Needs a
+  /// bounded width, so it can wrap on narrow screens.
+  final bool showCompany;
+
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
@@ -33,12 +39,22 @@ class UviloIdentity extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
-      const Text(
-        'Uvilo',
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w600,
-          color: UviloTheme.ink,
+      Flexible(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Uvilo',
+              style: TextStyle(
+                fontSize: 24,
+                height: 1.1,
+                fontWeight: FontWeight.w600,
+                color: UviloTheme.ink,
+              ),
+            ),
+            if (showCompany) const OrbytezaByline(fontSize: 10.5),
+          ],
         ),
       ),
     ],

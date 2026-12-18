@@ -12,6 +12,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      final company = find.textContaining(
+        ClinicBrand.company,
+        findRichText: true,
+      );
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.forLocale(const Locale('gu')),
@@ -19,7 +23,7 @@ void main() {
             data: MediaQuery.of(
               context,
             ).copyWith(textScaler: const TextScaler.linear(2)),
-            child: BrandedAppFrame(child: child!),
+            child: BrandedAppFrame(onAbout: () {}, child: child!),
           ),
           home: Builder(
             builder: (context) => Scaffold(
@@ -39,11 +43,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text(ClinicBrand.copyright), findsOneWidget);
+      expect(company, findsOneWidget);
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.text('Appointments'), findsOneWidget);
-      expect(find.text(ClinicBrand.copyright), findsOneWidget);
+      expect(company, findsOneWidget);
+      expect(find.text('About & support'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

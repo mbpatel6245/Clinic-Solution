@@ -66,14 +66,22 @@ class _Brand extends StatelessWidget {
       const ClinicLogo(size: 29),
       const SizedBox(width: 9),
       Expanded(
-        child: Text(
-          ClinicBrand.name,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.8,
-            color: authInk,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              ClinicBrand.name,
+              style: TextStyle(
+                fontSize: 24,
+                height: 1.1,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.8,
+                color: authInk,
+              ),
+            ),
+            const OrbytezaByline(),
+          ],
         ),
       ),
     ],
@@ -105,7 +113,14 @@ class _WelcomePanel extends StatelessWidget {
               colors: [Color(0xFFDDF0F1), Color(0xFFC9E6E8)],
             ),
           ),
-          child: const ClinicLogo(size: 96),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClinicLogo(size: 96),
+              SizedBox(height: 12),
+              OrbytezaByline(fontSize: 14, prefixKey: 'productOf'),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.all(40),
