@@ -1,6 +1,5 @@
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/design/app_theme.dart';
-import 'package:clinic_solution/core/design/clinic_brand.dart';
 import 'package:clinic_solution/core/utils/locale_provider.dart';
 import 'package:clinic_solution/features/public_site/presentation/about_screen.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
@@ -13,10 +12,7 @@ import 'visual_harness.dart';
 
 Widget _framed(Widget child) => MaterialApp(
   debugShowCheckedModeBanner: false,
-  builder: (context, child) => BrandedAppFrame(
-    onAbout: () {},
-    child: AdaptiveTheme(child: child!),
-  ),
+  builder: (context, child) => AdaptiveTheme(child: child!),
   theme: AppTheme.forLocale(const Locale('en')),
   supportedLocales: AppLocalizations.supportedLocales,
   localizationsDelegates: AppLocalizations.localizationsDelegates,

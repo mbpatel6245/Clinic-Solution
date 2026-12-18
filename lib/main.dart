@@ -119,8 +119,6 @@ class _BootstrapScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      builder: (context, child) =>
-          BrandedAppFrame(child: child ?? const SizedBox.shrink()),
       theme: AppTheme.light,
       home: Scaffold(
         body: Center(
@@ -154,12 +152,6 @@ class _BootstrapScreen extends StatelessWidget {
   }
 }
 
-/// The footer sits outside the router, so it navigates through [router].
-void _openAbout() {
-  if (router.routerDelegate.currentConfiguration.uri.path == '/about') return;
-  router.push('/about');
-}
-
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -172,10 +164,8 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: ClinicBrand.name,
       debugShowCheckedModeBanner: false,
-      builder: (context, child) => BrandedAppFrame(
-        onAbout: _openAbout,
-        child: AdaptiveTheme(child: child ?? const SizedBox.shrink()),
-      ),
+      builder: (context, child) =>
+          AdaptiveTheme(child: child ?? const SizedBox.shrink()),
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
