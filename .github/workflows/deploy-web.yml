@@ -41,8 +41,13 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter web app
+        env:
+          # Web App Check (reCAPTCHA Enterprise). AI buttons stay hidden on
+          # the web until this repository variable is set.
+          APP_CHECK_WEB_SITE_KEY: ${{ vars.APP_CHECK_WEB_SITE_KEY }}
         run: |
-          flutter build web --release --base-href /
+          flutter build web --release --base-href / \
+            --dart-define=APP_CHECK_WEB_SITE_KEY="$APP_CHECK_WEB_SITE_KEY"
           cp web/.htaccess build/web/.htaccess
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt
 
