@@ -13,6 +13,8 @@ import '../../../../features/owner/presentation/owner_dashboard.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../../../features/data_export/presentation/clinic_export_card.dart';
+import '../../../../features/waiting_room/presentation/token_display_screen.dart';
 import '../../../../features/appointments/data/operational_repository.dart';
 import '../../../../features/appointments/presentation/arrival_review.dart';
 import '../../../../features/front_desk/presentation/no_show_review.dart';
@@ -1606,6 +1608,19 @@ class ReceptionScreen extends StatelessWidget {
           builder: (context, snapshot) => QueueWorkspace(
             clinic: clinic.data!,
             onAppointments: onAppointments,
+            onTokenScreen: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                fullscreenDialog: true,
+                builder: (_) => TokenDisplayScreen(
+                  clinic: clinic.data!,
+                  appointments: context
+                      .read<FirebaseFireStore>()
+                      .streamAppointments(),
+                ),
+              ),
+            ),
+            onCallToken: (item) =>
+                context.read<FirebaseFireStore>().callAppointmentToken(item.id),
             onReviewedArrival: (item) => _handleQueueAction(
               context,
               item,
@@ -2444,6 +2459,10 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
             context.tr('admin', 'importExportHint'),
           ),
           const SizedBox(height: AppSpacing.lg),
+          if (canExportClinic(session)) ...[
+            const ClinicExportCard(),
+            const SizedBox(height: AppSpacing.lg),
+          ],
           DropdownButtonFormField<ClinicModule>(
             initialValue: _module,
             decoration: InputDecoration(

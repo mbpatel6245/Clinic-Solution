@@ -439,6 +439,15 @@ service cloud.firestore {
           (signedIn() && resource.data.created_by == request.auth.uid &&
             request.resource.data.created_by == request.auth.uid &&
             request.resource.data.status in ['booked', 'cancelled']));
+        // Staff call a checked-in patient on the waiting-room token screen.
+        // Only the call time and caller may change.
+        allow update: if (moduleAvailable('appointments') || moduleAvailable('reception')) &&
+          (isClinicAdmin(clinicId) || isClinical(clinicId) || isReception(clinicId)) &&
+          resource.data.status == 'confirmed' &&
+          resource.data.get('arrival_at', null) != null &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['called_at','called_by','updated_at']) &&
+          request.resource.data.called_at == request.time &&
+          request.resource.data.called_by == request.auth.uid;
         allow delete: if !operationalV2(clinicId) && (moduleAvailable('appointments') || moduleAvailable('reception')) &&
           isClinicAdmin(clinicId);
       }
@@ -658,6 +667,37 @@ service cloud.firestore {
       match /patient_consents/{patientId} {
         allow read: if ownPortal(patientId) || portalStaff();
         allow write: if false;
+      }
+      // Referral letters: written by a clinic doctor, never edited. The
+      // author may withdraw one; nobody deletes them.
+      match /referrals/{referralId} {
+        function shortText(field, max) {
+          return request.resource.data.get(field, '') is string &&
+            request.resource.data.get(field, '').size() <= max;
+        }
+        allow read: if moduleAvailable('clinical') &&
+          (isClinicAdmin(clinicId) || isClinical(clinicId));
+        allow create: if moduleAvailable('clinical') && isClinical(clinicId) &&
+          request.resource.data.keys().hasAll(['patient_id','patient','to_name','urgency','reason','author_id','status','created_at']) &&
+          request.resource.data.keys().hasOnly(['patient_id','patient','to_name','to_specialty','to_facility','to_contact','urgency','reason','summary','medicines','investigations','author_id','author_name','qualifications','registration','status','created_at']) &&
+          request.resource.data.author_id == request.auth.uid &&
+          request.resource.data.status == 'issued' &&
+          request.resource.data.created_at == request.time &&
+          request.resource.data.urgency in ['routine','soon','urgent'] &&
+          request.resource.data.patient is map && request.resource.data.patient.size() <= 6 &&
+          request.resource.data.patient_id is string && request.resource.data.patient_id.size() > 0 && request.resource.data.patient_id.size() <= 128 &&
+          request.resource.data.to_name is string && request.resource.data.to_name.size() >= 2 && shortText('to_name', 160) &&
+          request.resource.data.reason is string && request.resource.data.reason.size() >= 5 && shortText('reason', 2000) &&
+          shortText('to_specialty', 120) && shortText('to_facility', 200) && shortText('to_contact', 200) &&
+          shortText('summary', 4000) && shortText('medicines', 2000) && shortText('investigations', 2000) &&
+          shortText('author_name', 160) && shortText('qualifications', 160) && shortText('registration', 160);
+        allow update: if moduleAvailable('clinical') && isClinical(clinicId) &&
+          resource.data.author_id == request.auth.uid &&
+          resource.data.status == 'issued' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','withdrawn_at']) &&
+          request.resource.data.status == 'withdrawn' &&
+          request.resource.data.withdrawn_at == request.time;
+        allow delete: if false;
       }
       match /portal_receipts/{receiptId} { allow read, write: if false; }
       match /usage/{month} {

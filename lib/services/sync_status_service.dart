@@ -98,9 +98,7 @@ class SyncStatusService extends ChangeNotifier {
               _probeRevision++;
               if (!_anyPending) _lastSyncedAt = DateTime.now();
               _setState(
-                _anyPending
-                    ? ClinicSyncState.pending
-                    : ClinicSyncState.synced,
+                _anyPending ? ClinicSyncState.pending : ClinicSyncState.synced,
               );
             }
           },

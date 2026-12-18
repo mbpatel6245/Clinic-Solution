@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/ui_text.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../core/design/revamp_labels.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
+import '../../waiting_room/domain/token_board.dart';
 import 'front_desk_components.dart';
 
 class FrontDeskQueue extends StatefulWidget {
@@ -15,6 +17,8 @@ class FrontDeskQueue extends StatefulWidget {
     this.onReviewedArrival,
     this.onRegister,
     this.onAppointments,
+    this.onTokenScreen,
+    this.onCallToken,
     this.canPrescribe = false,
     this.loading = false,
     this.hasError = false,
@@ -24,7 +28,10 @@ class FrontDeskQueue extends StatefulWidget {
   final List<AppointmentModel> items;
   final Future<void> Function(AppointmentModel, String) onAction;
   final Future<void> Function(AppointmentModel)? onReviewedArrival;
-  final VoidCallback? onRegister, onAppointments;
+
+  /// Calls a checked-in patient's token on the waiting-room screen.
+  final Future<void> Function(AppointmentModel)? onCallToken;
+  final VoidCallback? onRegister, onAppointments, onTokenScreen;
   final bool canPrescribe, loading, hasError;
   final DateTime? now;
   final ClinicProfile clinic;
@@ -64,7 +71,9 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      if (reviewed && widget.onReviewedArrival != null) {
+      if (value == 'call' && widget.onCallToken != null) {
+        await widget.onCallToken!(a);
+      } else if (reviewed && widget.onReviewedArrival != null) {
         await widget.onReviewedArrival!(a);
       } else {
         await widget.onAction(a, value);
@@ -95,6 +104,11 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
         .where((a) => ['booked', 'pending'].contains(a.status))
         .toList();
     final done = day.where((a) => a.status == 'completed').length;
+    final tokens = TokenBoard.tokensFor(
+      day,
+      widget.clinic,
+      widget.now ?? DateTime.now(),
+    );
     final rows = day.where((a) {
       final matches = switch (_stage) {
         'active' => ['booked', 'pending', 'confirmed'].contains(a.status),
@@ -158,6 +172,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               else
                 DeskAppointmentTable(
                   items: rows,
+                  tokens: tokens,
                   clinic: widget.clinic,
                   selectedId: selected?.id,
                   onSelect: _busy ? null : select,
@@ -197,6 +212,12 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     Text(
                       '${l.text('checkIn')}: ${selected.arrivalAt == null ? d('notRecorded') : deskTime(context, widget.clinic, selected.arrivalAt!)}',
                     ),
+                    if (tokens[selected.id] != null)
+                      Text(
+                        '${context.tr('tokens', 'token')} ${tokens[selected.id]}',
+                        key: const ValueKey('desk-token'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -216,6 +237,19 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                         FilledButton(
                           onPressed: () => action(selected, 'prescribe'),
                           child: Text(l.text('startVisit')),
+                        ),
+                      if (selected.status == 'confirmed' &&
+                          widget.onCallToken != null &&
+                          tokens[selected.id] != null)
+                        OutlinedButton.icon(
+                          key: const ValueKey('desk-call-token'),
+                          onPressed: () => action(selected, 'call'),
+                          icon: const Icon(Icons.campaign_outlined, size: 18),
+                          label: Text(
+                            selected.calledAt == null
+                                ? context.tr('tokens', 'callToken')
+                                : context.tr('tokens', 'callAgain'),
+                          ),
                         ),
                       if (selected.status == 'confirmed')
                         OutlinedButton(
@@ -386,6 +420,12 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                 ),
                 if (widget.onAppointments != null)
                   link(p('appointments'), widget.onAppointments),
+                if (widget.onTokenScreen != null)
+                  link(
+                    context.tr('tokens', 'openScreen'),
+                    widget.onTokenScreen,
+                    icon: const Icon(Icons.tv_outlined, size: 16),
+                  ),
                 if (widget.onRegister != null)
                   link(
                     l.text('walkIn'),
