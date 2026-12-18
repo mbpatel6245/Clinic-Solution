@@ -4,6 +4,7 @@ import {
   notificationVariables,
   required,
   validateEmail,
+  whatsappParameter,
   type NotificationJob,
   type SendResult,
 } from "./notification_provider.js";
@@ -15,6 +16,8 @@ export interface Msg91Config {
   whatsappTemplateName: string;
   whatsappNamespace: string;
   whatsappIntegratedNumber: string;
+  /** Language code of the approved template, e.g. "en" or "en_US". */
+  whatsappLanguage?: string;
   emailTemplateId: string;
   emailDomain: string;
   emailFrom: string;
@@ -148,20 +151,27 @@ export async function sendWithMsg91(
     );
   }
 
-  const componentValues = [job.patientName, job.clinicName, job.message];
+  if (job.channel !== "whatsapp") {
+    throw new ProviderError(`MSG91 does not send ${job.channel} messages`, false);
+  }
+  // The approved Utility template has three body placeholders, in order:
+  // patient name, clinic name, reminder text.
+  const componentValues = [job.patientName, job.clinicName, job.message].map((value) => whatsappParameter(value));
   const components = Object.fromEntries(
     componentValues.map((value, index) => [
       `body_${index + 1}`,
       {type: "text", value},
     ]),
   );
+  // Templates created after Meta's namespace change have none; send it only when set.
+  const namespace = config.whatsappNamespace.trim();
   return post(
     WHATSAPP_URL,
     {
       integrated_number: required(
         config.whatsappIntegratedNumber,
         "WhatsApp integrated number",
-      ),
+      ).replace(/\D/g, ""),
       content_type: "template",
       payload: {
         messaging_product: "whatsapp",
@@ -172,10 +182,10 @@ export async function sendWithMsg91(
             "WhatsApp template name",
           ),
           language: {
-            code: job.templateLanguage || "en",
+            code: job.templateLanguage || config.whatsappLanguage?.trim() || "en",
             policy: "deterministic",
           },
-          namespace: required(config.whatsappNamespace, "WhatsApp namespace"),
+          ...(namespace ? {namespace} : {}),
           to_and_components: [
             {
               to: [normalizePhone(job.recipient, config.defaultCountryCode)],

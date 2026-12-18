@@ -188,4 +188,17 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
    the rule on. Sending still needs notifications set up (section 2.1); with
    notifications off, queued reminders end as "skipped".
 
+## 9. WhatsApp reminders and app notifications
+
+1. Deploy functions: `firebase deploy --only functions` (adds
+   `pushTokenCommand`; updates the reminder planner, dispatcher and MSG91
+   webhook). No rule or index changes.
+2. App notifications: upload the APNs key for iPhone and add the
+   `FCM_VAPID_KEY` repository variable for the web app. Android needs nothing.
+3. WhatsApp: connect the number in MSG91, get the `appointment_reminder`
+   Utility template approved, enter its details in Global notifications and
+   add the webhook for delivery reports and inbound replies.
+
+Exact steps: `docs/notifications/whatsapp-and-push.md`.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

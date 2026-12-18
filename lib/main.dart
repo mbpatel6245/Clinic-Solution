@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clinic_solution/services/firestore_services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -8,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'core/platform/app_check_setup.dart';
 import 'core/platform/app_backend.dart';
+import 'core/platform/push_notifications.dart';
 import 'core/platform/firebase_runtime.dart';
 import 'core/platform/linux_backend.dart';
 import 'core/auth/clinic_auth.dart' show ClinicAuth;
@@ -64,6 +67,7 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     final firestore = FirebaseFirestore.instance;
     ClinicStore.instance = FirestoreClinicStore(firestore);
     ClinicAuth.instance = FirebaseClinicAuth();
+    _startPushNotifications();
     if (kIsWeb) {
       try {
         firestore.settings = const Settings(
@@ -82,6 +86,22 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
         cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
       );
     }
+  }
+
+  /// App notifications: handlers now, and a quiet re-registration after each
+  /// sign-in for people who already turned them on. Never blocks start-up.
+  void _startPushNotifications() {
+    if (!PushNotifications.isSupported) return;
+    final push = PushNotifications.instance;
+    push.onOpenLink = router.go;
+    unawaited(
+      push.attachHandlers().catchError((Object e) {
+        debugPrint('Push handlers unavailable: $e');
+      }),
+    );
+    ClinicAuth.instance.authStateChanges().listen((user) {
+      if (user != null) unawaited(push.syncForSignedInUser());
+    });
   }
 
   void _retry() {
@@ -172,6 +192,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: ClinicBrand.name,
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: PushNotifications.instance.messengerKey,
       builder: (context, child) =>
           AdaptiveTheme(child: child ?? const SizedBox.shrink()),
       locale: locale,

@@ -18,6 +18,7 @@ import '../../../../features/appointments/presentation/arrival_review.dart';
 import '../../../../features/front_desk/presentation/no_show_review.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
+import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -679,10 +680,22 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppSection(
     title: context.tr('admin', 'globalNotifications'),
-    trailing: FilledButton.icon(
-      onPressed: () => _configure(context),
-      icon: const Icon(Icons.notifications_active_outlined),
-      label: Text(context.tr('admin', 'configureProviders')),
+    trailing: Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('global-send-test'),
+          onPressed: () => _sendTest(context),
+          icon: const Icon(Icons.send_outlined),
+          label: Text(context.tr('admin', 'sendTest')),
+        ),
+        FilledButton.icon(
+          onPressed: () => _configure(context),
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: Text(context.tr('admin', 'configureProviders')),
+        ),
+      ],
     ),
     child: Wrap(
       spacing: AppSpacing.lg,
@@ -695,6 +708,90 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
       ],
     ),
   );
+
+  /// Sends one test message through the live setup. App notifications go to
+  /// the owner's own signed-in devices.
+  Future<void> _sendTest(BuildContext context) async {
+    var channel = 'whatsapp';
+    final recipient = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(context.tr('admin', 'sendTest')),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: channel,
+                  decoration: InputDecoration(
+                    labelText: context.tr('admin', 'notificationChannels'),
+                  ),
+                  items: [
+                    for (final c in const ['whatsapp', 'email', 'sms', 'push'])
+                      DropdownMenuItem(
+                        value: c,
+                        child: Text(context.tr('admin', 'channel_$c')),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => channel = v ?? channel),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (channel == 'push')
+                  Text(context.tr('admin', 'testPushHint'))
+                else
+                  TextField(
+                    controller: recipient,
+                    decoration: InputDecoration(
+                      labelText: context.tr('admin', 'testRecipient'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(context.tr('admin', 'cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.tr('admin', 'sendTest')),
+            ),
+          ],
+        ),
+      ),
+    );
+    final to = recipient.text.trim();
+    recipient.dispose();
+    if (send != true || !context.mounted) return;
+    final transport = ScopedClinicCallable('platform');
+    try {
+      final result = await transport.call('sendTestNotification', {
+        'channel': channel,
+        'recipient': to,
+      });
+      if (context.mounted) {
+        _notice(
+          context,
+          result['ok'] == true
+              ? context.tr('admin', 'testSent')
+              : '${context.tr('admin', 'testNotSent')} (${result['status'] ?? ''})',
+        );
+      }
+    } on ClinicCallableFailure catch (error) {
+      if (context.mounted) {
+        _notice(
+          context,
+          '${context.tr('admin', 'testNotSent')} ${error.message}'.trim(),
+        );
+      }
+    } finally {
+      transport.close();
+    }
+  }
 
   Future<void> _configure(BuildContext context) async {
     const primary = 'msg91';
@@ -711,6 +808,10 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
     final msg91WaNumber = TextEditingController(
       text: settings.msg91WhatsappIntegratedNumber,
     );
+    final msg91WaLanguage = TextEditingController(
+      text: settings.msg91WhatsappLanguage,
+    );
+    final channels = Map<String, bool>.of(settings.channels);
     final msg91EmailTemplate = TextEditingController(
       text: settings.msg91EmailTemplateId,
     );
@@ -759,6 +860,20 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
                 Text(context.tr('admin', 'msg91HandlesClinicMessagesFirebase')),
                 _field(country, context.tr('admin', 'defaultPhoneCountryCode')),
                 const SizedBox(height: AppSpacing.md),
+                Text(
+                  context.tr('admin', 'notificationChannels'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(context.tr('admin', 'notificationChannelsHint')),
+                for (final c in const ['email', 'sms', 'whatsapp', 'push'])
+                  SwitchListTile(
+                    key: ValueKey('global-channel-$c'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.tr('admin', 'channel_$c')),
+                    value: channels[c] != false,
+                    onChanged: (v) => setState(() => channels[c] = v),
+                  ),
+                const SizedBox(height: AppSpacing.md),
                 _providerFields(
                   context,
                   title: context.tr('admin', 'msg91Identifiers'),
@@ -775,6 +890,10 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
                     _field(
                       msg91WaNumber,
                       context.tr('admin', 'whatsappIntegratedNumber'),
+                    ),
+                    _field(
+                      msg91WaLanguage,
+                      context.tr('admin', 'whatsappTemplateLanguage'),
                     ),
                     _field(
                       msg91EmailTemplate,
@@ -822,6 +941,8 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
           msg91WhatsappTemplateName: msg91WaTemplate.text,
           msg91WhatsappNamespace: msg91WaNamespace.text,
           msg91WhatsappIntegratedNumber: msg91WaNumber.text,
+          msg91WhatsappLanguage: msg91WaLanguage.text,
+          channels: channels,
           msg91EmailTemplateId: msg91EmailTemplate.text,
           msg91EmailDomain: msg91EmailDomain.text,
           msg91EmailFrom: msg91EmailFrom.text,
@@ -850,6 +971,7 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
       msg91WaTemplate,
       msg91WaNamespace,
       msg91WaNumber,
+      msg91WaLanguage,
       msg91EmailTemplate,
       msg91EmailDomain,
       msg91EmailFrom,
