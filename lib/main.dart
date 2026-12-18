@@ -17,14 +17,22 @@ import 'core/store/store.dart' show ClinicStore;
 import 'core/design/app_theme.dart';
 import 'core/design/clinic_brand.dart';
 import 'core/utils/locale_provider.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+
 import 'firebase_options.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'ui/navigation/initial_location.dart';
 import 'ui/navigation/navigation.dart';
 import 'services/session_controller.dart';
 import 'services/sync_status_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Clean web addresses (/home, not /login#/home). The server and the
+  // service worker already send every unknown path to index.html, and old
+  // #/ links still open the right page (see initialClinicLocation).
+  usePathUrlStrategy();
+  launchUri; // Remember the requested page before start-up changes it.
   runApp(const ClinicBootstrap());
 }
 

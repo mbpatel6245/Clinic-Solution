@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/design/clinic_brand.dart';
 import '../../core/design/uvilo_theme.dart';
 
@@ -248,13 +247,13 @@ class AdaptiveWorkspace extends StatelessWidget {
                   ],
                 ),
               ),
-              const Divider(height: 1),
-              const _AboutMenuEntry(),
-              if (footer != null)
+              if (footer != null) ...[
+                const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: footer,
                 ),
+              ],
             ],
           ),
         );
@@ -567,54 +566,5 @@ class AdaptiveContent extends StatelessWidget {
         ),
       );
     },
-  );
-}
-
-/// "About & support" with the Orbyteza byline, at the foot of the side
-/// menu, so the company stays one tap away without a footer on every page.
-class _AboutMenuEntry extends StatelessWidget {
-  const _AboutMenuEntry();
-
-  @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: InkWell(
-      onTap: () {
-        final router = GoRouter.maybeOf(context);
-        if (router == null) return;
-        Scaffold.maybeOf(context)?.closeDrawer();
-        router.push('/about');
-      },
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.support_agent_outlined,
-              size: 18,
-              color: UviloTheme.primary,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    brandText(context, 'aboutSupport'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: UviloTheme.primary,
-                    ),
-                  ),
-                  const OrbytezaByline(fontSize: 10),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
   );
 }

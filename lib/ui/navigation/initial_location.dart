@@ -18,3 +18,8 @@ String initialClinicLocation({required bool web, required Uri uri}) {
   }
   return Uri(path: uri.path, query: uri.hasQuery ? uri.query : null).toString();
 }
+
+/// The address the browser opened, read before any widget runs. The
+/// start-up screen is a plain MaterialApp that rewrites the address bar to
+/// "/", so reading [Uri.base] later would lose the page that was asked for.
+final Uri launchUri = Uri.base;

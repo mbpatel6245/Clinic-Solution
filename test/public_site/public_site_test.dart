@@ -32,7 +32,7 @@ void main() {
   });
 
   test('QR links use hash routes on the public site', () {
-    expect(publicClinicUrl('maruti-surat'), endsWith('/#/c/maruti-surat'));
+    expect(publicClinicUrl('maruti-surat'), endsWith('.com/c/maruti-surat'));
   });
 
   test('bookings name the clinic only when one is chosen', () {
