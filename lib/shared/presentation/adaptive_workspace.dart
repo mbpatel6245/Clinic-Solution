@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/design/clinic_brand.dart';
 import '../../core/design/uvilo_theme.dart';
 
@@ -145,15 +146,18 @@ class AdaptiveWorkspace extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Padding(
-                padding: EdgeInsets.all(16),
-                child: UviloIdentity(),
+                padding: EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: UviloIdentity(showCompany: false),
               ),
               if (clinicLabel.isNotEmpty)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, close ? 0 : 16, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: figmaNavigation
                         ? BoxDecoration(
                             color: UviloTheme.canvas,
@@ -163,6 +167,8 @@ class AdaptiveWorkspace extends StatelessWidget {
                         : null,
                     child: Text(
                       clinicLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: figmaNavigation
                           ? const TextStyle(
                               fontSize: 12,
@@ -174,7 +180,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                 ),
               if (workspaceLabel.isNotEmpty)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, close ? 0 : 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
                   child: Text(
                     workspaceLabel.toUpperCase(),
                     style: const TextStyle(
@@ -242,8 +248,13 @@ class AdaptiveWorkspace extends StatelessWidget {
                   ],
                 ),
               ),
+              const Divider(height: 1),
+              const _AboutMenuEntry(),
               if (footer != null)
-                Padding(padding: const EdgeInsets.all(16), child: footer),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: footer,
+                ),
             ],
           ),
         );
@@ -287,11 +298,11 @@ class AdaptiveWorkspace extends StatelessWidget {
                           ),
                         ),
                         constraints: BoxConstraints(
-                          minHeight: compact ? 56 : 64,
+                          minHeight: compact ? 52 : 48,
                         ),
                         padding: EdgeInsets.symmetric(
-                          horizontal: compact ? 4 : 24,
-                          vertical: compact ? 4 : 8,
+                          horizontal: compact ? 4 : 20,
+                          vertical: 2,
                         ),
                         child: Row(
                           children: [
@@ -556,5 +567,54 @@ class AdaptiveContent extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// "About & support" with the Orbyteza byline, at the foot of the side
+/// menu, so the company stays one tap away without a footer on every page.
+class _AboutMenuEntry extends StatelessWidget {
+  const _AboutMenuEntry();
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: () {
+        final router = GoRouter.maybeOf(context);
+        if (router == null) return;
+        Scaffold.maybeOf(context)?.closeDrawer();
+        router.push('/about');
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.support_agent_outlined,
+              size: 18,
+              color: UviloTheme.primary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    brandText(context, 'aboutSupport'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: UviloTheme.primary,
+                    ),
+                  ),
+                  const OrbytezaByline(fontSize: 10),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }

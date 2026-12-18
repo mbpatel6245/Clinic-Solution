@@ -517,20 +517,38 @@ class _HomeScreenState extends State<HomeScreen> {
       child: AdaptiveWorkspace(
         figmaNavigation: true,
         workspaceLabel: session.role.displayName,
-        footer: ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const CircleAvatar(
-            backgroundColor: Colors.white,
-            child: Icon(Icons.person_outline),
-          ),
-          title: Text(
-            session.displayName,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            session.role.displayName,
-            style: const TextStyle(fontSize: 10),
-          ),
+        footer: Row(
+          children: [
+            const CircleAvatar(
+              radius: 13,
+              backgroundColor: Colors.white,
+              child: Icon(Icons.person_outline, size: 16),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    session.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    session.role.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         navigationIconBuilder: (id) {
           final icon = switch (id) {
