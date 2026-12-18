@@ -22,6 +22,7 @@ import {
 } from "./msg91.js";
 import {
   ProviderError,
+  skippedStatus,
   type NotificationChannel,
   type NotificationJob,
   type NotificationProviderName,
@@ -33,6 +34,9 @@ import {
   type TwilioConfig,
 } from "./twilio.js";
 import {randomBytes, timingSafeEqual} from "node:crypto";
+import {getMessaging} from "firebase-admin/messaging";
+import {sendPush} from "./push.js";
+import {channelSwitches, isWhatsappOptOut, recordWhatsappReply} from "./whatsapp_consent.js";
 import {applyTemplate, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
@@ -50,6 +54,7 @@ export {reminderRuleCommand, queueAppointmentReminders} from "./appointment_remi
 export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";
 export {requestPasswordReset, requestEmailVerification} from "./auth_emails.js";
+export {pushTokenCommand} from "./push.js";
 import {seatLimitError} from "./plan_usage.js";
 
 initializeApp();
@@ -72,6 +77,7 @@ const SMS_TEMPLATE_ID = defineString("MSG91_SMS_TEMPLATE_ID", {default: ""});
 const WHATSAPP_TEMPLATE_NAME = defineString("MSG91_WHATSAPP_TEMPLATE_NAME", {default: ""});
 const WHATSAPP_NAMESPACE = defineString("MSG91_WHATSAPP_NAMESPACE", {default: ""});
 const WHATSAPP_NUMBER = defineString("MSG91_WHATSAPP_INTEGRATED_NUMBER", {default: ""});
+const WHATSAPP_LANGUAGE = defineString("MSG91_WHATSAPP_LANGUAGE", {default: "en"});
 const EMAIL_TEMPLATE_ID = defineString("MSG91_EMAIL_TEMPLATE_ID", {default: ""});
 const EMAIL_DOMAIN = defineString("MSG91_EMAIL_DOMAIN", {default: ""});
 const EMAIL_FROM = defineString("MSG91_EMAIL_FROM", {default: ""});
@@ -103,6 +109,8 @@ interface ProviderSelection {
   fallback: NotificationProviderName;
   fallbackEnabled: boolean;
   defaultCountryCode: string;
+  /** Platform owner's on/off switch per channel (Global notifications). */
+  channels: Record<NotificationChannel, boolean>;
   msg91: Record<string, string>;
   twilio: Record<string, string>;
 }
@@ -126,6 +134,7 @@ async function providerSelection(): Promise<ProviderSelection> {
     fallback: providerName(data.fallback_provider, "twilio"),
     fallbackEnabled: false,
     defaultCountryCode: asString(data.default_country_code, DEFAULT_COUNTRY_CODE.value()),
+    channels: channelSwitches(data.channels),
     msg91: stringMap(data.msg91),
     twilio: stringMap(data.twilio),
   };
@@ -140,6 +149,7 @@ function msg91Config(settings: ProviderSelection): Msg91Config {
     whatsappTemplateName: values.whatsapp_template_name || WHATSAPP_TEMPLATE_NAME.value(),
     whatsappNamespace: values.whatsapp_namespace || WHATSAPP_NAMESPACE.value(),
     whatsappIntegratedNumber: values.whatsapp_integrated_number || WHATSAPP_NUMBER.value(),
+    whatsappLanguage: values.whatsapp_language || WHATSAPP_LANGUAGE.value(),
     emailTemplateId: values.email_template_id || EMAIL_TEMPLATE_ID.value(),
     emailDomain: values.email_domain || EMAIL_DOMAIN.value(),
     emailFrom: values.email_from || EMAIL_FROM.value(),
@@ -184,8 +194,19 @@ async function sendNotification(
   settings: ProviderSelection,
   providerOverride?: NotificationProviderName,
 ): Promise<SendResult> {
+  if (!settings.channels[job.channel]) {
+    return {provider: job.channel === "push" ? "fcm" : settings.primary, messageId: "", acceptedStatus: "channel_off"};
+  }
+  if (job.channel === "push") {
+    // App notifications use Firebase Cloud Messaging with this project's own
+    // identity: no MSG91 account or secret is involved.
+    return sendPush(db, getMessaging(), job, CLINIC_APP_URL.value());
+  }
   if (!notificationsEnabled) throw new ProviderError("MSG91 notifications are not configured yet", false);
   if (providerOverride && providerOverride !== "msg91") throw new ProviderError("Only MSG91 is enabled", false);
+  if (job.channel === "whatsapp" && await isWhatsappOptOut(db, job.recipient, settings.defaultCountryCode)) {
+    return {provider: "msg91", messageId: "", acceptedStatus: "opted_out"};
+  }
   if (job.event && job.channel !== "whatsapp") {
     const locale = ["hi", "gu"].includes(job.templateLanguage ?? "") ? job.templateLanguage! : "en";
     let snapshot = await db.doc(`notification_templates/${job.event}_${job.channel}_${locale}`).get();
@@ -225,7 +246,7 @@ function asString(value: unknown, fallback = ""): string {
 }
 
 function channel(value: unknown): NotificationChannel {
-  if (value === "email" || value === "sms" || value === "whatsapp") return value;
+  if (value === "email" || value === "sms" || value === "whatsapp" || value === "push") return value;
   throw new ProviderError("Unsupported notification channel", false);
 }
 
@@ -246,7 +267,7 @@ function jobFromData(data: Record<string, unknown>, clinicName: string): Notific
     patientName: asString(data.patient_name, "Patient"),
     clinicName,
     message: asString(data.message),
-    event: data.channel === "whatsapp" ? undefined : ({appointment: "appointment_reminder", vaccination: "vaccination_reminder", follow_up: "follow_up_reminder", followup: "follow_up_reminder"}[asString(data.type).toLowerCase()] ?? "general_reminder"),
+    event: data.channel === "whatsapp" || data.channel === "push" ? undefined : ({appointment: "appointment_reminder", vaccination: "vaccination_reminder", follow_up: "follow_up_reminder", followup: "follow_up_reminder"}[asString(data.type).toLowerCase()] ?? "general_reminder"),
     templateId: asString(data.template_id) || undefined,
     templateLanguage: asString(data.template_language) || undefined,
     templateVariables,
@@ -291,8 +312,10 @@ async function deliver(
   if (!claimed) return;
   try {
     const result = await sendNotification(claimed.job, settings);
+    const skipped = skippedStatus(result.acceptedStatus);
     await ref.update({
-      status: result.acceptedStatus === "disabled" ? "skipped" : "sent",
+      status: skipped ? "skipped" : "sent",
+      ...(skipped ? {skip_reason: result.acceptedStatus} : {}),
       provider: result.provider,
       provider_message_id: result.messageId,
       provider_status: result.acceptedStatus,
@@ -414,9 +437,19 @@ export const msg91DeliveryWebhook = onRequest(
       response.status(401).send("Unauthorized");
       return;
     }
-    const messageId = webhookValue(request.body, ["request_id", "message_id", "messageId"]);
+    // A patient's WhatsApp reply (MSG91 inbound webhook): honour STOP/START.
+    const replyText = webhookValue(request.body, ["text", "content", "message_text"]);
+    const replyFrom = webhookValue(request.body, ["customerNumber", "customer_number", "from", "sender", "mobile"]);
+    const intent = replyText && replyFrom
+      ? await recordWhatsappReply(db, replyFrom, replyText, (await providerSelection()).defaultCountryCode)
+      : "";
+    const messageId = webhookValue(request.body, ["request_id", "requestId", "message_id", "messageId", "uuid"]);
     const providerStatus = webhookValue(request.body, ["status", "event", "delivery_status"])
       .toLowerCase();
+    if (intent || (replyText && !providerStatus)) {
+      response.status(200).json({reply: intent || "ignored"});
+      return;
+    }
     if (!messageId || !providerStatus) {
       response.status(400).send("message id and status are required");
       return;
@@ -485,10 +518,12 @@ export const sendTestNotification = onCall(
       const override = input.provider === "msg91" || input.provider === "twilio"
         ? input.provider
         : undefined;
+      const testChannel = channel(input.channel);
       const result = await sendNotification(
         {
-          channel: channel(input.channel),
-          recipient: asString(input.recipient),
+          channel: testChannel,
+          // A test app notification goes to the administrator's own devices.
+          recipient: testChannel === "push" ? request.auth.uid : asString(input.recipient),
           patientName: asString(input.patientName, "Test patient"),
           clinicName: asString(clinic.data()?.name, "Clinic"),
           message: asString(input.message, "This is a test clinic notification."),
@@ -498,7 +533,7 @@ export const sendTestNotification = onCall(
         settings,
         override,
       );
-      return {ok: true, provider: result.provider, messageId: result.messageId};
+      return {ok: !skippedStatus(result.acceptedStatus), provider: result.provider, messageId: result.messageId, status: result.acceptedStatus};
     } catch (error) {
       const message = error instanceof Error ? error.message : "Notification failed";
       throw new HttpsError("failed-precondition", message);
@@ -664,7 +699,7 @@ async function provisionInvitation(
       }, settings);
       await invitation.ref.update({
         user_id: account.uid,
-        notification_status: result.acceptedStatus === "disabled" ? "skipped" : "sent",
+        notification_status: skippedStatus(result.acceptedStatus) ? "skipped" : "sent",
         notification_provider: result.provider,
         notification_message_id: result.messageId,
         notification_sent_at: FieldValue.serverTimestamp(),
@@ -680,7 +715,7 @@ async function provisionInvitation(
             templateVariables: {roles: invitationRoles.join(", "), approval_status: "pending",
               action_url: CLINIC_APP_URL.value()},
           }, settings);
-          await invitation.ref.update({notification_sms_status: sms.acceptedStatus === "disabled" ? "skipped" : "sent"});
+          await invitation.ref.update({notification_sms_status: skippedStatus(sms.acceptedStatus) ? "skipped" : "sent"});
         } catch {
           await invitation.ref.update({notification_sms_status: "failed"});
         }
