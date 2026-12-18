@@ -1,5 +1,6 @@
 import 'package:barcode/barcode.dart';
 import 'package:clinic_solution/core/store/store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,6 +12,7 @@ import '../../../data/datasources/enterprise_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/payments_repository.dart';
+import 'razorpay_checkout.dart';
 
 String paymentText(BuildContext context, String key) =>
     context.tr('payments', key);
@@ -20,8 +22,18 @@ String formatPaise(int paise) =>
 
 typedef UrlOpener = Future<bool> Function(Uri url);
 
-Future<bool> _openExternal(Uri url) =>
-    launchUrl(url, mode: LaunchMode.externalApplication);
+/// Android and iOS keep Razorpay's page inside the app (Custom Tabs /
+/// Safari view); web and desktop open it in the browser.
+Future<bool> _openExternal(Uri url) {
+  final mobile =
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  return launchUrl(
+    url,
+    mode: mobile ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication,
+  );
+}
 
 /// Opens a Razorpay page in the browser. Only https addresses are opened.
 Future<bool> openPaymentPage(String url, {UrlOpener? opener}) async {
@@ -185,10 +197,14 @@ class ClinicPlanSection extends StatefulWidget {
     required this.clinicId,
     this.repository,
     this.opener,
+    this.checkout,
   });
   final String clinicId;
   final PaymentsRepository? repository;
   final UrlOpener? opener;
+
+  /// Opens Razorpay Checkout in place; tests pass a fake.
+  final CheckoutLauncher? checkout;
   @override
   State<ClinicPlanSection> createState() => _ClinicPlanSectionState();
 }
@@ -236,8 +252,30 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
   List<BillingPlan> _lastPlans = const [];
 
   Future<void> _start(BillingPlan plan) => _act(() async {
-    final url = await _repo.startPlan(plan.code);
-    await openPaymentPage(url, opener: widget.opener);
+    final started = await _repo.startPlan(plan.code);
+    if (started.canOpenInApp) {
+      final outcome = await (widget.checkout ?? openRazorpayCheckout)(
+        SubscriptionCheckout(
+          keyId: started.keyId,
+          subscriptionId: started.subscriptionId,
+          name: 'Uvilo',
+          description: plan.name,
+        ),
+      );
+      if (outcome != CheckoutOutcome.unsupported) {
+        if (mounted) {
+          setState(
+            () => _message = switch (outcome) {
+              CheckoutOutcome.paid => _t('planPaymentReceived'),
+              CheckoutOutcome.failed => _t('checkoutFailed'),
+              _ => '',
+            },
+          );
+        }
+        return;
+      }
+    }
+    await openPaymentPage(started.url, opener: widget.opener);
     if (mounted) setState(() => _message = _t('finishCheckout'));
   });
 
