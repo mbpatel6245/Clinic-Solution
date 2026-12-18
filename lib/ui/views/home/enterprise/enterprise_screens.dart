@@ -420,6 +420,7 @@ class ClinicSetupScreen extends StatelessWidget {
     var active = clinic.active;
     var sharePrescriptions = clinic.sharePrescriptionsWithPatients;
     var shareArtifacts = clinic.shareClinicalArtifactsWithPatients;
+    var aiEnabled = clinic.aiEnabled;
     var workingDays = <int>{...clinic.workingDays};
     final saved = await showDialog<bool>(
       context: context,
@@ -550,6 +551,14 @@ class ClinicSetupScreen extends StatelessWidget {
                     onChanged: (value) =>
                         setState(() => shareArtifacts = value),
                   ),
+                  SwitchListTile(
+                    key: const ValueKey('clinic-ai-enabled'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.tr('aiAssist', 'settingTitle')),
+                    subtitle: Text(context.tr('aiAssist', 'settingHint')),
+                    value: aiEnabled,
+                    onChanged: (value) => setState(() => aiEnabled = value),
+                  ),
                 ],
               ),
             ),
@@ -600,6 +609,7 @@ class ClinicSetupScreen extends StatelessWidget {
           workingDays: workingDays,
           sharePrescriptionsWithPatients: sharePrescriptions,
           shareClinicalArtifactsWithPatients: shareArtifacts,
+          aiEnabled: aiEnabled,
         ),
       );
     }

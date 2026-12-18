@@ -6,20 +6,17 @@ import '../../../core/platform/app_backend.dart';
 import '../../../core/platform/app_check_setup.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../services/clinical_ai_service.dart';
-
-/// AI drafts are built with `--dart-define=CLINIC_AI_ENABLED=true` once the
-/// server side (CLINIC_AI_ENABLED, model and the clinic's ai_enabled flag) is on.
-const clinicAiEnabled = bool.fromEnvironment('CLINIC_AI_ENABLED');
+import '../../../services/session_controller.dart';
+import '../../ai/ai_access.dart';
 
 /// Turns pasted report text into a server-verified draft.
 typedef LabDraftPreparer = Future<Map<String, dynamic>> Function(String text);
 
-/// The server needs App Check, which only web (with a site key), Android,
-/// iOS and macOS provide. Elsewhere the button stays hidden.
-LabDraftPreparer? defaultLabDraftPreparer(String clinicId) {
-  if (!clinicAiEnabled || !AppCheckSetup.availableHere) {
-    return null;
-  }
+/// Null (button hidden) unless the clinic opted in to AI and this device can
+/// send App Check tokens; see [aiAvailable].
+LabDraftPreparer? defaultLabDraftPreparer(SessionController session) {
+  if (!aiAvailable(session)) return null;
+  final clinicId = session.activeClinicId;
   return (text) async {
     final service = ClinicalAiService(
       projectId: AppBackend.projectId,
