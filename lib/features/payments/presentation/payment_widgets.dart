@@ -217,6 +217,21 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
   bool _busy = false;
   String _message = '';
 
+  @override
+  void initState() {
+    super.initState();
+    _syncQuietly();
+  }
+
+  /// Best effort: only admins may sync, and Billing works without it.
+  Future<void> _syncQuietly() async {
+    try {
+      await _repo.syncPlan();
+    } on PaymentFailure {
+      // Not an admin, payments off, or offline: the stored state stays.
+    }
+  }
+
   String _t(String key) => paymentText(context, key);
 
   Future<void> _act(Future<void> Function() action) async {
@@ -263,6 +278,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         ),
       );
       if (outcome != CheckoutOutcome.unsupported) {
+        if (outcome == CheckoutOutcome.paid) await _syncQuietly();
         if (mounted) {
           setState(
             () => _message = switch (outcome) {
