@@ -184,9 +184,11 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .signup p { color: #cce5e7; font-size: 16px; line-height: 1.6; }
 .site-footer { background: var(--page); }
 .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 40px; color: var(--muted); }
-.footer-brand { display: flex; flex-direction: column; gap: 14px; }
+.footer-brand { display: flex; flex-direction: column; gap: 8px; }
 .footer-brand .brand { color: var(--ink); }
 .footer-brand p, .fictional { font-size: 10px; }
+.footer-brand p { margin: 0; }
+.footer-brand .company { color: var(--teal); font-size: 12px; font-weight: 700; }
 .site-footer nav { display: flex; gap: 28px; font-size: 12px; }
 .site-footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .site-footer nav a:hover { color: var(--teal); }

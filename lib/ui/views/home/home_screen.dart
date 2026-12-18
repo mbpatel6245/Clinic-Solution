@@ -876,6 +876,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: Text(context.tr('account', 'securityTitle')),
                 ),
               ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, false);
+                    context.push('/about');
+                  },
+                  icon: const Icon(Icons.support_agent_outlined),
+                  label: Text(context.tr('brand', 'aboutSupport')),
+                ),
+              ),
             ],
           ),
         ),

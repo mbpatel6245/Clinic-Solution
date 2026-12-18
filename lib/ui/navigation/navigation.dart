@@ -8,6 +8,7 @@ import '../../services/session_controller.dart';
 import 'package:provider/provider.dart';
 import '../../features/account/presentation/email_action_screen.dart';
 import '../../features/public_site/presentation/public_clinic_screens.dart';
+import '../../features/public_site/presentation/about_screen.dart';
 import '../../features/public_site/presentation/system_pages.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -60,6 +61,7 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/terms' ||
         state.matchedLocation == '/refunds' ||
         state.matchedLocation == '/contact' ||
+        state.matchedLocation == '/about' ||
         state.matchedLocation.startsWith('/c/');
     if (isPublicRoute) return null;
     // An unknown address shows the public "page not found" page to
@@ -147,6 +149,10 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/contact',
       pageBuilder: (context, state) => _page(state, const ContactScreen()),
+    ),
+    GoRoute(
+      path: '/about',
+      pageBuilder: (context, state) => _page(state, const AboutScreen()),
     ),
     GoRoute(
       path: '/find',
