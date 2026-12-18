@@ -55,6 +55,8 @@ class SessionController extends ChangeNotifier {
   bool _clinicalV3 = false;
   bool _clinicalArtifactsV1 = false;
   bool _shareClinicalArtifactsWithPatients = false;
+  bool _aiEnabled = false;
+  bool _hadUser = false, _signingOut = false, _sessionExpired = false;
 
   AppRole get role => _role;
   Set<AppRole> get roles => Set.unmodifiable(_roles);
@@ -78,6 +80,19 @@ class SessionController extends ChangeNotifier {
   bool get clinicalArtifactsV1 => _clinicalArtifactsV1;
   bool get shareClinicalArtifactsWithPatients =>
       _shareClinicalArtifactsWithPatients;
+
+  /// The signed-in account was signed out without the user asking (token
+  /// revoked by "sign out everywhere", account disabled, refresh failed).
+  /// The workspace shows Figma 54 instead of clinic data.
+  bool get sessionExpired => _sessionExpired;
+  void acknowledgeExpiry() {
+    if (!_sessionExpired) return;
+    _sessionExpired = false;
+    notifyListeners();
+  }
+
+  /// The clinic opted in to AI drafts. The server decides each request.
+  bool get aiEnabled => _aiEnabled;
   bool can(AppFeature feature) {
     if (_role == AppRole.patient && _activeClinicId.isEmpty) {
       return feature == AppFeature.dashboard;
@@ -98,6 +113,15 @@ class SessionController extends ChangeNotifier {
   Future<void> refresh() => _loadUser(_auth.currentUser);
 
   Future<void> _loadUser(User? user) async {
+    if (user == null) {
+      _sessionExpired = _hadUser && !_signingOut;
+      _hadUser = false;
+      _signingOut = false;
+    } else {
+      _hadUser = true;
+      _sessionExpired = false;
+      _signingOut = false;
+    }
     await _profileSubscription?.cancel();
     await _clinicSubscription?.cancel();
     await _platformModulesSubscription?.cancel();
@@ -224,6 +248,7 @@ class SessionController extends ChangeNotifier {
       _clinicalV3 = false;
       _clinicalArtifactsV1 = false;
       _shareClinicalArtifactsWithPatients = false;
+      _aiEnabled = false;
       _clinicEnabledModules = ClinicModule.values.toSet();
       _refreshEffectiveModules();
       notifyListeners();
@@ -243,12 +268,14 @@ class SessionController extends ChangeNotifier {
             _clinicalV3 = false;
             _clinicalArtifactsV1 = false;
             _shareClinicalArtifactsWithPatients = false;
+            _aiEnabled = false;
           } else {
             final clinic = ClinicProfile.fromMap(data, snapshot.id);
             _clinicalV3 = clinic.clinicalV3;
             _clinicalArtifactsV1 = clinic.clinicalArtifactsV1;
             _shareClinicalArtifactsWithPatients =
                 clinic.shareClinicalArtifactsWithPatients;
+            _aiEnabled = clinic.aiEnabled;
             _clinicName = clinic.name;
             _clinicTimezone = clinic.timezone;
             _clinicNames = {..._clinicNames, snapshot.id: clinic.name};
@@ -318,7 +345,10 @@ class SessionController extends ChangeNotifier {
     });
   }
 
+  /// Called before a sign-out the user asked for, so it is not mistaken
+  /// for an expired session.
   Future<void> clear() async {
+    _signingOut = true;
     final preferences = await SharedPreferences.getInstance();
     final uid = _auth.currentUser?.uid;
     for (final key in _legacyKeys) {

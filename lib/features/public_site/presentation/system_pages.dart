@@ -295,6 +295,154 @@ class NotFoundScreen extends StatelessWidget {
   }
 }
 
+/// Figma 54 "Session expired". Shown when an account is signed out without
+/// asking (signed out everywhere, disabled, or its sign-in could not be
+/// renewed). It shows no patient or clinic data, and the address alone
+/// grants nothing: every route checks sign-in again.
+class SessionExpiredScreen extends StatelessWidget {
+  const SessionExpiredScreen({super.key, this.onLeave});
+
+  /// Clears the expired flag before moving on.
+  final VoidCallback? onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    String t(String key) => systemText(context, key);
+    void go(String path) {
+      onLeave?.call();
+      context.go(path);
+    }
+
+    final lead = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: AppColors.soft,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: const Icon(Icons.lock_outline, color: AppColors.primary),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          t('expiredLead'),
+          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(t('expiredLeadBody'), style: text.bodySmall),
+        const SizedBox(height: AppSpacing.md),
+        _InfoCard(
+          title: t('expiredDraft'),
+          body: t('expiredDraftBody'),
+          color: AppColors.soft,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _InfoCard(
+          title: t('expiredShared'),
+          body: t('expiredSharedBody'),
+          color: AppColors.soft,
+        ),
+      ],
+    );
+    final cards = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InfoCard(
+          title: t('expiredWork'),
+          body: t('expiredWorkBody'),
+          action: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              OutlinedButton(
+                onPressed: () => go('/forgot'),
+                child: Text(t('expiredRecover')),
+              ),
+              FilledButton(
+                key: const ValueKey('expired-work-sign-in'),
+                onPressed: () => go('/staff'),
+                child: Text(t('expiredWorkSignIn')),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _InfoCard(
+          title: t('expiredPatient'),
+          body: t('expiredPatientBody'),
+          action: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              OutlinedButton(
+                onPressed: () => go('/find'),
+                child: Text(t('expiredContactClinic')),
+              ),
+              FilledButton(
+                onPressed: () => go('/login'),
+                child: Text(t('expiredPatientSignIn')),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _InfoCard(
+          title: t('expiredFailed'),
+          body: t('expiredFailedBody'),
+          action: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              OutlinedButton(
+                onPressed: () => go('/contact'),
+                child: Text(t('expiredHelp')),
+              ),
+              FilledButton(
+                onPressed: () => go('/login'),
+                child: Text(t('expiredTryAgain')),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    return PublicShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppPageHeading(
+            title: t('expiredTitle'),
+            introduction: t('expiredIntro'),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          LayoutBuilder(
+            builder: (context, c) => c.maxWidth < 800
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      lead,
+                      const SizedBox(height: AppSpacing.lg),
+                      cards,
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: lead),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: cards),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 typedef MailOpener = Future<bool> Function(Uri uri);
 
 Future<bool> _openMail(Uri uri) => launchUrl(uri);

@@ -62,6 +62,7 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/refunds' ||
         state.matchedLocation == '/contact' ||
         state.matchedLocation == '/about' ||
+        state.matchedLocation == '/session-expired' ||
         state.matchedLocation.startsWith('/c/');
     if (isPublicRoute) return null;
     // An unknown address shows the public "page not found" page to
@@ -149,6 +150,15 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/contact',
       pageBuilder: (context, state) => _page(state, const ContactScreen()),
+    ),
+    GoRoute(
+      path: '/session-expired',
+      pageBuilder: (context, state) => _page(
+        state,
+        SessionExpiredScreen(
+          onLeave: () => context.read<SessionController>().acknowledgeExpiry(),
+        ),
+      ),
     ),
     GoRoute(
       path: '/about',
