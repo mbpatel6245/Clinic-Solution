@@ -41,3 +41,44 @@ test("translation accepts the app's languages only", async () => {
     assert.throws(() => parseAiInput({clinicId: "c", task: "translation", text: "x", language}), {code: "invalid-argument"});
   }
 });
+
+const pdf = Buffer.from("%PDF-1.7\nsample").toString("base64");
+const docInput = {clinicId:"demo",task:"lab_document",document:{mimeType:"application/pdf",data:pdf}};
+test("report scans accept real PDF/image signatures up to 4 MB only",()=>{
+  assert.equal(parseAiInput(docInput).document?.mimeType,"application/pdf");
+  const png = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2]).toString("base64");
+  assert.equal(parseAiInput({...docInput,document:{mimeType:"image/png",data:png}}).document?.mimeType,"image/png");
+  for (const bad of [
+    {...docInput,document:{mimeType:"image/png",data:pdf}},
+    {...docInput,document:{mimeType:"application/pdf",data:Buffer.from("MZ executable").toString("base64")}},
+    {...docInput,document:{mimeType:"application/pdf",data:Buffer.concat([Buffer.from("%PDF-"),Buffer.alloc(4*1024*1024)]).toString("base64")}},
+    {...docInput,document:undefined},
+  ]) assert.throws(()=>parseAiInput(bad),{code:"invalid-argument"});
+});
+test("report scans keep verified rows, flag uncertain ones and drop the rest",()=>{
+  const input = parseAiInput(docInput);
+  const good = {analyte:"HbA1c",value:7.2,unit:"%",evidence:"HbA1c 7.2 %",lower:null,upper:null,uncertain:false};
+  const unsure = {analyte:"HDL cholesterol",value:44,unit:"mg/dL",evidence:"HDL cholesterol 44 mg/dL",uncertain:true};
+  const draft = validateAiDraft(input,{report:{patient_name:"R Kumar",report_id:"LAB-1",collected_on:"2026-10-10",lab_name:null},
+    observations:[good,unsure,{...good,value:9.9}]});
+  assert.equal(draft.observations?.length,2);
+  assert.equal(draft.dropped,1);
+  assert.equal(draft.observations?.[1].uncertain,true);
+  assert.equal(draft.report?.collected_on,"2026-10-10");
+  assert.equal(validateAiDraft(input,{report:{collected_on:"10/10/2026"},observations:[]}).report?.collected_on,null);
+});
+test("decision support cites supplied facts only and never invents numbers",()=>{
+  const facts = [{id:"a1",kind:"allergy",text:"Penicillin, moderate, skin rash"},{id:"l1",kind:"observation",text:"HbA1c 7.2 % (target <7.0)",date:"2026-10-10"}];
+  const input = parseAiInput({clinicId:"demo",task:"decision_support",facts});
+  const draft = validateAiDraft(input,{considerations:[
+    {title:"Review the documented penicillin allergy",detail:"Confirm the reaction with the patient.",source_ids:["a1"]},
+    {title:"HbA1c above target",detail:"HbA1c is 7.2 % against a target of 7.0.",source_ids:["l1"]},
+    {title:"Start metformin 500 mg",detail:"Twice daily.",source_ids:["l1"]},
+    {title:"Unknown",detail:"Cites nothing real.",source_ids:["zz"]},
+  ]});
+  assert.equal(draft.considerations?.length,2);
+  assert.equal(draft.dropped,2);
+  for (const bad of [[],[{id:"x",kind:"diagnosis",text:"t"}],[{id:"a",kind:"note",text:"t"},{id:"a",kind:"note",text:"u"}]]) {
+    assert.throws(()=>parseAiInput({clinicId:"demo",task:"decision_support",facts:bad}),{code:"invalid-argument"});
+  }
+});
