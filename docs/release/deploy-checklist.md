@@ -211,4 +211,23 @@ Follow `docs/release/domain-uvilo.md`: DNS at Hostinger, the domain in
 HostGator cPanel, Firebase authorized domains, `CLINIC_APP_URL`, Razorpay
 website details, and the uvilo.fit redirect.
 
+## 11. Referral letters, waiting-room token screen and clinic data export
+
+1. Deploy the rules and the new function together:
+   `firebase deploy --only firestore:rules,functions:clinicDataExport`.
+   No new index is needed.
+2. Referral letters: doctors open a patient, then the **Referrals** tab.
+   Letters print on the prescription letterhead (Clinic settings >
+   Prescription print). A saved letter cannot be edited; its author can
+   withdraw it and write a new one.
+3. Token screen: on **Front desk**, press **Token screen** on the computer
+   or TV in the waiting room (press F11 in a browser for full screen).
+   Token numbers follow check-in order each day. Staff press **Call token**
+   on a checked-in patient to show it under "Now serving". Names are hidden
+   unless staff switch on first names (first name and last initial only).
+4. Clinic data export: a clinic administrator opens **Import & export** and
+   uses **Export all clinic data**. The ZIP is built on that device; the
+   server keeps no copy, and every export is written to the audit log.
+   Branch managers cannot export.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

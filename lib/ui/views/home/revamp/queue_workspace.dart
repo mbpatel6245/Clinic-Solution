@@ -39,6 +39,8 @@ class QueueWorkspace extends StatelessWidget {
     this.onReviewedArrival,
     this.onRegister,
     this.onAppointments,
+    this.onTokenScreen,
+    this.onCallToken,
     this.canPrescribe = false,
     this.loading = false,
     this.hasError = false,
@@ -48,7 +50,8 @@ class QueueWorkspace extends StatelessWidget {
   final List<AppointmentModel> items;
   final Future<void> Function(AppointmentModel, String) onAction;
   final Future<void> Function(AppointmentModel)? onReviewedArrival;
-  final VoidCallback? onRegister, onAppointments;
+  final Future<void> Function(AppointmentModel)? onCallToken;
+  final VoidCallback? onRegister, onAppointments, onTokenScreen;
   final bool canPrescribe, loading, hasError;
   final DateTime? now;
   final ClinicProfile clinic;
@@ -59,6 +62,8 @@ class QueueWorkspace extends StatelessWidget {
     onReviewedArrival: onReviewedArrival,
     onRegister: onRegister,
     onAppointments: onAppointments,
+    onTokenScreen: onTokenScreen,
+    onCallToken: onCallToken,
     canPrescribe: canPrescribe,
     loading: loading,
     hasError: hasError,
