@@ -35,7 +35,7 @@ building before reception staff open patient conversations.
    let this project change Firebase's email templates or action URL (the
    console answers `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`), so Uvilo sends these
    emails itself through the new functions `requestPasswordReset` and
-   `requestEmailVerification`. Links open `https://clinic.orbyteza.com/`
+   `requestEmailVerification`. Links open `https://uvilo.in/`
    (`CLINIC_APP_URL`) and the app's own page in the person's language.
    Until mail is switched on, the app falls back to Firebase's email, so
    nothing breaks. To switch it on:
@@ -67,10 +67,10 @@ building before reception staff open patient conversations.
 
 ## 3. Public pages
 
-Public clinic pages live at `https://clinic.orbyteza.com/#/c/<page-address>`
-and the directory at `/#/find`. When the Uvilo domain is ready, build the web
-app with `--dart-define=PUBLIC_SITE_URL=https://<new-domain>` so QR posters
-point there, and reprint posters.
+Public clinic pages live at `https://uvilo.in/c/<page-address>` and the
+directory at `/find`. New QR posters point at uvilo.in. Posters printed with
+`clinic.orbyteza.com` keep working because that address redirects to uvilo.in
+(see `docs/release/domain-uvilo.md`); reprint them when convenient.
 
 ## 4. Razorpay payments
 
@@ -131,7 +131,7 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
 
 1. **Legal pages.** The app has public pages for the privacy policy
    (`/#/privacy`), terms of service (`/#/terms`) and cancellation and refunds
-   (`/#/refunds`) on `https://clinic.orbyteza.com`, written for Uvilo by
+   (`/#/refunds`) on `https://uvilo.in`, written for Uvilo by
    ORBYTEZA TECH LLP. Have your legal adviser review the text in
    `lib/features/account/presentation/privacy_screen.dart`. The grievance
    contact is `inquiry@orbyteza.com`; build with
@@ -188,7 +188,30 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
    the rule on. Sending still needs notifications set up (section 2.1); with
    notifications off, queued reminders end as "skipped".
 
-## 9. Referral letters, waiting-room token screen and clinic data export
+## 9. Branches and plan locations
+
+1. Deploy the rules and the changed functions together:
+   `firebase deploy --only firestore:rules,functions:branchCommand,functions:paymentCommand,functions:razorpayWebhook,functions:countClinicalRecord,functions:prepareClinicalAiDraft,functions:approveInvitedMember`.
+   No new index is needed.
+2. Each plan's `limits.locations` in `platform_settings/billing` caps the main
+   clinic plus its active branches (Free 1, Solo 1, Clinic 2). Like the other
+   limits, it applies only once `enforce_plans` is `true`; before that, any
+   number of branches can be added.
+3. A clinic administrator adds a branch in **Clinic settings > Branches and
+   locations**. A branch is its own clinic (address, hours, patients, team,
+   public page) that uses the main clinic's plan: records and doctor and staff
+   seats are counted across all locations, and the branch has no plan page.
+4. Archiving a branch keeps its records but closes it to its team and to
+   bookings, and frees the location. If a plan lapses below the branches in
+   use, existing branches keep working but none can be added or restored.
+
+## 10. Domain move to uvilo.in
+
+Follow `docs/release/domain-uvilo.md`: DNS at Hostinger, the domain in
+HostGator cPanel, Firebase authorized domains, `CLINIC_APP_URL`, Razorpay
+website details, and the uvilo.fit redirect.
+
+## 11. Referral letters, waiting-room token screen and clinic data export
 
 1. Deploy the rules and the new function together:
    `firebase deploy --only firestore:rules,functions:clinicDataExport`.

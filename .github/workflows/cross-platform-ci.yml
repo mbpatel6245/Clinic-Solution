@@ -48,8 +48,8 @@ jobs:
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-invites --config firebase.rules-test.json "node --test functions/tests/invitations.test.cjs functions/test/account_rules.test.mjs"
       - name: Uvilo account email emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-auth-emails --config firebase.rules-test.json "node --test functions/tests/auth_emails.test.cjs"
-      - name: Razorpay payments emulator tests
-        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-pay --config firebase.rules-test.json "node --test functions/tests/payments.test.cjs functions/tests/plan_limits.test.cjs functions/test/payments_rules.test.mjs"
+      - name: Razorpay payments, plan limits and branches emulator tests
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-pay --config firebase.rules-test.json "node --test functions/tests/payments.test.cjs functions/tests/plan_limits.test.cjs functions/tests/branches.test.cjs functions/test/payments_rules.test.mjs functions/test/branches_rules.test.mjs"
       - name: Owner dashboard emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-owner-dashboard --config firebase.rules-test.json "node --test functions/tests/owner_dashboard.test.cjs"
       - name: Clinic data export emulator tests

@@ -2,6 +2,7 @@
 <IfModule mod_mime.c>
   AddType application/wasm .wasm
   AddType text/javascript .mjs
+  AddType application/vnd.android.package-archive .apk
 </IfModule>
 
 <IfModule mod_deflate.c>
@@ -19,6 +20,11 @@
   <FilesMatch "\.(css|js|mjs|wasm|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
+  # App installers save as files instead of opening in the browser.
+  <FilesMatch "\.(apk|zip|gz)$">
+    Header set Content-Disposition attachment
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
   <FilesMatch "^(index\.html|deployment\.txt)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
@@ -27,11 +33,22 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # Require HTTPS on the production hostname; allow certificate renewal.
-  RewriteCond %{HTTP_HOST} ^clinic\.orbyteza\.com(?::80)?$ [NC]
+  # uvilo.in is the one public address. The old app address, www and the
+  # uvilo.fit brand-protection domain all send people there permanently,
+  # keeping the path and query (old QR posters and email links keep working).
+  # Certificate renewal files are never redirected.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+  RewriteCond %{HTTP_HOST} ^(www\.uvilo\.in|(www\.)?uvilo\.fit|clinic\.orbyteza\.com|clinic\.mobitab\.co\.in)(:\d+)?$ [NC]
+  RewriteRule ^ https://uvilo.in%{REQUEST_URI} [R=301,L,NE]
+
+  # Require HTTPS on uvilo.in itself.
+  RewriteCond %{HTTP_HOST} ^uvilo\.in(:80)?$ [NC]
   RewriteCond %{HTTPS} !=on
   RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
-  RewriteRule ^ https://clinic.orbyteza.com%{REQUEST_URI} [R=301,L,NE]
+  RewriteRule ^ https://uvilo.in%{REQUEST_URI} [R=301,L,NE]
+
+  # Missing installers or manifest give a real 404, not the homepage.
+  RewriteRule ^downloads/ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ index.html [L]

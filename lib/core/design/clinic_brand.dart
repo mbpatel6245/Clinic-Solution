@@ -13,7 +13,7 @@ abstract final class ClinicBrand {
   /// Registered name, for legal pages and printed documents.
   static const legalName = 'ORBYTEZA TECH LLP';
   static const copyright = '© 2026 $legalName. All rights reserved.';
-  static const webApp = 'clinic.orbyteza.com';
+  static const webApp = 'uvilo.in';
 
   /// Product help. Override with `--dart-define=SUPPORT_EMAIL=...`.
   static const supportEmail = String.fromEnvironment(

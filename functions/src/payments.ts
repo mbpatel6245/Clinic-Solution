@@ -1,3 +1,4 @@
+import {billingClinicId} from "./branches.js";
 import {createHash, createHmac, timingSafeEqual} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
 import {defineSecret} from "firebase-functions/params";
@@ -28,15 +29,18 @@ export interface RazorpayApi {
   cancelPaymentLink(id: string): Promise<void>;
   createSubscription(body: Record<string, unknown>): Promise<{id: string; short_url: string; status: string}>;
   cancelSubscription(id: string, atCycleEnd: boolean): Promise<{status: string}>;
+  fetchSubscription(id: string): Promise<Record<string, any>>;
+  /** Razorpay invoices of a subscription; paid ones carry the payment id. */
+  subscriptionInvoices(id: string): Promise<Array<Record<string, any>>>;
 }
 
 export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof fetch = fetch): RazorpayApi {
   const auth = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-  const call = async (path: string, body: Record<string, unknown>) => {
+  const call = async (path: string, body?: Record<string, unknown>) => {
     const response = await fetcher(`https://api.razorpay.com/v1/${path}`, {
-      method: "POST",
-      headers: {"Authorization": auth, "Content-Type": "application/json"},
-      body: JSON.stringify(body),
+      method: body ? "POST" : "GET",
+      headers: {"Authorization": auth, ...(body ? {"Content-Type": "application/json"} : {})},
+      ...(body ? {body: JSON.stringify(body)} : {}),
       signal: AbortSignal.timeout(15000),
     });
     const json = await response.json().catch(() => ({})) as Record<string, any>;
@@ -55,6 +59,11 @@ export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof f
     createSubscription: async (body) => await call("subscriptions", body) as never,
     cancelSubscription: async (id, atCycleEnd) =>
       await call(`subscriptions/${encodeURIComponent(id)}/cancel`, {cancel_at_cycle_end: atCycleEnd ? 1 : 0}) as never,
+    fetchSubscription: async (id) => await call(`subscriptions/${encodeURIComponent(id)}`),
+    subscriptionInvoices: async (id) => {
+      const json = await call(`invoices?subscription_id=${encodeURIComponent(id)}&count=100`);
+      return Array.isArray(json.items) ? json.items : [];
+    },
   };
 }
 
@@ -136,8 +145,53 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       return {linkId: link.id, url: link.short_url, amountPaise: balance, reused: false};
     }
 
+    if (action === "syncSubscription") {
+      // Reads the plan's state from Razorpay itself, so Billing is right even
+      // when a webhook was missed or rejected. Nothing here moves money.
+      if (!actor.admin || actor.patient) throw new HttpsError("permission-denied", "Only clinic administrators manage the plan");
+      const subRef = clinicRef.collection("billing").doc("subscription");
+      const current = (await subRef.get()).data();
+      if (!current?.subscription_id) return {status: "none"};
+      const subscriptionId = String(current.subscription_id);
+      const sub = await api().fetchSubscription(subscriptionId);
+      const status = String(sub?.status ?? "");
+      if (sub?.id !== subscriptionId || !SUB_STATES.includes(status)) return {status: String(current.status ?? "")};
+      await subRef.update({
+        status, last_event: "sync", last_event_at: Math.floor(now().getTime() / 1000),
+        current_start: Number(sub.current_start ?? 0) || null,
+        current_end: Number(sub.current_end ?? 0) || null,
+        updated_at: FieldValue.serverTimestamp(),
+      });
+      if (["authenticated", "active"].includes(status)) {
+        await clinicRef.set({record_quota_blocked_month: FieldValue.delete()}, {merge: true});
+      }
+      let recorded = 0;
+      for (const invoice of await api().subscriptionInvoices(subscriptionId)) {
+        const paymentId = String(invoice?.payment_id ?? "");
+        const amount = Number(invoice?.amount_paid ?? 0);
+        if (invoice?.status !== "paid" || invoice?.subscription_id !== subscriptionId ||
+          !/^pay_[A-Za-z0-9]{1,60}$/.test(paymentId) || !Number.isSafeInteger(amount) || amount <= 0) continue;
+        const paymentRef = clinicRef.collection("billing_payments").doc(paymentId);
+        if ((await paymentRef.get()).exists) continue;
+        const paidAt = Number(invoice.paid_at ?? 0);
+        await paymentRef.set({
+          subscription_id: subscriptionId, amount_paise: amount, method: "",
+          plan_code: current.plan_code ?? "",
+          received_at: paidAt > 0 ? Timestamp.fromMillis(paidAt * 1000) : FieldValue.serverTimestamp(),
+        });
+        recorded++;
+      }
+      if (status !== current.status || recorded > 0) {
+        await audit("subscription_synced", {subscription_id: subscriptionId, status, payments_recorded: recorded});
+      }
+      return {status};
+    }
+
     if (action === "startSubscription" || action === "cancelSubscription") {
       if (!actor.admin || actor.patient) throw new HttpsError("permission-denied", "Only clinic administrators manage the plan");
+      if (billingClinicId(clinicDoc.data(), clinicId) !== clinicId) {
+        throw new HttpsError("failed-precondition", "branch-uses-main-plan");
+      }
       const subRef = clinicRef.collection("billing").doc("subscription");
       const current = (await subRef.get()).data();
       if (action === "cancelSubscription") {
@@ -277,6 +331,7 @@ export function createRazorpayEventHandler(db: Firestore) {
         const clinicRef = db.doc(`clinics/${clinicId}`);
         const subRef = clinicRef.collection("billing").doc("subscription");
         const stored = (await tx.get(subRef)).data();
+        const branches = await tx.get(db.collection("clinics").where("parent_clinic_id", "==", clinicId));
         const status = String(sub.status ?? "");
         if (!stored || typeof sub.id !== "string" || stored.subscription_id !== sub.id) {
           record();
@@ -290,9 +345,11 @@ export function createRazorpayEventHandler(db: Firestore) {
             current_end: Number(sub.current_end ?? 0) || null,
             updated_at: FieldValue.serverTimestamp(),
           });
-          // A paid plan lifts the Free plan's monthly record limit at once.
+          // A paid plan lifts the Free plan's monthly record limit at once,
+          // for the main clinic and its branches.
           if (["authenticated", "active"].includes(status)) {
             tx.set(clinicRef, {record_quota_blocked_month: FieldValue.delete()}, {merge: true});
+            for (const b of branches.docs) tx.update(b.ref, {record_quota_blocked_month: FieldValue.delete()});
           }
         }
         const payment = event.payload?.payment?.entity;

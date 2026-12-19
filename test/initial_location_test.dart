@@ -6,7 +6,7 @@ void main() {
     expect(
       initialClinicLocation(
         web: false,
-        uri: Uri.parse('https://clinic.orbyteza.com/#/register'),
+        uri: Uri.parse('https://uvilo.in/#/register'),
       ),
       '/login',
     );
@@ -25,7 +25,7 @@ void main() {
         expect(
           initialClinicLocation(
             web: true,
-            uri: Uri.parse('https://clinic.orbyteza.com/#$route'),
+            uri: Uri.parse('https://uvilo.in/#$route'),
           ),
           route,
         );
@@ -36,7 +36,7 @@ void main() {
     expect(
       initialClinicLocation(
         web: true,
-        uri: Uri.parse('https://clinic.orbyteza.com/register?source=website'),
+        uri: Uri.parse('https://uvilo.in/register?source=website'),
       ),
       '/register?source=website',
     );
@@ -46,7 +46,7 @@ void main() {
       expect(
         initialClinicLocation(
           web: true,
-          uri: Uri.parse('https://clinic.orbyteza.com$path'),
+          uri: Uri.parse('https://uvilo.in$path'),
         ),
         '/login',
       );
@@ -57,7 +57,7 @@ void main() {
       initialClinicLocation(
         web: true,
         uri: Uri.parse(
-          'https://clinic.orbyteza.com/?mode=resetPassword&oobCode=abc123&apiKey=k&lang=hi',
+          'https://uvilo.in/?mode=resetPassword&oobCode=abc123&apiKey=k&lang=hi',
         ),
       ),
       '/auth-action?oobCode=abc123',

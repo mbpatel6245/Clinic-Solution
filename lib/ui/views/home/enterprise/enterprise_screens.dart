@@ -1,4 +1,5 @@
 import '../../../../features/payments/data/payments_repository.dart';
+import '../../../../features/branches/presentation/clinic_branches_section.dart';
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
 import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
@@ -316,10 +317,20 @@ class ClinicSetupScreen extends StatelessWidget {
                         : selectedClinic.code,
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  ClinicPlanSection(
-                    key: ValueKey('plan-${selectedClinic.id}'),
-                    clinicId: selectedClinic.id,
+                  ClinicBranchesSection(
+                    key: ValueKey('branches-${selectedClinic.id}'),
+                    clinic: selectedClinic,
+                    memberClinicIds: session.clinicIds,
+                    onSwitch: session.selectClinic,
                   ),
+                  // A branch shares its main clinic's plan; it is managed there.
+                  if (!selectedClinic.isBranch) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    ClinicPlanSection(
+                      key: ValueKey('plan-${selectedClinic.id}'),
+                      clinicId: selectedClinic.id,
+                    ),
+                  ],
                 ],
               ],
             ],
