@@ -3,6 +3,7 @@ import {getFirestore, FieldValue} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {aiInstructions, createClinicalAiHandler, type AiInput} from "./clinical_ai.js";
 import {planAllows} from "./entitlements.js";
+import {billingClinicId} from "./branches.js";
 
 const normalize = (value:unknown) => String(value ?? "").toLowerCase().replace(/[\s_-]+/g, "");
 const env = process.env;
@@ -10,9 +11,11 @@ const handler = createClinicalAiHandler({
   enabled: () => env.CLINIC_AI_ENABLED === "true" && !!env.CLINIC_AI_MODEL && !!env.GCLOUD_PROJECT,
   authorize: async(uid,input) => {
     const db = getFirestore();
-    const [user,clinic,platform,billing,subscription] = await db.getAll(db.doc(`users/${uid}`),db.doc(`clinics/${input.clinicId}`),db.doc("platform_settings/modules"),
-      db.doc("platform_settings/billing"),db.doc(`clinics/${input.clinicId}/billing/subscription`));
+    const [user,clinic,platform,billing] = await db.getAll(db.doc(`users/${uid}`),db.doc(`clinics/${input.clinicId}`),db.doc("platform_settings/modules"),
+      db.doc("platform_settings/billing"));
     const p = user.data() ?? {}, c = clinic.data() ?? {};
+    // A branch uses its main clinic's plan.
+    const subscription = await db.doc(`clinics/${billingClinicId(c,input.clinicId)}/billing/subscription`).get();
     const owner = ["platformowner","superadmin","owner"].includes(normalize(p.role));
     const member = Array.isArray(p.clinic_ids) && p.clinic_ids.includes(input.clinicId);
     const roles = p.clinic_role_lists?.[input.clinicId] ?? [p.clinic_roles?.[input.clinicId] ?? p.role];

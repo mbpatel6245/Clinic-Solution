@@ -49,6 +49,7 @@ export {accessRequestCommand} from "./access_requests.js";
 export {reminderRuleCommand, queueAppointmentReminders} from "./appointment_reminders.js";
 export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";
+export {branchCommand} from "./branches.js";
 export {requestPasswordReset, requestEmailVerification} from "./auth_emails.js";
 import {seatLimitError} from "./plan_usage.js";
 
