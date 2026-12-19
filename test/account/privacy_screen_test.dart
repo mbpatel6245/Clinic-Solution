@@ -8,6 +8,11 @@ void main() {
         (const PrivacyScreen(), 'Privacy policy', privacySections),
         (const TermsScreen(), 'Terms of service', termsSections),
         (const RefundScreen(), 'Cancellation and refunds', refundSections),
+        (
+          const DeleteAccountInfoScreen(),
+          'Delete your Uvilo account',
+          deleteAccountSections,
+        ),
       ]) {
     testWidgets('$title lists every section and links the other pages', (
       tester,
@@ -28,6 +33,12 @@ void main() {
       );
     });
   }
+
+  test('the deletion page works without the app', () {
+    final body = deleteAccountSections.map((s) => s.$2).join(' ');
+    expect(body, contains(privacyContactEmail));
+    expect(body, contains('Delete my account'));
+  });
 
   test('the grievance contact defaults to the company inbox', () {
     expect(privacyContactEmail, 'inquiry@orbyteza.com');

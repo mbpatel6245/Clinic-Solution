@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
+import 'package:clinic_solution/core/platform/store_policy.dart';
 import 'package:clinic_solution/data/datasources/enterprise_models.dart';
 import 'package:clinic_solution/features/payments/data/payments_repository.dart';
 import 'package:clinic_solution/features/payments/presentation/payment_widgets.dart';
@@ -129,6 +130,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         ClinicPlanSection(
+          purchasesAllowed: true,
           clinicId: 'c1',
           repository: repo,
           opener: (u) async {
@@ -178,6 +180,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         ClinicPlanSection(
+          purchasesAllowed: true,
           clinicId: 'c1',
           repository: repo,
           opener: (u) async {
@@ -229,7 +232,13 @@ void main() {
   ) async {
     final repo = _Repo((input) async => {});
     await tester.pumpWidget(
-      _wrap(ClinicPlanSection(clinicId: 'c1', repository: repo)),
+      _wrap(
+        ClinicPlanSection(
+          purchasesAllowed: true,
+          clinicId: 'c1',
+          repository: repo,
+        ),
+      ),
     );
     repo.sub.add(null);
     repo.planList.add(
@@ -314,5 +323,71 @@ void main() {
     await tester.tap(find.text('Pay now'));
     await tester.pumpAndSettle();
     expect(opened.single.toString(), 'https://rzp.io/l/2');
+  });
+
+  testWidgets('store builds show the plan but never sell one', (tester) async {
+    final repo = _Repo((input) async => {});
+    await tester.pumpWidget(
+      _wrap(
+        ClinicPlanSection(
+          purchasesAllowed: false,
+          clinicId: 'c1',
+          repository: repo,
+        ),
+      ),
+    );
+    repo.sub.add(
+      ClinicSubscription.fromMap({
+        'status': 'active',
+        'plan_code': 'clinic',
+        'plan_name': 'Clinic',
+        'current_end': 1893456000,
+      }),
+    );
+    repo.planList.add(const [
+      BillingPlan(
+        code: 'clinic',
+        name: 'Clinic',
+        amountPaise: 349900,
+        interval: 'monthly',
+      ),
+      BillingPlan(
+        code: 'solo',
+        name: 'Solo',
+        amountPaise: 149900,
+        interval: 'monthly',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Clinic:'), findsOneWidget);
+    expect(
+      find.text("Plan changes aren't available in this app."),
+      findsOneWidget,
+    );
+    expect(find.text('Choose'), findsNothing);
+    expect(find.textContaining('₹'), findsNothing, reason: 'no prices');
+    expect(find.text('Talk to sales'), findsNothing);
+  });
+
+  test('only web, Windows and Linux sell plans by default', () {
+    for (final p in TargetPlatform.values) {
+      expect(
+        planPurchasesAllowedFor(false, p, force: false),
+        !{
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+          TargetPlatform.macOS,
+        }.contains(p),
+        reason: '$p',
+      );
+    }
+    expect(
+      planPurchasesAllowedFor(true, TargetPlatform.iOS, force: false),
+      isTrue,
+    );
+    expect(
+      planPurchasesAllowedFor(false, TargetPlatform.iOS, force: true),
+      isTrue,
+    );
   });
 }
