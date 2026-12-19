@@ -203,7 +203,9 @@ void main() {
     expect(find.text('No plan yet'), findsOneWidget);
     await tester.tap(find.text('Choose'));
     await tester.pumpAndSettle();
-    expect(inputs, isEmpty, reason: 'the review comes before checkout');
+    expect(inputs, [
+      {'action': 'syncSubscription'},
+    ], reason: 'Billing syncs once on open; the review comes before checkout');
     expect(find.text('Review the Clinic plan'), findsOneWidget);
     await tester.tap(find.text('Continue to payment'));
     await tester.pumpAndSettle();

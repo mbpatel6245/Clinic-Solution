@@ -272,4 +272,8 @@ class PaymentsRepository {
   );
 
   Future<void> cancelPlan() => _run({'action': 'cancelSubscription'});
+
+  /// Asks the server to read the plan's state from Razorpay, so Billing is
+  /// right even when a payment webhook was missed.
+  Future<void> syncPlan() => _run({'action': 'syncSubscription'});
 }
