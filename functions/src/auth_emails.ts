@@ -19,7 +19,7 @@ import {validateEmail} from "./notification_provider.js";
  */
 
 const REGION = "asia-south1";
-const CLINIC_APP_URL = defineString("CLINIC_APP_URL", {default: "https://clinic.orbyteza.com"});
+const CLINIC_APP_URL = defineString("CLINIC_APP_URL", {default: "https://uvilo.in"});
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const str = (v: unknown, fallback = "") => typeof v === "string" && v.trim() ? v.trim() : fallback;
 

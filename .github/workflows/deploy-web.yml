@@ -18,7 +18,10 @@ env:
   CPANEL_HOST: sh016.hostgator.in
   CPANEL_PORT: 22
   CPANEL_USER: mobituvx
-  CPANEL_DOMAIN: clinic.orbyteza.com
+  # Public address. The workflow finds the app's folder by matching the live
+  # main.dart.js here, so uvilo.in must already serve the app (as an alias of
+  # the existing folder) before this runs. See DEPLOYMENT.md.
+  CPANEL_DOMAIN: uvilo.in
 
 jobs:
   build-and-deploy:
@@ -94,6 +97,8 @@ jobs:
             "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
             "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
             "/home2/$CPANEL_USER/clinic"
+            "/home2/$CPANEL_USER/clinic.orbyteza.com"
+            "/home2/$CPANEL_USER/public_html/clinic.orbyteza.com"
             "/home2/$CPANEL_USER/clinic.mobitab.co.in"
             "/home2/$CPANEL_USER/public_html/clinic.mobitab.co.in"
           )

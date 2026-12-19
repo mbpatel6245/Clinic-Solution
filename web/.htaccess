@@ -33,11 +33,20 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # Require HTTPS on the production hostname; allow certificate renewal.
-  RewriteCond %{HTTP_HOST} ^clinic\.orbyteza\.com(?::80)?$ [NC]
+  # uvilo.in is the one public address. The old app address, www and the
+  # uvilo.fit brand-protection domain all send people there permanently,
+  # keeping the path and query (old QR posters and email links keep working).
+  # Certificate renewal files are never redirected.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+  RewriteCond %{HTTP_HOST} ^(www\.uvilo\.in|(www\.)?uvilo\.fit|clinic\.orbyteza\.com|clinic\.mobitab\.co\.in)(:\d+)?$ [NC]
+  RewriteRule ^ https://uvilo.in%{REQUEST_URI} [R=301,L,NE]
+
+  # Require HTTPS on uvilo.in itself.
+  RewriteCond %{HTTP_HOST} ^uvilo\.in(:80)?$ [NC]
   RewriteCond %{HTTPS} !=on
   RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
-  RewriteRule ^ https://clinic.orbyteza.com%{REQUEST_URI} [R=301,L,NE]
+  RewriteRule ^ https://uvilo.in%{REQUEST_URI} [R=301,L,NE]
+
   # Missing installers or manifest give a real 404, not the homepage.
   RewriteRule ^downloads/ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f

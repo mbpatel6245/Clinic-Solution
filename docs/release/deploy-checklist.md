@@ -35,7 +35,7 @@ building before reception staff open patient conversations.
    let this project change Firebase's email templates or action URL (the
    console answers `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`), so Uvilo sends these
    emails itself through the new functions `requestPasswordReset` and
-   `requestEmailVerification`. Links open `https://clinic.orbyteza.com/`
+   `requestEmailVerification`. Links open `https://uvilo.in/`
    (`CLINIC_APP_URL`) and the app's own page in the person's language.
    Until mail is switched on, the app falls back to Firebase's email, so
    nothing breaks. To switch it on:
@@ -67,10 +67,10 @@ building before reception staff open patient conversations.
 
 ## 3. Public pages
 
-Public clinic pages live at `https://clinic.orbyteza.com/#/c/<page-address>`
-and the directory at `/#/find`. When the Uvilo domain is ready, build the web
-app with `--dart-define=PUBLIC_SITE_URL=https://<new-domain>` so QR posters
-point there, and reprint posters.
+Public clinic pages live at `https://uvilo.in/c/<page-address>` and the
+directory at `/find`. New QR posters point at uvilo.in. Posters printed with
+`clinic.orbyteza.com` keep working because that address redirects to uvilo.in
+(see `docs/release/domain-uvilo.md`); reprint them when convenient.
 
 ## 4. Razorpay payments
 
@@ -131,7 +131,7 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
 
 1. **Legal pages.** The app has public pages for the privacy policy
    (`/#/privacy`), terms of service (`/#/terms`) and cancellation and refunds
-   (`/#/refunds`) on `https://clinic.orbyteza.com`, written for Uvilo by
+   (`/#/refunds`) on `https://uvilo.in`, written for Uvilo by
    ORBYTEZA TECH LLP. Have your legal adviser review the text in
    `lib/features/account/presentation/privacy_screen.dart`. The grievance
    contact is `inquiry@orbyteza.com`; build with
@@ -204,5 +204,11 @@ AI only prepares drafts that a clinician ticks, reviews and signs.
 4. Archiving a branch keeps its records but closes it to its team and to
    bookings, and frees the location. If a plan lapses below the branches in
    use, existing branches keep working but none can be added or restored.
+
+## 10. Domain move to uvilo.in
+
+Follow `docs/release/domain-uvilo.md`: DNS at Hostinger, the domain in
+HostGator cPanel, Firebase authorized domains, `CLINIC_APP_URL`, Razorpay
+website details, and the uvilo.fit redirect.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.
