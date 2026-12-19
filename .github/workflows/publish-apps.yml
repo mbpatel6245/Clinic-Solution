@@ -1,0 +1,245 @@
+name: Publish app downloads
+
+# Builds the Android, macOS and Linux apps and uploads them, with
+# downloads/manifest.json, to https://clinic.orbyteza.com/downloads/ so the
+# Download section on the public homepage links to them. Run it by hand from
+# the Actions tab (Mac minutes are expensive on a private repository) or by
+# pushing a tag such as v1.0.1.
+on:
+  workflow_dispatch:
+    inputs:
+      ios_url:
+        description: App Store or TestFlight link for iPhone & iPad (optional; blank keeps the current one)
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: clinic-app-downloads
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.47.0
+  CPANEL_HOST: sh016.hostgator.in
+  CPANEL_PORT: 22
+  CPANEL_USER: mobituvx
+  CPANEL_DOMAIN: clinic.orbyteza.com
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Use the release signing key when it is configured
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the public APK is signed with the debug key."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          chmod 600 android/key.properties
+      - run: flutter build apk --release --build-number "${{ github.run_number }}"
+      - run: mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk out/uvilo-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-android
+          path: out/uvilo-android.apk
+          retention-days: 7
+
+  linux:
+    name: Linux bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --enable-linux-desktop && flutter pub get
+      - run: flutter build linux --release --build-number "${{ github.run_number }}"
+      - name: Package as uvilo-linux-x64.tar.gz
+        run: |
+          mkdir -p out
+          cp -r build/linux/x64/release/bundle out/uvilo
+          tar -czf out/uvilo-linux-x64.tar.gz -C out uvilo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-linux
+          path: out/uvilo-linux-x64.tar.gz
+          retention-days: 7
+
+  macos:
+    name: macOS app
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --enable-macos-desktop && flutter pub get
+      - run: flutter build macos --release --build-number "${{ github.run_number }}"
+      - name: Package as uvilo-macos.zip
+        run: |
+          mkdir -p out
+          app="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$app"
+          ditto "$app" out/Uvilo.app
+          ditto -c -k --sequesterRsrc --keepParent out/Uvilo.app out/uvilo-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-macos
+          path: out/uvilo-macos.zip
+          retention-days: 7
+
+  publish:
+    name: Upload to the website
+    needs: [android, linux, macos]
+    # Publish whatever built: a missing Mac runner must not hold back Android.
+    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: downloads
+          merge-multiple: true
+
+      - name: Write downloads/manifest.json
+        env:
+          IOS_URL: ${{ github.event.inputs.ios_url }}
+        run: |
+          curl --silent --location "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" \
+            --output "$RUNNER_TEMP/live-manifest.json" || true
+          version="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+          python3 tool/ci/app_downloads_manifest.py \
+            --dir downloads \
+            --previous "$RUNNER_TEMP/live-manifest.json" \
+            --version "$version" \
+            --build "$GITHUB_RUN_NUMBER" \
+            --ios-url "$IOS_URL"
+          cat downloads/manifest.json
+          ls -l downloads
+
+      - name: Configure deployment key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KEY_PASSPHRASE: ${{ secrets.CPANEL_SSH_KEY_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$SSH_PRIVATE_KEY" || { echo "Missing CPANEL_SSH_PRIVATE_KEY secret"; exit 1; }
+          test -n "$SSH_KEY_PASSPHRASE" || { echo "Missing CPANEL_SSH_KEY_PASSPHRASE secret"; exit 1; }
+          test -n "$SSH_KNOWN_HOSTS" || { echo "Missing CPANEL_SSH_KNOWN_HOSTS secret"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cpanel_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/cpanel_deploy ~/.ssh/known_hosts
+          cat > ~/.ssh/cpanel_askpass <<'ASKPASS'
+          #!/bin/sh
+          printf '%s\n' "$SSH_KEY_PASSPHRASE"
+          ASKPASS
+          chmod 700 ~/.ssh/cpanel_askpass
+          eval "$(ssh-agent -s)"
+          printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          printf 'SSH_AGENT_PID=%s\n' "$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/cpanel_askpass" SSH_ASKPASS_REQUIRE=force setsid ssh-add ~/.ssh/cpanel_deploy < /dev/null
+          rm -f ~/.ssh/cpanel_askpass
+
+      - name: Upload to the website's downloads folder
+        shell: bash
+        run: |
+          sftp_command=(
+            sftp -b -
+            -P "$CPANEL_PORT"
+            -o IdentityAgent="$SSH_AUTH_SOCK"
+            -o PreferredAuthentications=publickey
+            -o PasswordAuthentication=no
+            -o KbdInteractiveAuthentication=no
+            -o StrictHostKeyChecking=yes
+            "$CPANEL_USER@$CPANEL_HOST"
+          )
+          # Find the document root the same way the web deploy does: the one
+          # folder whose main.dart.js matches the live site.
+          live_main="$RUNNER_TEMP/live-main.js"
+          curl --fail --location --show-error --silent \
+            "https://$CPANEL_DOMAIN/main.dart.js?run=$GITHUB_RUN_ID" --output "$live_main"
+          live_hash="$(sha256sum "$live_main" | cut -d ' ' -f 1)"
+          candidates=(
+            "/home2/$CPANEL_USER/public_html/clinic"
+            "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
+            "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
+            "/home2/$CPANEL_USER/clinic"
+            "/home2/$CPANEL_USER/clinic.mobitab.co.in"
+            "/home2/$CPANEL_USER/public_html/clinic.mobitab.co.in"
+          )
+          matches=()
+          for index in "${!candidates[@]}"; do
+            candidate="${candidates[$index]}"
+            candidate_main="$RUNNER_TEMP/candidate-$index.js"
+            if printf 'get %s/main.dart.js %s\n' "$candidate" "$candidate_main" | \
+                "${sftp_command[@]}" > /dev/null 2>&1; then
+              if [[ "$(sha256sum "$candidate_main" | cut -d ' ' -f 1)" == "$live_hash" ]]; then
+                matches+=("$candidate")
+              fi
+            fi
+          done
+          if [[ "${#matches[@]}" -ne 1 ]]; then
+            echo "Expected one cPanel directory matching the production app, found ${#matches[@]}." >&2
+            exit 1
+          fi
+          target="${matches[0]}/downloads"
+          # Installers first, the manifest last, so the page never links to a
+          # file that is not there yet. "-mkdir" ignores an existing folder.
+          {
+            printf -- '-mkdir %s\n' "$target"
+            printf 'cd %s\n' "$target"
+            for file in downloads/*; do
+              [[ "$(basename "$file")" == manifest.json ]] && continue
+              printf 'put %s\n' "$file"
+            done
+            printf 'put downloads/manifest.json\n'
+          } | "${sftp_command[@]}"
+
+      - name: Check the published manifest
+        run: |
+          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 \
+            "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" | \
+            python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["build"]==sys.argv[1], m; print(m)' "$GITHUB_RUN_NUMBER"
