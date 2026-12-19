@@ -34,6 +34,12 @@
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M12 16v5"/> <path d="M16 14.639V21"/> <path d="M20 10.656V21"/> <path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/> <path d="M4 18.463V21"/> <path d="M8 14.656V21"/></symbol>
     <symbol id="i-folder-heart" viewBox="0 0 24 24"><path d="M10.638 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v3.417"/> <path d="M14.62 18.8A2.25 2.25 0 1 1 18 15.836a2.25 2.25 0 1 1 3.38 2.966l-2.626 2.856a.998.998 0 0 1-1.507 0z"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/> <path d="M12 18h.01"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/> <path d="M12 18h.01"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/> <path d="M8 21h8"/> <path d="M12 17v4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/> <path d="m7 10 5 5 5-5"/> <path d="M12 15V3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/></symbol>
     <symbol id="i-flask" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/> <path d="M6.453 15h11.094"/> <path d="M8.5 2h7"/></symbol>
   </svg>
   <main id="marketing">
@@ -49,6 +55,7 @@
           <a href="#clinics">For clinics</a>
           <a href="#patients">For patients</a>
           <a href="#pricing">Pricing</a>
+          <a href="#download">Download</a>
         </nav>
         <div class="header-actions">
           <a class="button secondary" href="login">Sign in</a>
@@ -291,6 +298,47 @@
       </div>
     </section>
 
+    <section class="section white" id="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="intro">
+          <p class="eyebrow">TAKE UVILO WITH YOU</p>
+          <h2 id="download-title">Get the app for your device.</h2>
+          <p class="lead">One account works everywhere. Install Uvilo on your phone, tablet or computer, or keep using it in your browser. Your clinic’s records stay in sync across every device.</p>
+        </div>
+        <div class="app-grid">
+          <article class="panel app-card" data-platform="android">
+            <div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg><span class="status plain" data-app-status>Coming soon</span></div>
+            <h3>Android</h3>
+            <p>Phones and tablets with Android 7.0 or later.</p>
+            <p class="fine" data-app-meta>Installs from an APK file.</p>
+            <a class="button secondary" data-app-link aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Not available yet</span></a>
+          </article>
+          <article class="panel app-card" data-platform="ios">
+            <div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="#i-tablet"/></svg><span class="status plain" data-app-status>Coming soon</span></div>
+            <h3>iPhone &amp; iPad</h3>
+            <p>iPhone and iPad with iOS 15 or later.</p>
+            <p class="fine" data-app-meta>Available through Apple’s App Store.</p>
+            <a class="button secondary" data-app-link aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Not available yet</span></a>
+          </article>
+          <article class="panel app-card" data-platform="macos">
+            <div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg><span class="status plain" data-app-status>Coming soon</span></div>
+            <h3>macOS</h3>
+            <p>Mac computers with macOS 10.15 Catalina or later.</p>
+            <p class="fine" data-app-meta>Download, unzip and move to Applications.</p>
+            <a class="button secondary" data-app-link aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Not available yet</span></a>
+          </article>
+          <article class="panel app-card" data-platform="linux">
+            <div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span class="status plain" data-app-status>Coming soon</span></div>
+            <h3>Linux</h3>
+            <p>64-bit Linux desktops such as Ubuntu 22.04 or later.</p>
+            <p class="fine" data-app-meta>Download, extract and run uvilo.</p>
+            <a class="button secondary" data-app-link aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Not available yet</span></a>
+          </article>
+        </div>
+        <p class="web-note"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><span>No install needed: Uvilo also runs in any modern browser.</span> <a class="text-link" href="login">Open in your browser ↗</a></p>
+      </div>
+    </section>
+
     <section class="section band compact" aria-labelledby="start-title">
       <div class="wrap two-col">
         <div class="two-col-intro">
@@ -341,7 +389,7 @@
           <p>Uvilo is a product of <strong class="company">Orbyteza Tech LLP</strong></p>
           <p>© 2026 ORBYTEZA TECH LLP. All rights reserved.</p>
         </div>
-        <nav aria-label="Footer navigation"><a href="privacy">Privacy</a><a href="terms">Terms</a><a href="about">About &amp; support</a><a href="contact">Contact</a><a href="login">Patient sign in</a></nav>
+        <nav aria-label="Footer navigation"><a href="privacy">Privacy</a><a href="terms">Terms</a><a href="#download">Download apps</a><a href="about">About &amp; support</a><a href="contact">Contact</a><a href="login">Patient sign in</a></nav>
         <p class="fictional">All clinical examples are fictional.</p>
       </div>
     </footer>

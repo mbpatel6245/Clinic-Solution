@@ -86,7 +86,9 @@ function cacheable(request, url) {
     request.method === 'GET' &&
     url.origin === self.location.origin &&
     !NEVER_CACHE.some((name) => url.pathname.endsWith('/' + name)) &&
-    !url.pathname.includes('/__/')
+    !url.pathname.includes('/__/') &&
+    // App installers are large one-off downloads; never keep them offline.
+    !url.pathname.includes('/downloads/')
   );
 }
 
