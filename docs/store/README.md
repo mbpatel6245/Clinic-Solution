@@ -10,7 +10,7 @@ and review notes are in [app-store.md](app-store.md) and
 | Store rule | Where it is handled |
 | --- | --- |
 | Account deletion inside the app (Apple 5.1.1(v), Play User Data policy) | My profile > Sign-in and security > Delete my account |
-| Deletion web link without the app (Play) | `https://clinic.orbyteza.com/delete-account` |
+| Deletion web link without the app (Play) | `https://uvilo.in/delete-account` |
 | Privacy policy reachable in the app and on the web | `/privacy`, linked on sign-in, account and every legal page |
 | No digital purchases outside store billing (Apple 3.1.1, Play Payments) | Android, iOS and macOS builds show the plan, usage and past payments but no plan prices, buttons or sales links (`lib/core/platform/store_policy.dart`). Clinics buy plans on the web. Patient bills stay payable because they pay for care given in person (Apple 3.1.5(a), allowed by Play). |
 | Privacy manifest (Apple) | `ios/Runner/PrivacyInfo.xcprivacy`: no tracking, data used only for app functionality |

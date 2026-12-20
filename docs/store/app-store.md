@@ -13,9 +13,9 @@ Copy these into App Store Connect. Character limits are Apple's.
 | Primary category | Medical |
 | Secondary category | Business |
 | Content rights | Does not contain third-party content |
-| Privacy policy URL | https://clinic.orbyteza.com/privacy |
-| Support URL | https://clinic.orbyteza.com/contact |
-| Marketing URL | https://clinic.orbyteza.com/ |
+| Privacy policy URL | https://uvilo.in/privacy |
+| Support URL | https://uvilo.in/contact |
+| Marketing URL | https://uvilo.in/ |
 | Copyright | 2026 ORBYTEZA TECH LLP |
 | Availability | India (add other countries later) |
 | Price | Free |
@@ -61,7 +61,7 @@ BUILT FOR INDIAN CLINICS
 
 Uvilo is a record-keeping and workflow tool for clinics. It does not give
 medical advice or diagnoses. Clinics set up their Uvilo account at
-clinic.orbyteza.com; patients are invited by their clinic.
+uvilo.in; patients are invited by their clinic.
 
 **Keywords (100)**
 

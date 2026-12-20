@@ -18,10 +18,7 @@ env:
   CPANEL_HOST: sh016.hostgator.in
   CPANEL_PORT: 22
   CPANEL_USER: mobituvx
-  # Public address, and the one used until uvilo.in serves the app.
-  # tool/ci/live_domain.sh picks one and sets CPANEL_DOMAIN.
-  PRIMARY_DOMAIN: uvilo.in
-  FALLBACK_DOMAIN: clinic.orbyteza.com
+  CPANEL_DOMAIN: uvilo.in
 
 jobs:
   build-and-deploy:
@@ -33,8 +30,6 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
-      - name: Choose live address
-        run: tool/ci/live_domain.sh
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -59,12 +54,7 @@ jobs:
             --dart-define=APP_CHECK_WEB_SITE_KEY="$APP_CHECK_WEB_SITE_KEY" \
             --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY" \
             --dart-define=CLINIC_VIDEO_ENABLED=${{ vars.CLINIC_VIDEO_ENABLED == 'true' }}
-          if [ "$UVILO_REDIRECTS" = on ]; then
-            cp web/.htaccess build/web/.htaccess
-          else
-            sed '/# BEGIN uvilo.in redirects/,/# END uvilo.in redirects/d' \
-              web/.htaccess > build/web/.htaccess
-          fi
+          cp web/.htaccess build/web/.htaccess
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt
 
       - name: Configure deployment key
@@ -106,7 +96,7 @@ jobs:
             "$CPANEL_USER@$CPANEL_HOST"
           )
           live_main="/tmp/clinic-live-main-${GITHUB_RUN_ID}.js"
-          curl --fail --location --show-error --silent \
+          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
             "https://$CPANEL_DOMAIN/main.dart.js?run=$GITHUB_RUN_ID" \
             --output "$live_main"
           live_hash="$(sha256sum "$live_main" | cut -d ' ' -f 1)"
@@ -115,10 +105,6 @@ jobs:
             "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
             "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
             "/home2/$CPANEL_USER/clinic"
-            "/home2/$CPANEL_USER/clinic.orbyteza.com"
-            "/home2/$CPANEL_USER/public_html/clinic.orbyteza.com"
-            "/home2/$CPANEL_USER/clinic.mobitab.co.in"
-            "/home2/$CPANEL_USER/public_html/clinic.mobitab.co.in"
           )
           matches=()
           for index in "${!candidates[@]}"; do

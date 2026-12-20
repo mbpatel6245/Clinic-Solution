@@ -47,7 +47,7 @@ export async function sendPush(
   db: Firestore,
   messenger: PushMessenger,
   job: NotificationJob,
-  appUrl = "https://clinic.orbyteza.com",
+  appUrl = "https://uvilo.in",
 ): Promise<SendResult> {
   const tokens = await activePushTokens(db, job.recipient);
   if (!tokens.length) throw new ProviderError("The patient has not turned on app notifications on any device", false);
