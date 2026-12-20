@@ -93,3 +93,25 @@ test('appointment hook respects consent, ignores notes, and queues a reschedule 
   assert.ok(rows.every((row) => row.job.event === 'appointment_rescheduled'));
   assert.match(rows[0].job.templateVariables.appointment_at, /Asia\/Kolkata/);
 });
+
+test('events add an app notification for a patient with a device, and never WhatsApp', async () => {
+  await db.doc('users/portal-asha/push_tokens/t1').set({token: 'fcm-token-1', platform: 'android', updated_at: Timestamp.now()});
+  await db.doc('clinics/test-clinic').set({name: 'Test Clinic', timezone: 'Asia/Kolkata'});
+  await db.doc('clinics/test-clinic/patients/p-asha').set({user_id: 'portal-asha'});
+  const handlers = createNotificationHandlers(async () => { throw new Error('should not send directly'); }, []);
+  const booked = {patient_name: 'Asha', patient_id: 'p-asha', email: recipient.email, phone: recipient.phone,
+    scheduled_at: Timestamp.fromMillis(1800000000000), status: 'booked', notification_consent: true};
+  await handlers.notifyAppointmentChanged.run({id: 'push-booked',
+    params: {clinicId: 'test-clinic', appointmentId: 'appointment-2'},
+    data: {before: {data: () => undefined}, after: {data: () => booked}}});
+  const rows = (await outbox.get()).docs.map((doc) => doc.data().job);
+  assert.deepEqual(rows.map((job) => job.channel).sort(), ['email', 'push', 'sms']);
+  assert.equal(rows.find((job) => job.channel === 'push').recipient, 'portal-asha');
+
+  // No device, or an event with a sign-in link: no app notification.
+  await enqueueEvent('no-device', 'account_created', {...recipient, uid: 'nobody'});
+  await enqueueEvent('link-event', 'password_reset', {...recipient, uid: 'portal-asha'});
+  const channels = (await outbox.get()).docs.map((doc) => doc.data().job.channel);
+  assert.equal(channels.filter((c) => c === 'push').length, 1);
+  assert.equal(channels.includes('whatsapp'), false);
+});

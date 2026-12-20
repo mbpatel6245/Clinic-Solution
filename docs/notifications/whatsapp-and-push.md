@@ -26,6 +26,15 @@ the web app. SMS still waits for DLT approval; email already works.
 - **Channel switches for the platform owner.** Global notifications has a
   switch per channel (email, SMS, WhatsApp, app notifications). Switching one
   off stops it for every clinic; those reminders show "Channel switched off".
+- **Which channel for which action.** WhatsApp is used for appointment
+  reminders only (the owner's choice, to keep Meta costs down). Every other
+  action (account created, pending or approved, team member approved,
+  appointment booked, confirmed, rescheduled, cancelled or completed, invoice
+  created, payment received) goes by email, by SMS once DLT is approved, and
+  as an app notification to the patient's or member's own account when they
+  turned app notifications on. Password reset and email verification links
+  stay email only. The app text for each action is the `push` entry in
+  `functions/src/template_catalog.json`.
 - Reminder text never includes a diagnosis, prescription or test result.
 
 ## Steps for you

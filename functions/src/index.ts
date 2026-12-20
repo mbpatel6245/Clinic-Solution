@@ -37,7 +37,7 @@ import {randomBytes, timingSafeEqual} from "node:crypto";
 import {getMessaging} from "firebase-admin/messaging";
 import {sendPush} from "./push.js";
 import {channelSwitches, deliveryState, isWhatsappOptOut, parseMsg91Webhook, recordWhatsappReply} from "./whatsapp_consent.js";
-import {applyTemplate, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
+import {applyPushText, applyTemplate, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
 export {operationalCommand, operationalPractitioners} from "./operational_scheduling.js";
@@ -199,6 +199,11 @@ async function sendNotification(
 ): Promise<SendResult> {
   if (!settings.channels[job.channel]) {
     return {provider: job.channel === "push" ? "fcm" : settings.primary, messageId: "", acceptedStatus: "channel_off"};
+  }
+  if (job.event && job.channel === "push") {
+    // Appointment, billing and account events: short text from the template
+    // catalogue, with the clinic's name as the title.
+    job = applyPushText(job);
   }
   if (job.channel === "push") {
     // App notifications use Firebase Cloud Messaging with this project's own
