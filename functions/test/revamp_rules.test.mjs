@@ -178,3 +178,39 @@ test('AI quota metadata cannot be read or overwritten by clinic clients',async()
     await assertFails(setDoc(doc(db(uid),'clinics/a/ai_usage/2026-10-19'),{requests:0}));
   }
 });
+test('staff call checked-in tokens but change nothing else',async()=>{
+  await env.withSecurityRulesDisabled(async context=>{
+    const store=context.firestore();
+    await setDoc(doc(store,'clinics/a/appointments/waiting'),{patient_name:'Synthetic',phone:'',scheduled_at:Timestamp.now(),status:'confirmed',arrival_at:Timestamp.now(),created_by:'staff'});
+    await setDoc(doc(store,'clinics/a/appointments/not-arrived'),{patient_name:'Synthetic',phone:'',scheduled_at:Timestamp.now(),status:'booked',created_by:'staff'});
+    await setDoc(doc(store,'clinics/v2/appointments/waiting'),{patient_name:'Synthetic',phone:'',scheduled_at:Timestamp.now(),status:'confirmed',arrival_at:Timestamp.now(),created_by:'v2-staff'});
+  });
+  const call=(uid)=>({called_at:serverTimestamp(),called_by:uid,updated_at:serverTimestamp()});
+  await assertSucceeds(updateDoc(doc(db('staff'),'clinics/a/appointments/waiting'),call('staff')));
+  await assertSucceeds(updateDoc(doc(db('doctor'),'clinics/a/appointments/waiting'),call('doctor')));
+  // Migrated clinics allow the call too, though other direct edits stay closed.
+  await assertSucceeds(updateDoc(doc(db('v2-staff'),'clinics/v2/appointments/waiting'),call('v2-staff')));
+  await assertFails(updateDoc(doc(db('v2-staff'),'clinics/v2/appointments/waiting'),{...call('v2-staff'),patient_name:'Changed'}));
+  // Clinic "a" still allows legacy direct edits, so the limits are checked on v2.
+  await assertFails(updateDoc(doc(db('v2-staff'),'clinics/v2/appointments/waiting'),call('staff')));
+  await assertFails(updateDoc(doc(db('v2-staff'),'clinics/v2/appointments/waiting'),{called_at:Timestamp.fromMillis(0),called_by:'v2-staff'}));
+  await assertFails(updateDoc(doc(db('v2-staff'),'clinics/v2/appointments/existing'),call('v2-staff')));
+  for(const uid of ['patient','outsider','staff']) await assertFails(updateDoc(doc(db(uid),'clinics/v2/appointments/waiting'),call(uid)));
+});
+test('referral letters: doctors write, admins read, nobody edits or deletes',async()=>{
+  const letter=(uid)=>({patient_id:'p1',patient:{name:'Asha Patel',age:40,age_unit:'years',gender:'female',phone:'',allergies:[]},to_name:'Dr Mehta',to_specialty:'Cardiology',to_facility:'City Hospital',to_contact:'',urgency:'soon',reason:'Chest pain on exertion',summary:'',medicines:'',investigations:'',author_id:uid,author_name:'Dr Demo',qualifications:'MBBS',registration:'G-1',status:'issued',created_at:serverTimestamp()});
+  await assertSucceeds(setDoc(doc(db('doctor'),'clinics/a/referrals/r1'),letter('doctor')));
+  await assertSucceeds(getDoc(doc(db('admin'),'clinics/a/referrals/r1')));
+  await assertSucceeds(getDoc(doc(db('nurse'),'clinics/a/referrals/r1')));
+  for(const uid of ['staff','patient','outsider']) await assertFails(getDoc(doc(db(uid),'clinics/a/referrals/r1')));
+  for(const uid of ['staff','admin','patient']) await assertFails(setDoc(doc(db(uid),`clinics/a/referrals/by-${uid}`),letter(uid)));
+  await assertFails(setDoc(doc(db('doctor'),'clinics/a/referrals/spoof'),letter('nurse')));
+  await assertFails(setDoc(doc(db('doctor'),'clinics/a/referrals/bad-urgency'),{...letter('doctor'),urgency:'now'}));
+  await assertFails(setDoc(doc(db('doctor'),'clinics/a/referrals/extra'),{...letter('doctor'),note:'x'}));
+  await assertFails(setDoc(doc(db('doctor'),'clinics/a/referrals/long'),{...letter('doctor'),reason:'x'.repeat(2001)}));
+  await assertFails(updateDoc(doc(db('doctor'),'clinics/a/referrals/r1'),{reason:'Changed'}));
+  await assertFails(updateDoc(doc(db('nurse'),'clinics/a/referrals/r1'),{status:'withdrawn',withdrawn_at:serverTimestamp()}));
+  await assertSucceeds(updateDoc(doc(db('doctor'),'clinics/a/referrals/r1'),{status:'withdrawn',withdrawn_at:serverTimestamp()}));
+  await assertFails(updateDoc(doc(db('doctor'),'clinics/a/referrals/r1'),{status:'issued'}));
+  await assertFails(deleteDoc(doc(db('doctor'),'clinics/a/referrals/r1')));
+});

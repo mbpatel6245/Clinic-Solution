@@ -325,12 +325,62 @@ class LegalLinks extends StatelessWidget {
         ('/privacy', 'privacyPolicy'),
         ('/terms', 'termsOfService'),
         ('/refunds', 'refundPolicy'),
+        ('/delete-account', 'deleteAccountPage'),
       ])
         TextButton(
           onPressed: () => context.push(path),
           child: Text(accountText(context, key)),
         ),
     ],
+  );
+}
+
+/// Public page for the Google Play "delete account" web link
+/// (clinic.orbyteza.com/delete-account). It works without the app.
+const deleteAccountSections = <LegalSection>[
+  (
+    'Delete your account in the app',
+    'Sign in to Uvilo in the app or at clinic.orbyteza.com. Open My profile, '
+        'choose "Sign-in and security", then "Delete my account". Enter your '
+        'current password to confirm. You are signed out on every device '
+        'straight away.',
+  ),
+  (
+    'Delete your account without the app',
+    'Email $privacyContactEmail from the email address on your Uvilo '
+        'account with the subject "Delete my Uvilo account". If you signed '
+        'up with a phone number, include it. We confirm the request is '
+        'yours, reply within 7 days and finish within 30 days.',
+  ),
+  (
+    'What we delete',
+    'Your sign-in, name, email address, phone number, profile, contact '
+        'preferences and access to every clinic. This happens within 30 '
+        'days of your request.',
+  ),
+  (
+    'What is kept, and for how long',
+    'Medical records, prescriptions and bills that a clinic created for '
+        'you belong to that clinic, which must keep them for as long as '
+        'Indian medical record and tax laws require. Ask the clinic about '
+        'those records. Security logs are kept for up to one year and then '
+        'deleted.',
+  ),
+  (
+    'Clinic owners',
+    'Deleting your own account does not delete your clinic. To close a '
+        'clinic and delete its data, email $privacyContactEmail from the '
+        'clinic owner account. We help you export the clinic\'s data first '
+        'and delete it within 90 days unless the law requires us to keep it.',
+  ),
+];
+
+class DeleteAccountInfoScreen extends StatelessWidget {
+  const DeleteAccountInfoScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const LegalScreen(
+    titleKey: 'deleteAccountPage',
+    sections: deleteAccountSections,
   );
 }
 

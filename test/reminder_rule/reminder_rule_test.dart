@@ -64,6 +64,7 @@ void main() {
     expect(calls.single['action'], 'activate');
     expect(calls.single['hoursBefore'], 6);
     expect(calls.single['channel'], 'whatsapp');
+    expect(calls.single['pushToo'], false);
     expect(calls.single['version'], 2);
     expect(
       (calls.single['checklist']! as Map).values.every((v) => v == true),
@@ -102,4 +103,44 @@ void main() {
     expect(find.textContaining('Moved ·'), findsNothing);
     expect(find.byKey(const ValueKey('reminder-pause')), findsOneWidget);
   });
+
+  testWidgets(
+    'app notifications: extra push on another channel, or push only',
+    (tester) async {
+      final calls = <Map<String, Object?>>[];
+      final repo = _Repo(const ReminderRule(version: 1), const [], (
+        input,
+      ) async {
+        calls.add(input);
+        return const {'status': 'draft'};
+      });
+      await _pump(tester, ReminderRulePage(repository: repo, clinicName: 'A'));
+      final pushToo = find.byKey(const ValueKey('reminder-push-too'));
+      await tester.ensureVisible(pushToo);
+      await tester.tap(pushToo);
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('reminder-save')));
+      await tester.tap(find.byKey(const ValueKey('reminder-save')));
+      await tester.pumpAndSettle();
+      expect(calls.last['channel'], 'sms');
+      expect(calls.last['pushToo'], true);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('reminder-channel-push')),
+      );
+      await tester.tap(find.byKey(const ValueKey('reminder-channel-push')));
+      await tester.pump();
+      expect(pushToo, findsNothing);
+      expect(find.text('APP NOTIFICATIONS ONLY'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('reminder-save')));
+      await tester.tap(find.byKey(const ValueKey('reminder-save')));
+      await tester.pumpAndSettle();
+      expect(calls.last['channel'], 'push');
+      expect(
+        calls.last['pushToo'],
+        false,
+        reason: 'push only has no extra push',
+      );
+    },
+  );
 }

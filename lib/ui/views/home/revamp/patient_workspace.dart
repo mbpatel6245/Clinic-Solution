@@ -19,6 +19,7 @@ import 'clinical_workspaces.dart';
 import 'prescription_preview.dart';
 import '../../../../features/ai/ai_access.dart';
 import '../../../../features/ai/decision_support_screen.dart';
+import '../../../../features/referrals/presentation/referral_letters_panel.dart';
 
 class PatientWorkspace extends StatefulWidget {
   const PatientWorkspace({
@@ -44,6 +45,20 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
   late final Stream<List<PrescriptionModel>> _history = context
       .read<FirebaseFireStore>()
       .streamPrescriptions();
+
+  PrescriptionModel? _latestVisit(List<PrescriptionModel>? visits) =>
+      ((visits ?? const <PrescriptionModel>[])
+              .where(
+                (v) =>
+                    widget.patient.id.isNotEmpty &&
+                    v.patient.id == widget.patient.id,
+              )
+              .toList()
+            ..sort(
+              (a, b) => (b.visitDate ?? b.createdAt ?? DateTime(1970))
+                  .compareTo(a.visitDate ?? a.createdAt ?? DateTime(1970)),
+            ))
+          .firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +125,12 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
         vaccinations: session.can(AppFeature.vaccination)
             ? VaccinationScreen(patient: widget.patient)
             : null,
+        referrals: session.can(AppFeature.createPrescription)
+            ? ReferralLettersPanel(
+                patient: widget.patient,
+                latestVisit: _latestVisit(snapshot.data),
+              )
+            : null,
       ),
     );
   }
@@ -161,6 +182,7 @@ class PatientWorkspaceView extends StatefulWidget {
     this.consultation,
     this.treatment,
     this.vaccinations,
+    this.referrals,
     this.onPreview,
     this.embedded = false,
     this.onBack,
@@ -173,7 +195,7 @@ class PatientWorkspaceView extends StatefulWidget {
   final VoidCallback? onDecisionSupport;
   final List<PrescriptionModel> visits;
   final bool canReadHistory, historyLoading, historyError;
-  final Widget? consultation, treatment, vaccinations;
+  final Widget? consultation, treatment, vaccinations, referrals;
   final ValueChanged<PrescriptionModel>? onPreview;
   final bool embedded;
   final VoidCallback? onBack;
@@ -204,10 +226,12 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
       if (widget.consultation != null) 'consultationTab',
       if (widget.treatment != null) 'plans',
       if (widget.vaccinations != null) 'vaccines',
+      if (widget.referrals != null) 'referrals',
       if (!widget.canReadHistory &&
           widget.consultation == null &&
           widget.treatment == null &&
-          widget.vaccinations == null)
+          widget.vaccinations == null &&
+          widget.referrals == null)
         'details',
     ];
     final selected = tabs.contains(_tab) ? _tab : tabs.first;
@@ -339,6 +363,7 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
                               'consultationTab' => widget.consultation!,
                               'plans' => widget.treatment!,
                               'vaccines' => widget.vaccinations!,
+                              'referrals' => widget.referrals!,
                               _ => AppPage(child: Text(patient.address)),
                             },
                     ),

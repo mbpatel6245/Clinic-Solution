@@ -21,7 +21,7 @@ between.
 2. `firebase deploy --only functions:submitPublicBooking --project clinical-solution-5dc1d`
 3. `firebase deploy --only firestore:rules,storage --project clinical-solution-5dc1d`
 4. Merge to `main`; the existing workflow builds and publishes the web app.
-5. Open `https://clinic.orbyteza.com/appointment` signed out and make a test
+5. Open `https://uvilo.in/appointment` signed out and make a test
    booking. It should appear in the `default-clinic` appointment list.
 
 Add a Firestore TTL policy on `public_booking_limits` (field `expires_at`) in
@@ -32,7 +32,7 @@ the Google Cloud console so old counters are removed automatically.
 1. Firebase console → App Check → register each app:
    - Android: Play Integrity (add the release SHA-256 fingerprint).
    - iOS and macOS: App Attest, with DeviceCheck as fallback.
-   - Web: reCAPTCHA Enterprise. Create a site key for `clinic.orbyteza.com`.
+   - Web: reCAPTCHA Enterprise. Create a site key for `uvilo.in`.
 2. Add the web key to the web build:
    `flutter build web --release --dart-define=APP_CHECK_WEB_SITE_KEY=<key>`
    (add it to `.github/workflows/deploy-web.yml` as a repository variable).

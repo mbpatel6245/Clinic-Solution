@@ -1,4 +1,5 @@
 import '../../features/account/presentation/invitation_screen.dart';
+import 'package:clinic_solution/core/platform/push_notifications.dart';
 import '../../features/account/presentation/account_security_screen.dart';
 import '../../features/access_requests/presentation/access_request_pages.dart';
 import '../../core/auth/app_role.dart';
@@ -60,6 +61,7 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/privacy' ||
         state.matchedLocation == '/terms' ||
         state.matchedLocation == '/refunds' ||
+        state.matchedLocation == '/delete-account' ||
         state.matchedLocation == '/contact' ||
         state.matchedLocation == '/about' ||
         state.matchedLocation == '/session-expired' ||
@@ -128,6 +130,11 @@ final GoRouter router = GoRouter(
       pageBuilder: (context, state) => _page(state, const RefundScreen()),
     ),
     GoRoute(
+      path: '/delete-account',
+      pageBuilder: (context, state) =>
+          _page(state, const DeleteAccountInfoScreen()),
+    ),
+    GoRoute(
       path: '/account-security',
       pageBuilder: (context, state) => _page(
         state,
@@ -141,6 +148,7 @@ final GoRouter router = GoRouter(
             } finally {
               secure.dispose();
             }
+            await PushNotifications.instance.unregisterBeforeSignOut();
             await ClinicAuth.instance.signOut();
             if (context.mounted) context.go('/${Constants.navLogin}');
           },

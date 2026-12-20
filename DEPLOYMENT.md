@@ -2,7 +2,8 @@
 
 Every push to `main` builds the Flutter web application and deploys the
 contents of `build/web` to the cPanel document root for
-`https://clinic.orbyteza.com`.
+`https://uvilo.in`. The old address `clinic.orbyteza.com`, `www.uvilo.in`
+and `uvilo.fit` redirect there (see `docs/release/domain-uvilo.md`).
 
 The workflow uses a dedicated SSH key. Do not add the cPanel password or a
 private key to this repository.
@@ -39,7 +40,7 @@ private key to this repository.
 - Host: `sh016.hostgator.in`
 - SSH port: `22`
 - User: `mobituvx`
-- Domain: `clinic.orbyteza.com`
+- Domain: `uvilo.in` (aliases redirect via `web/.htaccess`)
 - Server directory: detected over SFTP by matching the deployed production
   JavaScript bundle, then restricted to known locations inside the account
   home directory.
@@ -95,7 +96,12 @@ Revert the problematic commit on `main`, or select an older commit and run the
 workflow manually after temporarily creating a branch from that commit. A new
 successful deployment replaces the generated production files with that build.
 
-## Domain migration to clinic.orbyteza.com
+## Domain move to uvilo.in
+
+Step-by-step instructions are in `docs/release/domain-uvilo.md`. The notes
+below are from the earlier move from clinic.mobitab.co.in and still apply.
+
+## Earlier domain migration to clinic.orbyteza.com
 
 Repository settings target the new domain. Complete hosting setup before running
 this deployment: document-root discovery requires the new HTTPS site to already

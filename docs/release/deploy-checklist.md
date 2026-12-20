@@ -35,7 +35,7 @@ building before reception staff open patient conversations.
    let this project change Firebase's email templates or action URL (the
    console answers `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED`), so Uvilo sends these
    emails itself through the new functions `requestPasswordReset` and
-   `requestEmailVerification`. Links open `https://clinic.orbyteza.com/`
+   `requestEmailVerification`. Links open `https://uvilo.in/`
    (`CLINIC_APP_URL`) and the app's own page in the person's language.
    Until mail is switched on, the app falls back to Firebase's email, so
    nothing breaks. To switch it on:
@@ -67,10 +67,10 @@ building before reception staff open patient conversations.
 
 ## 3. Public pages
 
-Public clinic pages live at `https://clinic.orbyteza.com/#/c/<page-address>`
-and the directory at `/#/find`. When the Uvilo domain is ready, build the web
-app with `--dart-define=PUBLIC_SITE_URL=https://<new-domain>` so QR posters
-point there, and reprint posters.
+Public clinic pages live at `https://uvilo.in/c/<page-address>` and the
+directory at `/find`. New QR posters point at uvilo.in. Posters printed with
+`clinic.orbyteza.com` keep working because that address redirects to uvilo.in
+(see `docs/release/domain-uvilo.md`); reprint them when convenient.
 
 ## 4. Razorpay payments
 
@@ -132,7 +132,7 @@ AI only prepares drafts that a clinician checks and signs. Full steps are in
 
 1. **Legal pages.** The app has public pages for the privacy policy
    (`/#/privacy`), terms of service (`/#/terms`) and cancellation and refunds
-   (`/#/refunds`) on `https://clinic.orbyteza.com`, written for Uvilo by
+   (`/#/refunds`) on `https://uvilo.in`, written for Uvilo by
    ORBYTEZA TECH LLP. Have your legal adviser review the text in
    `lib/features/account/presentation/privacy_screen.dart`. The grievance
    contact is `inquiry@orbyteza.com`; build with
@@ -188,5 +188,60 @@ AI only prepares drafts that a clinician checks and signs. Full steps are in
    **Clinic settings > Appointment reminders**, ticks every check and turns
    the rule on. Sending still needs notifications set up (section 2.1); with
    notifications off, queued reminders end as "skipped".
+
+## 9. Branches and plan locations
+
+1. Deploy the rules and the changed functions together:
+   `firebase deploy --only firestore:rules,functions:branchCommand,functions:paymentCommand,functions:razorpayWebhook,functions:countClinicalRecord,functions:prepareClinicalAiDraft,functions:approveInvitedMember`.
+   No new index is needed.
+2. Each plan's `limits.locations` in `platform_settings/billing` caps the main
+   clinic plus its active branches (Free 1, Solo 1, Clinic 2). Like the other
+   limits, it applies only once `enforce_plans` is `true`; before that, any
+   number of branches can be added.
+3. A clinic administrator adds a branch in **Clinic settings > Branches and
+   locations**. A branch is its own clinic (address, hours, patients, team,
+   public page) that uses the main clinic's plan: records and doctor and staff
+   seats are counted across all locations, and the branch has no plan page.
+4. Archiving a branch keeps its records but closes it to its team and to
+   bookings, and frees the location. If a plan lapses below the branches in
+   use, existing branches keep working but none can be added or restored.
+
+## 10. Domain move to uvilo.in
+
+Follow `docs/release/domain-uvilo.md`: DNS at Hostinger, the domain in
+HostGator cPanel, Firebase authorized domains, `CLINIC_APP_URL`, Razorpay
+website details, and the uvilo.fit redirect.
+
+## 11. Referral letters, waiting-room token screen and clinic data export
+
+1. Deploy the rules and the new function together:
+   `firebase deploy --only firestore:rules,functions:clinicDataExport`.
+   No new index is needed.
+2. Referral letters: doctors open a patient, then the **Referrals** tab.
+   Letters print on the prescription letterhead (Clinic settings >
+   Prescription print). A saved letter cannot be edited; its author can
+   withdraw it and write a new one.
+3. Token screen: on **Front desk**, press **Token screen** on the computer
+   or TV in the waiting room (press F11 in a browser for full screen).
+   Token numbers follow check-in order each day. Staff press **Call token**
+   on a checked-in patient to show it under "Now serving". Names are hidden
+   unless staff switch on first names (first name and last initial only).
+4. Clinic data export: a clinic administrator opens **Import & export** and
+   uses **Export all clinic data**. The ZIP is built on that device; the
+   server keeps no copy, and every export is written to the audit log.
+   Branch managers cannot export.
+
+## 12. WhatsApp reminders and app notifications
+
+1. Deploy functions: `firebase deploy --only functions` (adds
+   `pushTokenCommand`; updates the reminder planner, dispatcher and MSG91
+   webhook). No rule or index changes.
+2. App notifications: upload the APNs key for iPhone and add the
+   `FCM_VAPID_KEY` repository variable for the web app. Android needs nothing.
+3. WhatsApp: connect the number in MSG91, get the `appointment_reminder`
+   Utility template approved, enter its details in Global notifications and
+   add the webhook for delivery reports and inbound replies.
+
+Exact steps: `docs/notifications/whatsapp-and-push.md`.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

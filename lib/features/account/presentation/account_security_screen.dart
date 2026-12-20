@@ -8,6 +8,8 @@ import '../../../core/platform/scoped_clinic_callable.dart';
 import '../../../core/utils/locale_provider.dart';
 import '../../../l10n/app_languages.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../../../ui/widgets/app_notifications_control.dart';
+import '../../../l10n/ui_text.dart';
 import 'email_action_screen.dart';
 import 'privacy_screen.dart';
 import '../../../core/platform/account_email_requests.dart';
@@ -359,6 +361,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
       if (_message.isNotEmpty) Text(_message),
     ];
     final side = <Widget>[
+      card(context.tr('push', 'title'), const [AppNotificationsControl()]),
       card(_t('prefsSharedTitle'), [
         Text(_t('prefsSharedBody'), style: text.bodySmall),
       ], color: AppColors.soft),

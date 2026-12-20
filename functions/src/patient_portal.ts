@@ -402,7 +402,11 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
           if (typeof v !== "boolean") throw new HttpsError("invalid-argument", "Every consent needs a yes or no");
           consents[key] = v;
         }
-        if (Object.keys(raw).some((k) => !(CONSENTS as readonly string[]).includes(k))) throw new HttpsError("invalid-argument", "Unknown consent");
+        // App notifications: optional, so older apps that do not send it keep working.
+        const push = (raw as Record<string, unknown>).push;
+        if (push !== undefined && typeof push !== "boolean") throw new HttpsError("invalid-argument", "Every consent needs a yes or no");
+        if (typeof push === "boolean") consents.push = push;
+        if (Object.keys(raw).some((k) => !([...CONSENTS, "push"] as readonly string[]).includes(k))) throw new HttpsError("invalid-argument", "Unknown consent");
         tx.set(clinicRef.collection("patient_consents").doc(uid), {
           patient_id: uid, ...consents, updated_at: FieldValue.serverTimestamp(),
         });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/design/app_typography.dart';
 import '../../core/design/clinic_brand.dart';
 import '../../core/design/uvilo_theme.dart';
 
@@ -206,6 +207,8 @@ class AdaptiveWorkspace extends StatelessWidget {
                             titleTextStyle: figmaNavigation
                                 ? TextStyle(
                                     fontFamily: 'Inter',
+                                    // Indian scripts aren't in Inter.
+                                    fontFamilyFallback: AppTypography.fallback,
                                     fontSize: close ? 14 : 12,
                                     fontWeight: FontWeight.w500,
                                     color: destination.id == selectedId

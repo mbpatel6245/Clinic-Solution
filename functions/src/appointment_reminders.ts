@@ -3,6 +3,8 @@ import {logger} from "firebase-functions";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {actorFor} from "./patient_portal.js";
+import {hasPushDevice} from "./push.js";
+import {isWhatsappOptOut} from "./whatsapp_consent.js";
 
 /**
  * Figma 70 "Reminder review and delivery status": one appointment reminder
@@ -12,10 +14,14 @@ import {actorFor} from "./patient_portal.js";
  * whose patient agreed to that channel; the existing dispatcher sends them.
  * Bookings without consent or a destination are recorded as skipped with a
  * reason, so staff can follow up. Reminder text never carries clinical data.
+ *
+ * "push" sends an app notification to the patient's signed-in Uvilo app.
+ * With push_too, a rule on another channel also sends an app notification
+ * to patients who turned them on, at no extra cost.
  */
 
 export const RULE_HOURS = [2, 6, 24, 48] as const;
-export const RULE_CHANNELS = ["sms", "whatsapp", "email"] as const;
+export const RULE_CHANNELS = ["sms", "whatsapp", "email", "push"] as const;
 export const CHECKLIST = ["channel", "timing", "cost", "checks"] as const;
 const ACTIVE_VISITS = ["booked", "confirmed", "scheduled"];
 /** How often the planner runs; reminders are queued this far ahead. */
@@ -60,6 +66,7 @@ export function createReminderRuleHandler(db: Firestore, now: () => Date = () =>
         }
         next = {
           hours_before: hours, channel, checklist,
+          push_too: channel !== "push" && input.pushToo === true,
           status: action === "activate" ? "active" : current.status === "active" ? "paused" : String(current.status ?? "draft"),
           ...(action === "activate" ? {activated_at: at, activated_by: uid} : {}),
         };
@@ -81,10 +88,14 @@ export function createReminderRuleHandler(db: Firestore, now: () => Date = () =>
 /** The patient's agreement for this channel, from the booking or the portal. */
 function consentFor(channel: string, visit: DocumentData, portal: DocumentData | undefined): boolean {
   if (portal && typeof portal[channel] === "boolean") return portal[channel] === true;
+  // Turning notifications on in the app (the system permission prompt) is
+  // the patient's agreement to app notifications.
+  if (channel === "push") return true;
   return visit.notification_consent === true;
 }
 
-function destinationFor(channel: string, visit: DocumentData): string {
+function destinationFor(channel: string, visit: DocumentData, portalUid = ""): string {
+  if (channel === "push") return portalUid;
   if (channel === "email") {
     const email = String(visit.email ?? "").trim();
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
@@ -147,22 +158,34 @@ export async function planClinicReminders(db: Firestore, id: string, at: Date = 
     const portalUid = String(patient?.user_id ?? "");
     if (portalUid) portal = (await clinicRef.collection("patient_consents").doc(portalUid).get()).data();
     const consent = consentFor(channel, visit, portal);
-    const recipient = destinationFor(channel, visit);
-    const reason = !consent ? "consent_missing" : !recipient ? "destination_missing" : "";
+    let recipient = destinationFor(channel, visit, portalUid);
+    if (channel === "push" && recipient && !(await hasPushDevice(db, recipient, at))) recipient = "";
+    const optedOut = channel === "whatsapp" && !!recipient && await isWhatsappOptOut(db, recipient);
+    const reason = !consent ? "consent_missing" : !recipient ? "destination_missing" : optedOut ? "opted_out" : "";
     const sendAt = Math.max(at.getTime(), start.getTime() - hours * 3_600_000);
-    await ref.create({
+    const message = reminderMessage(String(clinic.name ?? "your clinic"), start, String(clinic.timezone ?? "Asia/Kolkata"));
+    const base = {
       source: "rule", type: "appointment", appointment_id: doc.id, appointment_start: Timestamp.fromDate(start),
       patient_id: String(visit.patient_id ?? ""), patient_name: String(visit.patient_name ?? "Patient").slice(0, 160),
+      message, scheduled_at: Timestamp.fromMillis(sendAt),
+      created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp(),
+    };
+    const create = (target: typeof ref, data: Record<string, unknown>) => target.create({...base, ...data})
+      .catch((e: {code?: number}) => {
+        if (e?.code !== 6) throw e; // ALREADY_EXISTS: another run queued it.
+      });
+    await create(ref, {
       channel, recipient, consent,
-      message: reminderMessage(String(clinic.name ?? "your clinic"), start, String(clinic.timezone ?? "Asia/Kolkata")),
-      scheduled_at: Timestamp.fromMillis(sendAt),
       status: reason ? "skipped" : "scheduled",
       ...(reason ? {skip_reason: reason} : {}),
-      created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp(),
-    }).catch((e: {code?: number}) => {
-      if (e?.code !== 6) throw e; // ALREADY_EXISTS: another run queued it.
     });
     if (reason) counts.skipped++; else counts.queued++;
+    // The extra app notification is only queued for patients who can get it.
+    if (rule.push_too === true && channel !== "push" && portalUid && portal?.push !== false &&
+        await hasPushDevice(db, portalUid, at)) {
+      await create(reminders.doc(`${ref.id}_push`), {channel: "push", recipient: portalUid, consent: true, status: "scheduled"});
+      counts.queued++;
+    }
   }
   return counts;
 }

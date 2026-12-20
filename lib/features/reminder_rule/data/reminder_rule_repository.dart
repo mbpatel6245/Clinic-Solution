@@ -3,7 +3,7 @@ import 'package:clinic_solution/core/store/store.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 
 const reminderHours = [2, 6, 24, 48];
-const reminderChannels = ['sms', 'whatsapp', 'email'];
+const reminderChannels = ['sms', 'whatsapp', 'email', 'push'];
 const reminderChecks = ['channel', 'timing', 'cost', 'checks'];
 
 /// Figma 70: the clinic's appointment reminder rule.
@@ -14,6 +14,7 @@ class ReminderRule {
     this.channel = 'sms',
     this.checklist = const {},
     this.version = 0,
+    this.pushToo = false,
   });
 
   factory ReminderRule.fromMap(Map<String, dynamic>? data) {
@@ -27,12 +28,16 @@ class ReminderRule {
         for (final k in reminderChecks) k: raw is Map && raw[k] == true,
       },
       version: (data['version'] as num?)?.toInt() ?? 0,
+      pushToo: data['push_too'] == true,
     );
   }
 
   final String status, channel;
   final int hoursBefore, version;
   final Map<String, bool> checklist;
+
+  /// Also send an app notification to patients who turned them on.
+  final bool pushToo;
 
   bool get active => status == 'active';
 }
@@ -136,6 +141,7 @@ class ReminderRuleRepository {
         'channel': rule.channel,
         'checklist': rule.checklist,
         'version': rule.version,
+        'pushToo': rule.channel != 'push' && rule.pushToo,
       });
 
   Future<void> pause(ReminderRule rule) =>

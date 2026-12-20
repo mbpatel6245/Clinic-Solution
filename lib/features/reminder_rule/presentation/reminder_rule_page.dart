@@ -141,12 +141,14 @@ class _ReminderRulePageState extends State<ReminderRulePage> {
     int? hours,
     String? channel,
     Map<String, bool>? checklist,
+    bool? pushToo,
   }) => ReminderRule(
     status: r.status,
     hoursBefore: hours ?? r.hoursBefore,
     channel: channel ?? r.channel,
     checklist: checklist ?? r.checklist,
     version: r.version,
+    pushToo: pushToo ?? r.pushToo,
   );
 
   @override
@@ -211,6 +213,22 @@ class _ReminderRulePageState extends State<ReminderRulePage> {
                 ],
               ),
             ),
+            if (rule.channel == 'push')
+              ReviewField(label: t('pushOnly'), value: t('pushOnlyText'))
+            else
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  key: const ValueKey('reminder-push-too'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('pushToo')),
+                  subtitle: Text(t('pushTooText')),
+                  value: rule.pushToo,
+                  onChanged: _saving
+                      ? null
+                      : (v) => _edit(saved, (r) => _with(r, pushToo: v)),
+                ),
+              ),
             ReviewField(label: t('audience'), value: t('audienceText')),
             ReviewField(
               label: t('preview'),
@@ -368,6 +386,8 @@ class _DeliveryStatus extends StatelessWidget {
                   '${r.patientName} · ${t(switch (r.skipReason) {
                     'consent_missing' => 'noConsent',
                     'destination_missing' => 'noDestination',
+                    'opted_out' => 'optedOut',
+                    'channel_off' => 'channelOff',
                     _ => r.stage == 'failed' ? 'providerFailure' : 'notSentOther',
                   })}',
                   style: text.bodySmall,

@@ -5,6 +5,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../../../ui/widgets/app_notifications_control.dart';
 import '../../payments/presentation/payment_widgets.dart';
 import '../data/patient_portal_repository.dart';
 import 'portal_chat.dart';
@@ -409,6 +410,13 @@ class _PortalProfileSectionState extends State<PortalProfileSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(portalText(context, 'consentHint')),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              context.tr('push', 'title'),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const AppNotificationsControl(),
+            const SizedBox(height: AppSpacing.sm),
             toggle('consentSms', value.sms, (v) => value.copyWith(sms: v)),
             toggle(
               'consentWhatsapp',

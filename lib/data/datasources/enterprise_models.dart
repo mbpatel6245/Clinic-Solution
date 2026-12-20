@@ -31,6 +31,8 @@ class ClinicProfile {
     this.clinicalArtifactsV1 = false,
     this.shareClinicalArtifactsWithPatients = false,
     this.aiEnabled = false,
+    this.parentClinicId = '',
+    this.parentClinicName = '',
   });
 
   final String id;
@@ -54,6 +56,12 @@ class ClinicProfile {
   /// The clinic's opt-in to AI drafts (lab scan, decision support). The
   /// server still checks its own switch, the plan and the user's role.
   final bool aiEnabled;
+
+  /// Set on a branch: the main clinic whose plan it shares. Only the server
+  /// (branchCommand) writes it.
+  final String parentClinicId;
+  final String parentClinicName;
+  bool get isBranch => parentClinicId.isNotEmpty;
 
   bool isOpenAt(DateTime value) {
     if (!active || !workingDays.contains(value.weekday)) return false;
@@ -106,6 +114,8 @@ class ClinicProfile {
           .toSet(),
       sharePrescriptionsWithPatients:
           data['share_prescriptions_with_patients'] == true,
+      parentClinicId: data['parent_clinic_id']?.toString() ?? '',
+      parentClinicName: data['parent_clinic_name']?.toString() ?? '',
     );
   }
 
@@ -166,6 +176,8 @@ class ClinicProfile {
     sharePrescriptionsWithPatients:
         sharePrescriptionsWithPatients ?? this.sharePrescriptionsWithPatients,
     aiEnabled: aiEnabled ?? this.aiEnabled,
+    parentClinicId: parentClinicId,
+    parentClinicName: parentClinicName,
   );
 }
 
@@ -478,6 +490,13 @@ class PlatformNotificationSettings {
     this.msg91WhatsappTemplateName = '',
     this.msg91WhatsappNamespace = '',
     this.msg91WhatsappIntegratedNumber = '',
+    this.msg91WhatsappLanguage = 'en',
+    this.channels = const {
+      'email': true,
+      'sms': true,
+      'whatsapp': true,
+      'push': true,
+    },
     this.msg91EmailTemplateId = '',
     this.msg91EmailDomain = '',
     this.msg91EmailFrom = '',
@@ -501,6 +520,12 @@ class PlatformNotificationSettings {
   final String msg91WhatsappTemplateName;
   final String msg91WhatsappNamespace;
   final String msg91WhatsappIntegratedNumber;
+
+  /// Language code of the approved WhatsApp template, e.g. en or en_US.
+  final String msg91WhatsappLanguage;
+
+  /// Platform owner's on/off switch per channel, for every clinic.
+  final Map<String, bool> channels;
   final String msg91EmailTemplateId;
   final String msg91EmailDomain;
   final String msg91EmailFrom;
@@ -537,6 +562,13 @@ class PlatformNotificationSettings {
       msg91WhatsappNamespace: msg91['whatsapp_namespace']?.toString() ?? '',
       msg91WhatsappIntegratedNumber:
           msg91['whatsapp_integrated_number']?.toString() ?? '',
+      msg91WhatsappLanguage: msg91['whatsapp_language']?.toString() ?? 'en',
+      channels: {
+        for (final c in const ['email', 'sms', 'whatsapp', 'push'])
+          c:
+              !(data['channels'] is Map &&
+                  (data['channels'] as Map)[c] == false),
+      },
       msg91EmailTemplateId: msg91['email_template_id']?.toString() ?? '',
       msg91EmailDomain: msg91['email_domain']?.toString() ?? '',
       msg91EmailFrom: msg91['email_from']?.toString() ?? '',
@@ -560,11 +592,18 @@ class PlatformNotificationSettings {
     'fallback_provider': fallbackProvider,
     'fallback_enabled': fallbackEnabled,
     'default_country_code': defaultCountryCode.trim(),
+    'channels': {
+      for (final c in const ['email', 'sms', 'whatsapp', 'push'])
+        c: channels[c] != false,
+    },
     'msg91': {
       'sms_template_id': msg91SmsTemplateId.trim(),
       'whatsapp_template_name': msg91WhatsappTemplateName.trim(),
       'whatsapp_namespace': msg91WhatsappNamespace.trim(),
       'whatsapp_integrated_number': msg91WhatsappIntegratedNumber.trim(),
+      'whatsapp_language': msg91WhatsappLanguage.trim().isEmpty
+          ? 'en'
+          : msg91WhatsappLanguage.trim(),
       'email_template_id': msg91EmailTemplateId.trim(),
       'email_domain': msg91EmailDomain.trim(),
       'email_from': msg91EmailFrom.trim(),

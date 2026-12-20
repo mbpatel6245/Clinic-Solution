@@ -178,9 +178,13 @@ class DeskAppointmentTable extends StatelessWidget {
     this.selectedId,
     this.onSelect,
     this.actions,
+    this.tokens = const {},
   });
   final List<AppointmentModel> items;
   final ClinicProfile clinic;
+
+  /// Today's waiting-room token numbers by appointment id.
+  final Map<String, int> tokens;
   final String? selectedId;
   final ValueChanged<AppointmentModel>? onSelect;
   final Widget Function(AppointmentModel)? actions;
@@ -195,7 +199,7 @@ class DeskAppointmentTable extends StatelessWidget {
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
         ),
         Text(
-          '${a.patientId} · ${a.arrivalAt == null ? l(a.status == 'confirmed' ? 'notRecorded' : 'notArrived') : deskTime(context, clinic, a.arrivalAt!)}',
+          '${tokens[a.id] == null ? '' : '#${tokens[a.id]} · '}${a.patientId} · ${a.arrivalAt == null ? l(a.status == 'confirmed' ? 'notRecorded' : 'notArrived') : deskTime(context, clinic, a.arrivalAt!)}',
           style: const TextStyle(fontSize: 11, color: UviloTheme.muted),
         ),
         if (withDoctor && a.practitionerName.isNotEmpty)
