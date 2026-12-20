@@ -69,3 +69,44 @@ allow it in System Settings → Privacy & Security on first launch. A platform
 that fails to build keeps its previous download. Check the section with:
 
     node tool/download_section_test.cjs
+
+## Search engines and link previews (SEO)
+
+uvilo.in is one Flutter shell for every address, so search metadata is set in
+three layers:
+
+1. **web/index.html** (the homepage): keyword title and description,
+   canonical `https://uvilo.in/`, Open Graph and Twitter card tags with
+   `images/og-uvilo.jpg` (1200x630), and schema.org JSON-LD: Organization,
+   WebSite, WebPage, SoftwareApplication (with the Free, Solo and Clinic
+   prices) and FAQPage (the FAQ section). Keep prices and FAQ answers in the
+   JSON-LD in step with the visible page.
+2. **tool/seo/build_pages.cjs** runs after `flutter build web` (deploy and CI)
+   and writes `privacy.html`, `terms.html`, `refunds.html`, `about.html`,
+   `contact.html`, `find.html`, `delete-account.html` (own title, description,
+   canonical, breadcrumb), `clinic.html` for `/c/<code>`, `app.html`
+   (`noindex`) for every other app screen, and `sitemap.xml`.
+   `web/.htaccess` serves each address from its file. The copies leave out
+   the homepage markup, so app screens also load less HTML.
+3. **In the app** (`lib/ui/navigation/page_titles.dart`): every route sets its
+   browser title, description, robots and canonical through
+   `uviloSetPageMeta` in `web/marketing.js`. Clinic pages add their name,
+   address, hours and doctors as `MedicalClinic` JSON-LD. Public pages turn
+   on Flutter's accessibility tree so their text is in the HTML for search
+   engines and screen readers.
+
+When adding a public page, add it to `PAGES` in `tool/seo/build_pages.cjs`,
+`publicPageMeta` in `page_titles.dart` and the page list in `web/.htaccess`.
+
+`web/robots.txt` points to the sitemap. The preview image is rendered from
+`tool/seo/og_image.html` with `node tool/seo/render_og_image.cjs`.
+
+### After deploying (owner steps)
+
+1. Google Search Console: add the domain property `uvilo.in` (verify with the
+   DNS TXT record at Hostinger), submit `https://uvilo.in/sitemap.xml`, and
+   use URL Inspection on `/`, `/about` and `/privacy` to request indexing.
+2. Bing Webmaster Tools: import the site from Search Console.
+3. Check link previews with the Facebook Sharing Debugger and the LinkedIn
+   Post Inspector (WhatsApp uses the same tags).
+4. Check the structured data with Google's Rich Results Test.

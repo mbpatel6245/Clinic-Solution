@@ -55,6 +55,8 @@ jobs:
             --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY" \
             --dart-define=CLINIC_VIDEO_ENABLED=${{ vars.CLINIC_VIDEO_ENABLED == 'true' }}
           cp web/.htaccess build/web/.htaccess
+          # Per-page titles, canonical addresses and the sitemap for search engines.
+          node tool/seo/build_pages.cjs build/web https://uvilo.in
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt
 
       - name: Configure deployment key

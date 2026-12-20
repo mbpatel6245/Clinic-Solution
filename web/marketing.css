@@ -44,9 +44,9 @@ img { display: block; max-width: 100%; }
 .button.secondary { background: #fff; color: var(--ink); border-color: var(--line); }
 .button.secondary:hover { background: var(--tint); }
 .button.fake { pointer-events: none; }
-.status { display: inline-block; align-self: flex-start; padding: 5px 8px; border-radius: 5px; background: var(--tint); color: var(--teal); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.status { display: inline-block; align-self: flex-start; padding: 5px 8px; border-radius: 5px; background: var(--tint); color: var(--teal-dark); font-size: 11px; font-weight: 500; white-space: nowrap; }
 .status.plain { background: var(--page); color: var(--muted); }
-.status.warn { background: var(--warn-bg); color: var(--warn); }
+.status.warn { background: var(--warn-bg); color: #845819; }
 .eyebrow { color: var(--teal); font-size: 11px; font-weight: 400; }
 h2 { font-size: 40px; font-weight: 600; line-height: 1.3; }
 .lead { color: var(--muted); font-size: 16px; line-height: 1.6; }
@@ -87,6 +87,7 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .capabilities .icon { width: 14px; height: 14px; color: var(--teal); }
 .care-photo { position: relative; flex: 0 0 584px; height: 560px; border-radius: 20px; overflow: hidden; background: var(--tint); }
 .care-photo img { width: 100%; height: 100%; object-fit: cover; }
+.care-photo picture { display: contents; }
 .care-note { position: absolute; left: 24px; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 12px; padding: 22px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .care-note-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: var(--ink); font-size: 15px; font-weight: 600; line-height: normal; }
 .care-note-title .icon { width: 18px; height: 18px; color: var(--teal); }

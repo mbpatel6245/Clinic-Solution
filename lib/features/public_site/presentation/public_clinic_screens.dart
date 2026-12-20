@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/views/home/appointment/tab_appointments.dart';
+import '../../../core/platform/page_meta.dart';
+import '../../../ui/navigation/page_titles.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/public_clinic_repository.dart';
 
@@ -149,6 +151,7 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
     stream: _clinic,
     builder: (context, snapshot) {
       final clinic = snapshot.data;
+      if (clinic != null) overridePageMeta(context, clinicPageMeta(clinic));
       return _PublicFrame(
         title: clinic?.name ?? publicText(context, 'clinicPage'),
         child: snapshot.hasError
@@ -250,5 +253,95 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
               ),
       );
     },
+  );
+}
+
+/// Search title, description and schema.org data for a public clinic page.
+PageMeta clinicPageMeta(PublicClinic clinic) {
+  final place = clinic.city;
+  final doctors = [
+    for (final d in clinic.doctors)
+      if (d.name.isNotEmpty) d.name,
+  ];
+  final specialties = {
+    ...clinic.specialties,
+    for (final d in clinic.doctors)
+      if (d.specialty.isNotEmpty) d.specialty,
+  }.where((v) => v.isNotEmpty).toList();
+  final title = [clinic.name, if (place.isNotEmpty) place].join(', ');
+  final description = [
+    if (clinic.about.isNotEmpty)
+      clinic.about
+    else
+      '${clinic.name}${place.isEmpty ? '' : ' in $place'}.',
+    if (specialties.isNotEmpty) '${specialties.take(4).join(', ')}.',
+    if (doctors.isNotEmpty) 'Doctors: ${doctors.take(4).join(', ')}.',
+    clinic.acceptingBookings
+        ? 'See timings and book an appointment online.'
+        : 'See timings and contact details.',
+  ].join(' ');
+  final path = '/c/${Uri.encodeComponent(clinic.code)}';
+  const dayNames = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  final clock = RegExp(r'^\d{2}:\d{2}$');
+  final days = [
+    for (final d in clinic.workingDays)
+      if (d >= 1 && d <= 7) 'https://schema.org/${dayNames[d - 1]}',
+  ];
+  return PageMeta(
+    title: '$title | Book on Uvilo',
+    description: description.length > 300
+        ? '${description.substring(0, 297)}...'
+        : description,
+    canonicalPath: path,
+    indexable: true,
+    structuredData: {
+      '@context': 'https://schema.org',
+      '@type': 'MedicalClinic',
+      'name': clinic.name,
+      'url': 'https://uvilo.in$path',
+      if (clinic.about.isNotEmpty) 'description': clinic.about,
+      if (clinic.phone.isNotEmpty) 'telephone': clinic.phone,
+      if (clinic.address.isNotEmpty || clinic.city.isNotEmpty)
+        'address': {
+          '@type': 'PostalAddress',
+          if (clinic.address.isNotEmpty) 'streetAddress': clinic.address,
+          if (clinic.city.isNotEmpty) 'addressLocality': clinic.city,
+          'addressCountry': 'IN',
+        },
+      if (days.isNotEmpty &&
+          clock.hasMatch(clinic.openingTime) &&
+          clock.hasMatch(clinic.closingTime))
+        'openingHoursSpecification': {
+          '@type': 'OpeningHoursSpecification',
+          'dayOfWeek': days,
+          'opens': clinic.openingTime,
+          'closes': clinic.closingTime,
+        },
+      if (doctors.isNotEmpty)
+        'employee': [
+          for (final d in clinic.doctors)
+            if (d.name.isNotEmpty)
+              {
+                '@type': 'Person',
+                'name': d.name,
+                if (d.specialty.isNotEmpty) 'jobTitle': d.specialty,
+              },
+        ],
+      'potentialAction': clinic.acceptingBookings
+          ? {
+              '@type': 'ReserveAction',
+              'target': 'https://uvilo.in$path',
+              'name': 'Request an appointment',
+            }
+          : null,
+    }..removeWhere((key, value) => value == null),
   );
 }

@@ -12,7 +12,9 @@
     if (appStarted) return;
     appStarted = true;
     document.documentElement.dataset.experience = 'app';
-    document.getElementById('marketing').inert = true;
+    // App-only pages (app.html, privacy.html, ...) ship without the homepage.
+    const marketing = document.getElementById('marketing');
+    if (marketing) marketing.inert = true;
     document.getElementById('loading').hidden = false;
     const bootstrap = document.createElement('script');
     bootstrap.src = new URL('flutter_bootstrap.js', document.baseURI).href;
@@ -79,3 +81,60 @@
     })
     .catch(() => { /* No manifest yet: every card stays "Coming soon". */ });
 })();
+
+/* Page metadata for app screens. The Flutter app calls this as each page is
+   shown (lib/core/platform/page_meta_web.dart), so search engines and the
+   browser tab see that page's own title, description and canonical address. */
+window.uviloSetPageMeta = (meta) => {
+  if (!meta || typeof meta.title !== 'string') return;
+  const head = document.head;
+  const setMeta = (attr, key, value) => {
+    let tag = head.querySelector(`meta[${attr}="${key}"]`);
+    if (value == null) return;
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.setAttribute(attr, key);
+      head.append(tag);
+    }
+    tag.setAttribute('content', value);
+  };
+  const setLink = (selector, attrs, href) => {
+    const tag = head.querySelector(selector);
+    if (!href) { tag?.remove(); return; }
+    const link = tag || Object.assign(document.createElement('link'), attrs);
+    link.href = href;
+    if (!tag) head.append(link);
+  };
+
+  document.title = meta.title;
+  setMeta('property', 'og:title', meta.title);
+  setMeta('name', 'twitter:title', meta.title);
+  if (typeof meta.description === 'string' && meta.description) {
+    setMeta('name', 'description', meta.description);
+    setMeta('property', 'og:description', meta.description);
+    setMeta('name', 'twitter:description', meta.description);
+  }
+  setMeta('name', 'robots', meta.indexable
+    ? 'index, follow, max-image-preview:large, max-snippet:-1'
+    : 'noindex, follow');
+
+  const url = meta.indexable && typeof meta.canonicalPath === 'string' && meta.canonicalPath.startsWith('/')
+    ? new URL(meta.canonicalPath, location.origin).href
+    : '';
+  setLink('link[rel="canonical"]', { rel: 'canonical' }, url);
+  setLink('link[rel="alternate"][hreflang="en-IN"]', { rel: 'alternate', hreflang: 'en-IN' }, url);
+  setLink('link[rel="alternate"][hreflang="x-default"]', { rel: 'alternate', hreflang: 'x-default' }, url);
+  const ogUrl = head.querySelector('meta[property="og:url"]');
+  if (url) setMeta('property', 'og:url', url); else ogUrl?.remove();
+
+  let data = document.getElementById('uvilo-page-data');
+  if (typeof meta.structuredData === 'string' && meta.structuredData) {
+    if (!data) {
+      data = Object.assign(document.createElement('script'), { type: 'application/ld+json', id: 'uvilo-page-data' });
+      head.append(data);
+    }
+    data.textContent = meta.structuredData;
+  } else {
+    data?.remove();
+  }
+};
