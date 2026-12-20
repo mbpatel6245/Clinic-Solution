@@ -39,7 +39,7 @@
   # keeping the path and query (old QR posters and email links keep working).
   # Certificate renewal files are never redirected.
   RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
-  RewriteCond %{HTTP_HOST} ^(www\.uvilo\.in|(www\.)?uvilo\.fit|clinic\.orbyteza\.com|clinic\.mobitab\.co\.in)(:\d+)?$ [NC]
+  RewriteCond %{HTTP_HOST} ^(www\.uvilo\.in|(www\.)?uvilo\.fit|(www\.)?clinic\.orbyteza\.com|clinic\.mobitab\.co\.in|uvilo(in|fit)\.mobitab\.co\.in)(:\d+)?$ [NC]
   RewriteRule ^ https://uvilo.in%{REQUEST_URI} [R=301,L,NE]
   # END uvilo.in redirects
 
