@@ -392,4 +392,21 @@ void main() {
       isTrue,
     );
   });
+
+  test('a completed plan stays in effect until its paid period ends', () {
+    final future = DateTime.now().add(const Duration(days: 20));
+    final done = ClinicSubscription.fromMap({
+      'status': 'completed',
+      'plan_code': 'test_monthly',
+      'current_end': future.millisecondsSinceEpoch ~/ 1000,
+    });
+    expect(done.active, isTrue);
+    expect(done.endsAtCycleEnd, isTrue, reason: 'nothing left to cancel');
+    final past = ClinicSubscription.fromMap({
+      'status': 'completed',
+      'plan_code': 'test_monthly',
+      'current_end': 1000,
+    });
+    expect(past.active, isFalse);
+  });
 }
