@@ -31,5 +31,9 @@ https://msg91.com/in/pricing/sms
 https://msg91.com/in/pricing/email
 https://www.twilio.com/en-us/sms/pricing/in
 
+WhatsApp reminders and free app notifications (Firebase Cloud Messaging):
+see docs/notifications/whatsapp-and-push.md. The platform owner can switch
+each channel off for every clinic in Global notifications.
+
 This document supersedes older instructions requiring all providers or using
 custom provider delivery for password reset.

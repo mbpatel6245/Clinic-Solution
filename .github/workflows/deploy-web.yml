@@ -44,8 +44,12 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter web app
+        env:
+          # Public Web Push certificate key (Firebase console > Cloud Messaging).
+          # Empty until the repository variable is set: web push stays hidden.
+          FCM_VAPID_KEY: ${{ vars.FCM_VAPID_KEY }}
         run: |
-          flutter build web --release --base-href /
+          flutter build web --release --base-href / --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY"
           cp web/.htaccess build/web/.htaccess
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt
 

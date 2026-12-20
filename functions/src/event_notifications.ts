@@ -6,7 +6,7 @@ import {onDocumentCreated, onDocumentUpdated, onDocumentWritten} from "firebase-
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import type {SecretParam} from "firebase-functions/params";
 import {logger} from "firebase-functions";
-import {ProviderError, type NotificationJob, type SendResult} from "./notification_provider.js";
+import {ProviderError, skippedStatus, type NotificationJob, type SendResult} from "./notification_provider.js";
 import {appointmentEvent} from "./notification_templates.js";
 
 const str = (value: unknown, fallback = "") => typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -53,7 +53,7 @@ async function dispatch(ref: DocumentReference, send: Send): Promise<void> {
   if (!claimed) return;
   try {
     const result = await send(claimed.job);
-    await ref.update({status: result.acceptedStatus === "disabled" ? "skipped" : "sent", provider: result.provider,
+    await ref.update({status: skippedStatus(result.acceptedStatus) ? "skipped" : "sent", provider: result.provider,
       message_id: result.messageId, sent_at: FieldValue.serverTimestamp(), job: FieldValue.delete(),
       event: claimed.job.event, channel: claimed.job.channel, error: FieldValue.delete(), error_code: FieldValue.delete()});
   } catch (error) {

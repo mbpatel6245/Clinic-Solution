@@ -81,3 +81,34 @@ test('reminder text carries no clinical details',()=>{
   const m=reminderMessage('Aarogya Clinic',new Date('2026-11-02T04:30:00Z'),'Asia/Kolkata');
   assert.match(m,/10:00/);assert.doesNotMatch(m,/diagnos|prescri|lab/i);
 });
+
+test('push rule reaches patients with the app; push_too adds an app notice to another channel',async()=>{
+  const f=await setup();
+  const n=f.clinicId.split('-').pop();
+  const portal=`portal-${n}`;
+  await db.doc(`users/${portal}/push_tokens/t`).set({token:'tok',platform:'android',updated_at:NOW});
+  await f.admin({action:'activate',hoursBefore:24,channel:'push',checklist:allChecks});
+  const counts=await planClinicReminders(db,f.clinicId,NOW);
+  const docs=Object.fromEntries((await db.collection(`clinics/${f.clinicId}/reminders`).get()).docs.map(d=>[d.data().appointment_id,d.data()]));
+  assert.equal(docs.ok.channel,'push');assert.equal(docs.ok.recipient,portal);assert.equal(docs.ok.status,'scheduled');
+  assert.equal(docs.desk.skip_reason,'destination_missing','no app account: nothing to push to');
+  assert.equal(counts.queued,1);
+
+  const g=await setup();
+  const m=g.clinicId.split('-').pop();
+  await db.doc(`users/portal-${m}/push_tokens/t`).set({token:'tok2',platform:'ios',updated_at:NOW});
+  await g.admin({action:'activate',hoursBefore:24,channel:'sms',pushToo:true,checklist:allChecks});
+  assert.deepEqual(await planClinicReminders(db,g.clinicId,NOW),{queued:3,skipped:2,cancelled:0});
+  const all=(await db.collection(`clinics/${g.clinicId}/reminders`).get()).docs.map(d=>d.data());
+  const pushes=all.filter(d=>d.channel==='push');
+  assert.equal(pushes.length,1);assert.equal(pushes[0].appointment_id,'ok');assert.equal(pushes[0].recipient,`portal-${m}`);
+});
+
+test('a WhatsApp number that replied STOP is skipped',async()=>{
+  const f=await setup();
+  await db.doc('whatsapp_opt_outs/919000000002').set({phone:'919000000002'});
+  await f.admin({action:'activate',hoursBefore:24,channel:'whatsapp',checklist:allChecks});
+  await planClinicReminders(db,f.clinicId,NOW);
+  const desk=(await db.collection(`clinics/${f.clinicId}/reminders`).where('appointment_id','==','desk').get()).docs[0].data();
+  assert.equal(desk.status,'skipped');assert.equal(desk.skip_reason,'opted_out');
+});

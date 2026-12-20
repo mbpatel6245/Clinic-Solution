@@ -1,4 +1,5 @@
 import '../../../shared/presentation/adaptive_workspace.dart';
+import 'package:clinic_solution/core/platform/push_notifications.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../features/front_desk/presentation/front_desk_components.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
@@ -738,6 +739,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirmed != true || !context.mounted) return;
     await context.read<SessionController>().clear();
     await _secureData.clearData();
+    await PushNotifications.instance.unregisterBeforeSignOut();
     await ClinicAuth.instance.signOut();
     if (context.mounted) context.go('/${Constants.navLogin}');
   }

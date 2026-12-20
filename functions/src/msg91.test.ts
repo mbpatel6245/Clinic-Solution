@@ -144,3 +144,36 @@ test("IP allowlist rejection is actionable and never retried", async () => {
       error.message === "MSG91 source IP is not whitelisted" && error.statusCode === 403);
   }
 });
+
+test("WhatsApp uses the approved template, flattens parameters and skips an empty namespace", async () => {
+  let body: Record<string, any> = {};
+  const fakeFetch: typeof fetch = async (_input, init) => {
+    body = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({status: "success", hasError: false, request_id: "wa-1"}), {status: 200});
+  };
+  const result = await sendWithMsg91(
+    {channel: "whatsapp", recipient: "98765 43210", patientName: "Asha", clinicName: "City  Clinic",
+      message: "Line one\nLine two\t   end"},
+    {...config, whatsappNamespace: "", whatsappLanguage: "en_US", whatsappIntegratedNumber: "+91 99000 00000"},
+    fakeFetch,
+  );
+  assert.equal(result.messageId, "wa-1");
+  assert.equal(body.integrated_number, "919900000000");
+  const template = body.payload.template;
+  assert.equal(template.name, "appointment_reminder");
+  assert.equal(template.language.code, "en_US");
+  assert.equal("namespace" in template, false);
+  assert.deepEqual(template.to_and_components[0].to, ["919876543210"]);
+  assert.deepEqual(template.to_and_components[0].components, {
+    body_1: {type: "text", value: "Asha"},
+    body_2: {type: "text", value: "City Clinic"},
+    body_3: {type: "text", value: "Line one Line two end"},
+  });
+});
+
+test("MSG91 refuses app push jobs", async () => {
+  await assert.rejects(
+    sendWithMsg91({channel: "push", recipient: "uid", patientName: "A", clinicName: "C", message: "m"}, config),
+    (error: unknown) => error instanceof ProviderError && !error.retryable,
+  );
+});
