@@ -265,7 +265,8 @@ void main() {
       }),
     );
     await tester.pumpAndSettle();
-    expect(find.text('On the Free plan'), findsOneWidget);
+    expect(find.text('YOUR PLAN'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget, reason: 'Free is in effect');
     expect(
       find.textContaining(
         '100 records a month · Doctors: 1 · Staff accounts: 2',
@@ -361,7 +362,8 @@ void main() {
       ),
     ]);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Clinic:'), findsOneWidget);
+    expect(find.text('Clinic'), findsOneWidget, reason: 'the Your plan card');
+    expect(find.textContaining('Renews on'), findsOneWidget);
     expect(
       find.text("Plan changes aren't available in this app."),
       findsOneWidget,
@@ -408,5 +410,44 @@ void main() {
       'current_end': 1000,
     });
     expect(past.active, isFalse);
+  });
+
+  testWidgets('a completed plan shows as current, ending, with Renew', (
+    tester,
+  ) async {
+    final repo = _Repo((input) async => {});
+    await tester.pumpWidget(
+      _wrap(
+        ClinicPlanSection(
+          purchasesAllowed: true,
+          clinicId: 'c1',
+          repository: repo,
+        ),
+      ),
+    );
+    final end = DateTime.now().add(const Duration(days: 20));
+    repo.sub.add(
+      ClinicSubscription.fromMap({
+        'status': 'completed',
+        'plan_code': 'test_monthly',
+        'plan_name': 'Test',
+        'current_end': end.millisecondsSinceEpoch ~/ 1000,
+      }),
+    );
+    repo.planList.add(const [
+      BillingPlan(code: 'free', name: 'Free', amountPaise: 0, interval: ''),
+      BillingPlan(
+        code: 'test_monthly',
+        name: 'Test',
+        amountPaise: 100,
+        interval: 'monthly',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Ending'), findsOneWidget);
+    expect(find.textContaining('Access until'), findsOneWidget);
+    expect(find.text('Current plan'), findsOneWidget, reason: 'the Test card');
+    expect(find.text('Renew'), findsOneWidget);
+    expect(find.text('Cancel plan'), findsNothing);
   });
 }

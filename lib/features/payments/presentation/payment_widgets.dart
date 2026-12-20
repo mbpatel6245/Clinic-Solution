@@ -348,34 +348,59 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
 
   late final Stream<int> _usage = _repo.usage();
   late final Stream<List<PlanPayment>> _payments = _repo.planPayments();
-  String _interval = 'monthly';
+  String? _interval;
 
   bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) {
     final paidActive = sub?.active == true;
     if (plan.isFree) return !paidActive;
-    return paidActive && sub!.planCode == plan.code && !sub.endsAtCycleEnd;
+    return paidActive && sub!.planCode == plan.code;
   }
 
-  String _stateLine(ClinicSubscription? sub, List<BillingPlan> plans) {
+  /// The status pill on the "Your plan" card.
+  (String, AppStatusTone)? _status(
+    ClinicSubscription? sub,
+    BillingPlan? current,
+  ) {
+    if (sub != null && sub.awaitingCheckout) {
+      return (_t('statusAwaitingPayment'), AppStatusTone.info);
+    }
+    if (sub != null && sub.active) {
+      if (sub.status == 'pending') {
+        return (_t('statusPaymentDue'), AppStatusTone.warning);
+      }
+      if (sub.endsAtCycleEnd) {
+        return (_t('statusEnding'), AppStatusTone.warning);
+      }
+      return (_t('statusActive'), AppStatusTone.positive);
+    }
+    if (current != null) return (_t('statusActive'), AppStatusTone.positive);
+    return null;
+  }
+
+  /// The line under the plan name: when it renews or ends, or what to do.
+  String _detail(
+    ClinicSubscription? sub,
+    BillingPlan? current,
+    List<BillingPlan> plans,
+  ) {
     final until = sub?.currentEnd == null
         ? ''
         : DateFormat.yMMMd().format(sub!.currentEnd!);
-    if (sub == null || (!sub.active && !sub.awaitingCheckout)) {
-      if (plans.any((p) => p.isFree)) return _t('onFreePlan');
-      return sub == null || sub.status.isEmpty
-          ? _t('noPlan')
-          : '${sub.planName}: ${_t('planEnded')}';
-    }
-    if (sub.awaitingCheckout) {
+    if (sub != null && sub.awaitingCheckout) {
       return '${sub.planName}: ${_t('checkoutPending')}';
     }
-    if (sub.endsAtCycleEnd) return '${sub.planName}: ${_t('endsOn')} $until';
-    if (sub.status == 'pending') {
-      return '${sub.planName}: ${_t('renewalFailed')}';
+    if (sub != null && sub.active) {
+      if (sub.status == 'pending') return _t('renewalFailed');
+      if (until.isEmpty) return '';
+      final line = sub.endsAtCycleEnd
+          ? '${_t('accessUntil')} $until'
+          : '${_t('renewsOn')} $until';
+      return line[0].toUpperCase() + line.substring(1);
     }
-    return until.isEmpty
-        ? '${sub.planName}: ${_t('planActive')}'
-        : '${sub.planName}: ${_t('renewsOn')} $until';
+    if (sub != null && sub.status.isNotEmpty && sub.planName.isNotEmpty) {
+      return '${sub.planName}: ${_t('planEnded')}';
+    }
+    return '';
   }
 
   @override
@@ -393,15 +418,18 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         final hasMonthly = plans.any(
           (p) => !p.isFree && p.interval != 'yearly',
         );
+        final current = plans.where((p) => _isCurrent(p, sub)).firstOrNull;
         final interval = hasYearly && hasMonthly
-            ? _interval
+            ? (_interval ??
+                  (current != null && !current.isFree
+                      ? current.interval
+                      : 'monthly'))
             : (hasYearly ? 'yearly' : 'monthly');
         final shown = [
           for (final p in plans)
             if (p.isFree || (p.interval == 'yearly') == (interval == 'yearly'))
               p,
         ];
-        final current = plans.where((p) => _isCurrent(p, sub)).firstOrNull;
         final recordLimit = current?.limits['clinical_records_per_month'];
         final theme = Theme.of(context);
         final canBuy = widget.purchasesAllowed ?? inAppPlanPurchasesAllowed;
@@ -410,27 +438,42 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(_stateLine(sub, plans), style: theme.textTheme.titleMedium),
-              if (sub != null && sub.active && !sub.endsAtCycleEnd)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: _busy ? null : _cancel,
-                    child: Text(_t('cancelPlan')),
-                  ),
-                ),
-              if (canBuy &&
-                  sub != null &&
-                  sub.awaitingCheckout &&
-                  sub.checkoutUrl.isNotEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () =>
-                        openPaymentPage(sub.checkoutUrl, opener: widget.opener),
-                    child: Text(_t('openCheckout')),
-                  ),
-                ),
+              _CurrentPlanCard(
+                name:
+                    current?.name ??
+                    (sub != null && sub.planName.isNotEmpty
+                        ? sub.planName
+                        : _t('noPlan')),
+                // Store builds never show prices (Apple 3.1.1, Play Payments).
+                price: !canBuy
+                    ? ''
+                    : current != null
+                    ? _price(current)
+                    : (sub != null && sub.amountPaise > 0
+                          ? formatPaise(sub.amountPaise)
+                          : ''),
+                status: _status(sub, current),
+                detail: _detail(sub, current, plans),
+                t: _t,
+                actions: [
+                  if (sub != null && sub.active && !sub.endsAtCycleEnd)
+                    TextButton(
+                      onPressed: _busy ? null : _cancel,
+                      child: Text(_t('cancelPlan')),
+                    ),
+                  if (canBuy &&
+                      sub != null &&
+                      sub.awaitingCheckout &&
+                      sub.checkoutUrl.isNotEmpty)
+                    FilledButton(
+                      onPressed: () => openPaymentPage(
+                        sub.checkoutUrl,
+                        opener: widget.opener,
+                      ),
+                      child: Text(_t('openCheckout')),
+                    ),
+                ],
+              ),
               if (recordLimit != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 StreamBuilder<int>(
@@ -492,8 +535,17 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                             : null,
                         current: _isCurrent(plan, sub),
                         currentLabel: _t('currentPlan'),
-                        action: plan.isFree || _isCurrent(plan, sub)
+                        action: plan.isFree
                             ? null
+                            : _isCurrent(plan, sub)
+                            ? (sub!.endsAtCycleEnd
+                                  ? FilledButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _choose(plan),
+                                      child: Text(_t('renewPlan')),
+                                    )
+                                  : null)
                             : FilledButton(
                                 onPressed: _busy || !canChoose
                                     ? null
@@ -796,10 +848,14 @@ class _PlanReviewDialog extends StatelessWidget {
   }
 }
 
-BoxDecoration _panel({Color color = AppColors.surface}) => BoxDecoration(
+BoxDecoration _panel({
+  Color color = AppColors.surface,
+  Color border = AppColors.line,
+  double width = 1,
+}) => BoxDecoration(
   color: color,
   borderRadius: BorderRadius.circular(AppRadius.lg),
-  border: Border.all(color: AppColors.line),
+  border: Border.all(color: border, width: width),
 );
 
 /// Figma 24: "This month's clinical records" with a slim progress bar.
@@ -875,6 +931,70 @@ class _UsageCard extends StatelessWidget {
   }
 }
 
+/// "Your plan": which plan the clinic is on, its state and what happens next.
+class _CurrentPlanCard extends StatelessWidget {
+  const _CurrentPlanCard({
+    required this.name,
+    required this.price,
+    required this.status,
+    required this.detail,
+    required this.actions,
+    required this.t,
+  });
+  final String name, price, detail;
+  final (String, AppStatusTone)? status;
+  final List<Widget> actions;
+  final String Function(String) t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: _panel(border: AppColors.primary),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t('yourPlan').toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.inkMuted,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                name,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (status != null) AppStatusPill(status!.$1, tone: status!.$2),
+            ],
+          ),
+          if (price.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(price, style: theme.textTheme.titleMedium),
+          ],
+          if (detail.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(detail, style: theme.textTheme.bodyMedium),
+          ],
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(spacing: AppSpacing.sm, children: actions),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// One plan as a Figma pricing card.
 class _PlanCard extends StatelessWidget {
   const _PlanCard({
@@ -899,10 +1019,21 @@ class _PlanCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: _panel(color: current ? AppColors.soft : AppColors.surface),
+      decoration: _panel(
+        color: current ? AppColors.soft : AppColors.surface,
+        border: current ? AppColors.primary : AppColors.line,
+        width: current ? 2 : 1,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (current) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppStatusPill(currentLabel),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
           Text(
             plan?.name ?? name ?? '',
             style: theme.textTheme.titleMedium?.copyWith(
@@ -926,10 +1057,7 @@ class _PlanCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(details, style: theme.textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
-          if (current)
-            OutlinedButton(onPressed: null, child: Text(currentLabel))
-          else
-            ?action,
+          ?action,
         ],
       ),
     );

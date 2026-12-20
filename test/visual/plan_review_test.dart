@@ -43,11 +43,12 @@ final _plans = plansFrom({
 });
 
 class _Repo extends PaymentsRepository {
-  _Repo() : super('c', command: (_) async => const {});
+  _Repo([this.sub]) : super('c', command: (_) async => const {});
+  final ClinicSubscription? sub;
   @override
   Stream<List<BillingPlan>> plans() => Stream.value(_plans);
   @override
-  Stream<ClinicSubscription?> subscription() => Stream.value(null);
+  Stream<ClinicSubscription?> subscription() => Stream.value(sub);
   @override
   Stream<int> usage([DateTime? now]) => Stream.value(63);
   @override
@@ -80,6 +81,41 @@ void main() {
         ),
         width: width,
         height: width > 500 ? 1300 : 2600,
+      );
+    }
+  });
+
+  testWidgets('24 plan in effect, active and ending', (tester) async {
+    if (!figmaReview) return;
+    await loadReviewFonts(tester);
+    for (final (name, status) in [
+      ('active', 'active'),
+      ('ending', 'completed'),
+    ]) {
+      final sub = ClinicSubscription.fromMap({
+        'status': status,
+        'plan_code': 'solo_monthly',
+        'plan_name': 'Solo',
+        'amount_paise': 149900,
+        'current_end': DateTime(2027, 1, 18).millisecondsSinceEpoch ~/ 1000,
+      });
+      await captureScreen(
+        tester,
+        '24-plan-$name-1512',
+        reviewApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ClinicPlanSection(
+                clinicId: 'c',
+                repository: _Repo(sub),
+                purchasesAllowed: true,
+              ),
+            ),
+          ),
+        ),
+        width: 1512,
+        height: 900,
       );
     }
   });
