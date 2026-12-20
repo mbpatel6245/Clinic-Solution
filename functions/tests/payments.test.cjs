@@ -12,7 +12,10 @@ const api={
   cancelPaymentLink:async id=>{calls.push(['cancelLink',id]);},
   createSubscription:async b=>{calls.push(['sub',b]);n++;return{id:`sub_${n}`,short_url:`https://rzp.io/s/${n}`,status:'created'};},
   cancelSubscription:async(id,end)=>{calls.push(['cancelSub',id,end]);return{status:'active'};},
+  fetchSubscription:async id=>{calls.push(['fetchSub',id]);return remote[id]??{id:'sub_other',status:'active'};},
+  subscriptionInvoices:async id=>{calls.push(['invoices',id]);return remoteInvoices[id]??[];},
 };
+const remote={},remoteInvoices={};
 const run=createPaymentHandler(db,()=>api);
 const events=createRazorpayEventHandler(db);
 const as=uid=>data=>run({auth:{uid},data:{clinicId:'c1',...data}});
@@ -84,4 +87,34 @@ test('only admins start a plan; webhook events move it forward in order',async()
   await assert.rejects(as('admin')({action:'startSubscription',planCode:'clinic'}),e=>e.code==='failed-precondition');
   assert.equal((await as('admin')({action:'cancelSubscription'})).status,'cancelRequested');
   assert.deepEqual(calls.at(-1),['cancelSub',s.subscriptionId,true]);
+});
+
+test('sync reads a missed payment from Razorpay without a webhook',async()=>{
+  await db.doc('clinics/c2').set({name:'Sync Clinic',record_quota_blocked_month:202612});
+  await db.doc('users/admin2').set({role:'clinic_admin',status:'approved',clinic_ids:['c2'],clinic_roles:{c2:'clinic_admin'}});
+  await db.doc('users/recep2').set({role:'receptionist',status:'approved',clinic_ids:['c2'],clinic_roles:{c2:'receptionist'}});
+  const as2=uid=>data=>run({auth:{uid},data:{clinicId:'c2',...data}});
+  assert.equal((await as2('admin2')({action:'syncSubscription'})).status,'none');
+  await db.doc('clinics/c2/billing/subscription').set({subscription_id:'sub_sync',plan_code:'clinic',status:'created',last_event_at:0});
+  await assert.rejects(as2('recep2')({action:'syncSubscription'}),e=>e.code==='permission-denied');
+  remote.sub_sync={id:'sub_sync',status:'active',current_start:1000,current_end:2000};
+  remoteInvoices.sub_sync=[
+    {id:'inv_a',status:'paid',subscription_id:'sub_sync',payment_id:'pay_sync1',amount_paid:100,paid_at:1000},
+    {id:'inv_b',status:'issued',subscription_id:'sub_sync',payment_id:null,amount_paid:0},
+    {id:'inv_c',status:'paid',subscription_id:'sub_elsewhere',payment_id:'pay_bad',amount_paid:100},
+  ];
+  assert.equal((await as2('admin2')({action:'syncSubscription'})).status,'active');
+  const saved=(await db.doc('clinics/c2/billing/subscription').get()).data();
+  assert.equal(saved.status,'active');assert.equal(saved.current_end,2000);
+  assert.equal((await db.doc('clinics/c2').get()).data().record_quota_blocked_month,undefined);
+  const paid=await db.collection('clinics/c2/billing_payments').get();
+  assert.deepEqual(paid.docs.map(d=>d.id),['pay_sync1']);
+  assert.equal(paid.docs[0].data().amount_paise,100);
+  // Running it again records nothing twice.
+  await as2('admin2')({action:'syncSubscription'});
+  assert.equal((await db.collection('clinics/c2/billing_payments').get()).size,1);
+  // A mismatched subscription from the provider changes nothing.
+  remote.sub_sync={id:'sub_other',status:'cancelled'};
+  await as2('admin2')({action:'syncSubscription'});
+  assert.equal((await db.doc('clinics/c2/billing/subscription').get()).data().status,'active');
 });

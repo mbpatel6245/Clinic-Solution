@@ -61,6 +61,7 @@ final GoRouter router = GoRouter(
         state.matchedLocation == '/privacy' ||
         state.matchedLocation == '/terms' ||
         state.matchedLocation == '/refunds' ||
+        state.matchedLocation == '/delete-account' ||
         state.matchedLocation == '/contact' ||
         state.matchedLocation == '/about' ||
         state.matchedLocation.startsWith('/c/');
@@ -126,6 +127,11 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/refunds',
       pageBuilder: (context, state) => _page(state, const RefundScreen()),
+    ),
+    GoRoute(
+      path: '/delete-account',
+      pageBuilder: (context, state) =>
+          _page(state, const DeleteAccountInfoScreen()),
     ),
     GoRoute(
       path: '/account-security',

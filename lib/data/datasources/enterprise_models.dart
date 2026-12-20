@@ -30,6 +30,8 @@ class ClinicProfile {
     this.clinicalV3 = false,
     this.clinicalArtifactsV1 = false,
     this.shareClinicalArtifactsWithPatients = false,
+    this.parentClinicId = '',
+    this.parentClinicName = '',
   });
 
   final String id;
@@ -49,6 +51,12 @@ class ClinicProfile {
   final bool clinicalV3;
   final bool clinicalArtifactsV1;
   final bool shareClinicalArtifactsWithPatients;
+
+  /// Set on a branch: the main clinic whose plan it shares. Only the server
+  /// (branchCommand) writes it.
+  final String parentClinicId;
+  final String parentClinicName;
+  bool get isBranch => parentClinicId.isNotEmpty;
 
   bool isOpenAt(DateTime value) {
     if (!active || !workingDays.contains(value.weekday)) return false;
@@ -100,6 +108,8 @@ class ClinicProfile {
           .toSet(),
       sharePrescriptionsWithPatients:
           data['share_prescriptions_with_patients'] == true,
+      parentClinicId: data['parent_clinic_id']?.toString() ?? '',
+      parentClinicName: data['parent_clinic_name']?.toString() ?? '',
     );
   }
 
@@ -157,6 +167,8 @@ class ClinicProfile {
         this.shareClinicalArtifactsWithPatients,
     sharePrescriptionsWithPatients:
         sharePrescriptionsWithPatients ?? this.sharePrescriptionsWithPatients,
+    parentClinicId: parentClinicId,
+    parentClinicName: parentClinicName,
   );
 }
 

@@ -13,6 +13,7 @@ import '../data/datasources/enterprise_models.dart';
 import '../data/datasources/user_model.dart';
 import '../data/datasources/workflow_models.dart';
 import '../data/datasources/prescription_print_settings.dart';
+import '../features/referrals/domain/referral_letter.dart';
 import '../data/datasources/patient_intake.dart';
 import 'auth_services.dart';
 import 'pending_write_tracker.dart';
@@ -1040,6 +1041,64 @@ class FirebaseFireStore with ChangeNotifier {
     });
   }
 
+  /// Referral letters for one patient, newest first.
+  Stream<List<ReferralLetter>> streamReferrals(String patientId) {
+    if (patientId.isEmpty) return Stream.value(const []);
+    return _collection('referrals')
+        .where('patient_id', isEqualTo: patientId)
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.docs
+                  .map((doc) => ReferralLetter.fromMap(doc.data(), doc.id))
+                  .toList()
+                ..sort(
+                  (a, b) => (b.createdAt ?? DateTime(2100)).compareTo(
+                    a.createdAt ?? DateTime(2100),
+                  ),
+                ),
+        );
+  }
+
+  /// Issues a referral letter written by the signed-in doctor.
+  Future<String> createReferral(ReferralLetter letter) async {
+    final actor = _authService.currentUser?.uid;
+    if (actor == null || actor != letter.authorId) {
+      throw const PatientEntryException('clinicChanged');
+    }
+    final reference = _collection('referrals').doc();
+    await _queueWrite(
+      reference.set({
+        ...letter.toCreateMap(),
+        'created_at': FieldValue.serverTimestamp(),
+      }),
+    );
+    return reference.id;
+  }
+
+  /// Withdraws a letter the signed-in doctor wrote. Letters are kept, not
+  /// deleted, so the clinic can still see what was sent.
+  Future<void> withdrawReferral(String id) => _queueWrite(
+    _collection('referrals').doc(id).update({
+      'status': 'withdrawn',
+      'withdrawn_at': FieldValue.serverTimestamp(),
+    }),
+  );
+
+  /// Calls a checked-in patient's token on the waiting-room screen. Only the
+  /// call time and caller change; rules refuse anything else.
+  Future<void> callAppointmentToken(String id) async {
+    final actor = _authService.currentUser?.uid;
+    if (actor == null) throw const PatientEntryException('clinicChanged');
+    await _queueWrite(
+      _collection(pathAppointments).doc(id).update({
+        'called_at': FieldValue.serverTimestamp(),
+        'called_by': actor,
+        'updated_at': FieldValue.serverTimestamp(),
+      }),
+    );
+  }
+
   Future<void> recordAppointmentNoShow(String id, String reason) async {
     final clinicId = _activeClinicId, actor = _authService.currentUser?.uid;
     if (actor == null || reason.trim().length < 5 || reason.length > 500) {
@@ -1270,8 +1329,7 @@ class FirebaseFireStore with ChangeNotifier {
             'approval_status': 'processing',
             'approval_error': FieldValue.delete(),
             'approval_requested_at': FieldValue.serverTimestamp(),
-            'approval_requested_by':
-                ClinicAuth.instance.currentUser?.uid ?? '',
+            'approval_requested_by': ClinicAuth.instance.currentUser?.uid ?? '',
           }),
     );
   }

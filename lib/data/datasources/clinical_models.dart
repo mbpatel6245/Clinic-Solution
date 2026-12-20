@@ -365,6 +365,7 @@ class AppointmentModel {
     this.durationMinutes = 15,
     this.arrivalAt,
     this.arrivalBy = '',
+    this.calledAt,
   });
 
   final String id;
@@ -389,6 +390,9 @@ class AppointmentModel {
   final int durationMinutes;
   final DateTime? arrivalAt;
   final String arrivalBy;
+
+  /// When staff last called this patient on the waiting-room token screen.
+  final DateTime? calledAt;
 
   factory AppointmentModel.fromMap(Map<String, dynamic> data, String id) {
     return AppointmentModel(
@@ -420,6 +424,7 @@ class AppointmentModel {
       durationMinutes: int.tryParse('${data['duration_minutes']}') ?? 15,
       arrivalAt: _dateTimeFrom(data['arrival_at']),
       arrivalBy: data['arrival_by']?.toString() ?? '',
+      calledAt: _dateTimeFrom(data['called_at']),
     );
   }
 
@@ -480,6 +485,7 @@ class AppointmentModel {
     durationMinutes: durationMinutes,
     arrivalAt: arrivalAt,
     arrivalBy: arrivalBy,
+    calledAt: calledAt,
   );
 }
 

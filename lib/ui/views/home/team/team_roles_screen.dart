@@ -1079,9 +1079,17 @@ class _ClinicSwitcherCard extends StatelessWidget {
                             ),
                           ),
                           if (clinic.code.isNotEmpty ||
-                              clinic.address.isNotEmpty)
+                              clinic.address.isNotEmpty ||
+                              clinic.isBranch)
                             Text(
                               [
+                                if (clinic.isBranch)
+                                  context
+                                      .tr('branches', 'branchOfShort')
+                                      .replaceAll(
+                                        '{main}',
+                                        clinic.parentClinicName,
+                                      ),
                                 if (clinic.code.isNotEmpty)
                                   clinic.code.toUpperCase(),
                                 if (clinic.address.isNotEmpty) clinic.address,

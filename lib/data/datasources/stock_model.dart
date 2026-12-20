@@ -24,62 +24,63 @@ class StockModel {
   String? rateOfPurchase;
   String? mrp;
 
-  StockModel(
-      {this.typeOfStock,
-      this.billNumber,
-      this.shortName,
-      this.manufacturerName,
-      this.expiryDate,
-      this.minimumAvailability,
-      this.maximumAvailability,
-      this.nearestDurationDay,
-      this.brandName,
-      this.purchasingPerson,
-      this.containsMedicine,
-      this.dateOfPurchase,
-      this.quantityMedicine,
-      this.quantityTablets,
-      this.quantityBox,
-      this.posContentName,
-      this.posContentSize,
-      this.formType,
-      this.colorOfContent,
-      this.visibility,
-      this.rateOfPurchase,
-      this.mrp});
+  StockModel({
+    this.typeOfStock,
+    this.billNumber,
+    this.shortName,
+    this.manufacturerName,
+    this.expiryDate,
+    this.minimumAvailability,
+    this.maximumAvailability,
+    this.nearestDurationDay,
+    this.brandName,
+    this.purchasingPerson,
+    this.containsMedicine,
+    this.dateOfPurchase,
+    this.quantityMedicine,
+    this.quantityTablets,
+    this.quantityBox,
+    this.posContentName,
+    this.posContentSize,
+    this.formType,
+    this.colorOfContent,
+    this.visibility,
+    this.rateOfPurchase,
+    this.mrp,
+  });
 
   factory StockModel.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> snapshot,
-    [Object? options]
-  ) {
+    DocumentSnapshot<Map<String, dynamic>> snapshot, [
+    Object? options,
+  ]) {
     final data = snapshot.data();
     return StockModel(
-        typeOfStock: data?['type_of_stock'],
-        billNumber: data?['bill_number'],
-        shortName: data?['short_name'],
-        manufacturerName: data?['manufacturer_name'],
-        expiryDate: data?['expiry_date'],
-        minimumAvailability: data?['minimum_availability'],
-        maximumAvailability: data?['maximum_availability'],
-        nearestDurationDay: data?['nearest_duration_day'],
-        brandName: data?['brand_name'],
-        purchasingPerson: data?['purchasing_person'],
-        containsMedicine: data?['contains_medicine'],
-        dateOfPurchase: data?['date_of_purchase'],
-        quantityMedicine: data?['quantity_medicine'],
-        quantityTablets: data?['quantity_tablets'],
-        quantityBox: data?['quantity_box'],
-        posContentName: data?['pos_content_name'] is Iterable
-            ? List.from(data?['pos_content_name'])
-            : null,
-        posContentSize: data?['pos_content_size'] is Iterable
-            ? List.from(data?['pos_content_size'])
-            : null,
-        formType: data?['form_type'],
-        colorOfContent: data?['color_of_content'],
-        visibility: data?['visibility'],
-        rateOfPurchase: data?['rate_of_purchase'],
-        mrp: data?['mrp']
+      typeOfStock: data?['type_of_stock'],
+      billNumber: data?['bill_number'],
+      shortName: data?['short_name'],
+      manufacturerName: data?['manufacturer_name'],
+      expiryDate: data?['expiry_date'],
+      minimumAvailability: data?['minimum_availability'],
+      maximumAvailability: data?['maximum_availability'],
+      nearestDurationDay: data?['nearest_duration_day'],
+      brandName: data?['brand_name'],
+      purchasingPerson: data?['purchasing_person'],
+      containsMedicine: data?['contains_medicine'],
+      dateOfPurchase: data?['date_of_purchase'],
+      quantityMedicine: data?['quantity_medicine'],
+      quantityTablets: data?['quantity_tablets'],
+      quantityBox: data?['quantity_box'],
+      posContentName: data?['pos_content_name'] is Iterable
+          ? List.from(data?['pos_content_name'])
+          : null,
+      posContentSize: data?['pos_content_size'] is Iterable
+          ? List.from(data?['pos_content_size'])
+          : null,
+      formType: data?['form_type'],
+      colorOfContent: data?['color_of_content'],
+      visibility: data?['visibility'],
+      rateOfPurchase: data?['rate_of_purchase'],
+      mrp: data?['mrp'],
     );
   }
 
@@ -108,8 +109,8 @@ class StockModel {
       if (formType != null) 'form_type': formType,
       if (colorOfContent != null) 'color_of_content': colorOfContent,
       if (visibility != null) 'visibility': visibility,
-      if (rateOfPurchase != null) 'rate_of_purchase' : rateOfPurchase,
-      if (mrp != null) 'mrp' : mrp
+      if (rateOfPurchase != null) 'rate_of_purchase': rateOfPurchase,
+      if (mrp != null) 'mrp': mrp,
     };
   }
 }

@@ -12,6 +12,7 @@ import '../../../data/datasources/enterprise_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/payments_repository.dart';
+import '../../../core/platform/store_policy.dart';
 import 'razorpay_checkout.dart';
 
 String paymentText(BuildContext context, String key) =>
@@ -198,8 +199,13 @@ class ClinicPlanSection extends StatefulWidget {
     this.repository,
     this.opener,
     this.checkout,
+    this.purchasesAllowed,
   });
   final String clinicId;
+
+  /// Store builds hide plan purchases; see [inAppPlanPurchasesAllowed].
+  /// Tests pass a value.
+  final bool? purchasesAllowed;
   final PaymentsRepository? repository;
   final UrlOpener? opener;
 
@@ -216,6 +222,21 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
   late final Stream<List<BillingPlan>> _plans = _repo.plans();
   bool _busy = false;
   String _message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _syncQuietly();
+  }
+
+  /// Best effort: only admins may sync, and Billing works without it.
+  Future<void> _syncQuietly() async {
+    try {
+      await _repo.syncPlan();
+    } on PaymentFailure {
+      // Not an admin, payments off, or offline: the stored state stays.
+    }
+  }
 
   String _t(String key) => paymentText(context, key);
 
@@ -263,6 +284,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         ),
       );
       if (outcome != CheckoutOutcome.unsupported) {
+        if (outcome == CheckoutOutcome.paid) await _syncQuietly();
         if (mounted) {
           setState(
             () => _message = switch (outcome) {
@@ -309,6 +331,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
       ('clinical_records_per_month', 'recordsPerMonth'),
       ('doctors', 'doctorSeats'),
       ('staff', 'staffSeats'),
+      ('locations', 'locationSeats'),
     ])
       if (p.limits[key] != null)
         _t(label).replaceAll('{count}', '${p.limits[key]}'),
@@ -381,6 +404,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         final current = plans.where((p) => _isCurrent(p, sub)).firstOrNull;
         final recordLimit = current?.limits['clinical_records_per_month'];
         final theme = Theme.of(context);
+        final canBuy = widget.purchasesAllowed ?? inAppPlanPurchasesAllowed;
         return AppSection(
           title: _t('planTitle'),
           child: Column(
@@ -395,7 +419,8 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                     child: Text(_t('cancelPlan')),
                   ),
                 ),
-              if (sub != null &&
+              if (canBuy &&
+                  sub != null &&
                   sub.awaitingCheckout &&
                   sub.checkoutUrl.isNotEmpty)
                 Align(
@@ -413,12 +438,18 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                   builder: (context, snap) => _UsageCard(
                     used: snap.data ?? 0,
                     limit: recordLimit,
+                    canBuy: canBuy,
                     t: _t,
                   ),
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
-              if (plans.isEmpty)
+              if (!canBuy)
+                Text(
+                  _t('plansManagedOutsideApp'),
+                  style: theme.textTheme.bodyMedium,
+                )
+              else if (plans.isEmpty)
                 Text(_t('noPlansYet'))
               else ...[
                 if (hasYearly && hasMonthly)
@@ -773,8 +804,14 @@ BoxDecoration _panel({Color color = AppColors.surface}) => BoxDecoration(
 
 /// Figma 24: "This month's clinical records" with a slim progress bar.
 class _UsageCard extends StatelessWidget {
-  const _UsageCard({required this.used, required this.limit, required this.t});
+  const _UsageCard({
+    required this.used,
+    required this.limit,
+    required this.canBuy,
+    required this.t,
+  });
   final int used, limit;
+  final bool canBuy;
   final String Function(String) t;
 
   @override
@@ -827,7 +864,9 @@ class _UsageCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            reached ? t('limitReachedBody') : t('usageNote'),
+            reached
+                ? t(canBuy ? 'limitReachedBody' : 'limitReachedRenews')
+                : t('usageNote'),
             style: theme.textTheme.bodySmall,
           ),
         ],
