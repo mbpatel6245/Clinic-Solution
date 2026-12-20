@@ -23,9 +23,13 @@ import '../views/home/home_screen.dart';
 import '../views/login/login_screen.dart';
 import '../views/register/register_screen.dart';
 import 'initial_location.dart';
+import 'page_titles.dart';
 
 NoTransitionPage<void> _page(GoRouterState state, Widget child) {
-  return NoTransitionPage<void>(key: state.pageKey, child: child);
+  return NoTransitionPage<void>(
+    key: state.pageKey,
+    child: PageMetaScope(location: state.uri.path, child: child),
+  );
 }
 
 final _knownTopLevel = <String>{

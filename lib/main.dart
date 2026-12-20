@@ -146,6 +146,9 @@ class _BootstrapScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      // Null keeps the page's own <title> on the web while the app starts
+      // (MaterialApp's default '' would blank it for search engines).
+      title: null,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: Scaffold(
@@ -190,7 +193,8 @@ class MyApp extends StatelessWidget {
     );
 
     return MaterialApp.router(
-      title: ClinicBrand.name,
+      // On the web each page sets its own title (PageMetaScope).
+      title: kIsWeb ? null : ClinicBrand.name,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: PushNotifications.instance.messengerKey,
       builder: (context, child) =>

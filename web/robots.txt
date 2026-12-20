@@ -1,0 +1,16 @@
+# https://uvilo.in/robots.txt
+# Public pages are open to every search engine. Signed-in app screens are
+# also marked noindex in the page itself; the paths below are never useful
+# in search results. App code (JavaScript, canvaskit, assets) stays open so
+# search engines can render the public pages.
+User-agent: *
+Allow: /
+Disallow: /home
+Disallow: /account-security
+Disallow: /auth-action
+Disallow: /invite
+Disallow: /session-expired
+Disallow: /staff
+Disallow: /forgot
+
+Sitemap: https://uvilo.in/sitemap.xml

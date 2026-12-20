@@ -5,15 +5,34 @@
   AddType application/vnd.android.package-archive .apk
 </IfModule>
 
+<IfModule mod_mime.c>
+  AddType image/webp .webp
+  AddType image/avif .avif
+  AddType font/woff2 .woff2
+  AddType application/xml .xml
+  AddType application/manifest+json .webmanifest
+  AddCharset utf-8 .html .css .js .mjs .json .xml .txt .svg
+</IfModule>
+
+# Compress text files. Brotli where the server has it, gzip otherwise.
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/manifest+json application/xml text/xml application/wasm image/svg+xml font/otf font/ttf
+</IfModule>
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/wasm image/svg+xml
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/manifest+json application/xml text/xml application/wasm image/svg+xml font/otf font/ttf
 </IfModule>
 
 <IfModule mod_expires.c>
   ExpiresActive On
-  ExpiresByType image/png "access plus 1 day"
-  ExpiresByType image/svg+xml "access plus 1 day"
-  ExpiresByType font/woff2 "access plus 7 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/avif "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 7 days"
+  ExpiresByType image/x-icon "access plus 30 days"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType font/otf "access plus 30 days"
+  ExpiresByType font/ttf "access plus 30 days"
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -25,9 +44,18 @@
     Header set Content-Disposition attachment
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "^(index\.html|deployment\.txt)$">
+  <FilesMatch "^(index|app|clinic|about|contact|find|privacy|terms|refunds|delete-account)\.html$|^deployment\.txt$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
+  <FilesMatch "^(robots\.txt|sitemap\.xml)$">
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+  # Installers, build stamps and source maps stay out of search results.
+  <FilesMatch "\.(apk|zip|gz|map)$|^deployment\.txt$|^version\.json$">
+    Header set X-Robots-Tag "noindex"
+  </FilesMatch>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
 <IfModule mod_rewrite.c>
@@ -47,9 +75,28 @@
   RewriteCond %{HTTP_HOST} ^uvilo\.in(:80)?$ [NC]
   RewriteRule ^ https://uvilo.in%{REQUEST_URI} [R=301,L,NE]
 
+  # One address per page for search engines: a trailing slash is dropped and
+  # the generated page files (privacy.html, app.html, ...) are never addressed
+  # directly. /index.html is left alone: the offline service worker fetches
+  # it, and its canonical link already points at /.
+  RewriteCond %{THE_REQUEST} \s/+(about|contact|find|privacy|terms|refunds|delete-account|clinic|app)\.html[\s?] [NC]
+  RewriteRule ^([a-z-]+)\.html$ /$1 [R=301,L,NC]
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(.+)/$ /$1 [R=301,L,NE]
+
   # Missing installers or manifest give a real 404, not the homepage.
   RewriteRule ^downloads/ - [L]
+
+  # Public pages get their own title, description and canonical address
+  # (files written by tool/seo/build_pages.cjs during the deploy).
+  RewriteRule ^(about|contact|find|privacy|terms|refunds|delete-account)$ $1.html [L,NC]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^ index.html [L]
+  RewriteRule ^c/[^/]+$ clinic.html [L]
+
+  # Every other address is an app screen (sign in, the dashboard, ...):
+  # app.html is marked noindex so private screens never reach search results.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ app.html [L]
 </IfModule>
