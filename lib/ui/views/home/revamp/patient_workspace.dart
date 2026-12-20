@@ -17,6 +17,8 @@ import '../enterprise/enterprise_screens.dart';
 import '../new_prescription/tab_new_prescription.dart';
 import 'clinical_workspaces.dart';
 import 'prescription_preview.dart';
+import '../../../../features/ai/ai_access.dart';
+import '../../../../features/ai/decision_support_screen.dart';
 import '../../../../features/referrals/presentation/referral_letters_panel.dart';
 
 class PatientWorkspace extends StatefulWidget {
@@ -95,6 +97,7 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
         historyError: snapshot.hasError,
         canReadHistory: session.can(AppFeature.prescriptionList),
         onPreview: (visit) => showPrescriptionPreview(context, visit),
+        onDecisionSupport: _decisionSupport(session, snapshot.data),
         consultation: session.can(AppFeature.createPrescription)
             ? TabNewPrescription(
                 initialPatient: widget.patient,
@@ -133,6 +136,39 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
   }
 }
 
+extension on _PatientWorkspaceState {
+  /// Figma 26, for doctors in clinics that opted in to AI.
+  VoidCallback? _decisionSupport(
+    SessionController session,
+    List<PrescriptionModel>? history,
+  ) {
+    final prepare = defaultDecisionSupport(session);
+    if (prepare == null ||
+        history == null ||
+        !session.roles.contains(AppRole.doctor) ||
+        !session.can(AppFeature.prescriptionList)) {
+      return null;
+    }
+    return () => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DecisionSupportScreen(
+          patient: widget.patient,
+          visits: history
+              .where(
+                (v) =>
+                    widget.patient.id.isNotEmpty &&
+                    v.patient.id == widget.patient.id,
+              )
+              .toList(),
+          labs: context.read<FirebaseFireStore>().streamLabObservations(),
+          prepare: prepare,
+          clinician: session.displayName,
+        ),
+      ),
+    );
+  }
+}
+
 /// Shared live and visual-review presentation. Records are matched by patient
 /// identity only; a shared family phone/name must never merge clinical history.
 class PatientWorkspaceView extends StatefulWidget {
@@ -151,8 +187,12 @@ class PatientWorkspaceView extends StatefulWidget {
     this.embedded = false,
     this.onBack,
     this.onBook,
+    this.onDecisionSupport,
   });
   final PatientModel patient;
+
+  /// Opens AI decision support (Figma 26); null hides the entry.
+  final VoidCallback? onDecisionSupport;
   final List<PrescriptionModel> visits;
   final bool canReadHistory, historyLoading, historyError;
   final Widget? consultation, treatment, vaccinations, referrals;
@@ -205,6 +245,20 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
           else if (widget.historyError)
             AppSection(child: Text(l.text('loadError')))
           else if (analytics) ...[
+            if (widget.onDecisionSupport != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: AppSection(
+                  title: context.tr('aiSupport', 'entryTitle'),
+                  trailing: FilledButton.icon(
+                    key: const ValueKey('open-decision-support'),
+                    onPressed: widget.onDecisionSupport,
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: Text(context.tr('aiSupport', 'entryOpen')),
+                  ),
+                  child: Text(context.tr('aiSupport', 'entryText')),
+                ),
+              ),
             ClinicalRecordOverview(
               patient: patient,
               visits: visits,

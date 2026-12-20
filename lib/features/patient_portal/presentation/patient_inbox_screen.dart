@@ -530,6 +530,7 @@ class _ThreadPanel extends StatelessWidget {
                     key: ValueKey(c.patientId),
                     repository: repository,
                     patientId: c.patientId,
+                    patientName: title,
                     staff: true,
                     logisticsOnly: logisticsOnly,
                   ),

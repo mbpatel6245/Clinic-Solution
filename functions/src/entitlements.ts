@@ -2,6 +2,16 @@ import type {DocumentData} from "firebase-admin/firestore";
 
 const ACTIVE = ["authenticated", "active", "pending"];
 
+/**
+ * Whether a paid plan applies now. A subscription whose paid cycles are all
+ * used up (`completed`) still applies until the end of the period it paid for.
+ */
+export function planInEffect(subscription: DocumentData, nowMs: number = Date.now()): boolean {
+  const status = String(subscription.status ?? "");
+  if (ACTIVE.includes(status)) return true;
+  return status === "completed" && Number(subscription.current_end ?? 0) * 1000 > nowMs;
+}
+
 /** The plan code a clinic without a paid plan falls back to. */
 export const FREE_PLAN = "free";
 
@@ -9,9 +19,10 @@ export const FREE_PLAN = "free";
  * The plan that applies to a clinic: its active paid plan, otherwise the
  * Free plan when the platform offers one, otherwise none.
  */
-export function effectivePlan(billing: DocumentData | undefined, subscription: DocumentData | undefined): DocumentData | null {
+export function effectivePlan(billing: DocumentData | undefined, subscription: DocumentData | undefined,
+  nowMs: number = Date.now()): DocumentData | null {
   const plans = billing?.plans ?? {};
-  if (subscription && ACTIVE.includes(String(subscription.status ?? ""))) {
+  if (subscription && planInEffect(subscription, nowMs)) {
     const paid = plans[String(subscription.plan_code ?? "")];
     if (paid) return paid;
   }

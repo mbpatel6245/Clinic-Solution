@@ -111,21 +111,22 @@ Patients pay on Razorpay's hosted page (UPI, cards, net banking), so the same
 flow works on web, Android, iOS, Windows, macOS and Linux. Invoice totals and
 paid amounts are changed only by the verified webhook.
 
-## 5. AI drafts (optional)
+## 5. AI assistance (optional)
 
-AI only prepares drafts that a clinician ticks, reviews and signs.
+AI only prepares drafts that a clinician checks and signs. Full steps are in
+[docs/ai/vertex-ai-setup.md](../ai/vertex-ai-setup.md):
 
-1. Functions: set `CLINIC_AI_ENABLED=true`, `CLINIC_AI_MODEL=<Vertex model>`
-   (and optionally `CLINIC_AI_LOCATION`) in `functions/.env`, enable the
-   Vertex AI API, and deploy functions.
-2. Per clinic: set `ai_enabled: true` on `clinics/<id>`.
-3. App: build with `--dart-define=CLINIC_AI_ENABLED=true`. The "Fill from
-   report text" button appears in lab results on web (with the App Check site
-   key), Android, iOS and macOS. Windows and Linux have no App Check, so the
-   button stays hidden there.
-4. Plans: AI stays available to every clinic until you add
-   `enforce_plans: true` to `platform_settings/billing`. After that only
-   clinics whose active plan has `features.ai_drafts: true` can use it.
+1. Enable the Vertex AI API, give the functions' service account
+   `roles/aiplatform.user` and pick a Gemini Flash model.
+2. Register App Check for each app (web site key goes in the GitHub variable
+   `APP_CHECK_WEB_SITE_KEY`).
+3. Set `CLINIC_AI_ENABLED=true`, `CLINIC_AI_MODEL=<model>` and
+   `CLINIC_AI_LOCATION=asia-south1` in `functions/.env`, then
+   `firebase deploy --only functions:prepareClinicalAiDraft,functions:patientPortalCommand,firestore:rules`.
+4. Each clinic admin turns on **AI assistance for doctors** in Clinic profile.
+   No app rebuild flag is needed any more.
+5. Plans: with `enforce_plans: true` only plans with `features.ai_drafts`
+   can use AI.
 
 ## 6. Store listing, privacy and account deletion
 

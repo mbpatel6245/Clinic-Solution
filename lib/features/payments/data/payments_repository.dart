@@ -135,9 +135,17 @@ class ClinicSubscription {
   final DateTime? currentEnd;
   final bool cancelAtCycleEnd;
 
-  /// Paid up, or Razorpay is retrying a failed renewal.
+  /// Paid up, or Razorpay is retrying a failed renewal. A subscription whose
+  /// paid cycles are all used up (`completed`) stays in effect until the end
+  /// of the period it paid for.
   bool get active =>
-      const {'authenticated', 'active', 'pending'}.contains(status);
+      const {'authenticated', 'active', 'pending'}.contains(status) ||
+      (status == 'completed' &&
+          currentEnd != null &&
+          currentEnd!.isAfter(DateTime.now()));
+
+  /// The plan stops at the end of this period unless the clinic renews.
+  bool get endsAtCycleEnd => cancelAtCycleEnd || status == 'completed';
 
   /// Checkout opened but not finished yet.
   bool get awaitingCheckout => status == 'created';

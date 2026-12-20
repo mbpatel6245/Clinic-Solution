@@ -14,6 +14,8 @@ import 'clinical_components.dart';
 import 'clinical_draft_actions.dart';
 import 'clinical_artifact_review.dart';
 import 'lab_ai_import.dart';
+import '../../ai/ai_access.dart';
+import '../../ai/ai_lab_scan_screen.dart';
 
 class ClinicalArtifactEditor extends StatefulWidget {
   const ClinicalArtifactEditor({
@@ -29,7 +31,11 @@ class ClinicalArtifactEditor extends StatefulWidget {
     this.draftRepositoryFactory,
     this.timezone = 'Asia/Kolkata',
     this.labAiDraft,
+    this.labAiScan,
   });
+
+  /// Reads a PDF or photo of a lab report (Figma 25). Null hides the action.
+  final LabReportScanner? labAiScan;
 
   /// Fills lab rows from pasted report text. Null hides the action.
   final LabDraftPreparer? labAiDraft;
@@ -150,6 +156,75 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
         row.lower.text = n(o.lower);
         row.upper.text = n(o.upper);
         _rows.add(row);
+      }
+    });
+  }
+
+  /// Figma 25: the clinician checks a scanned report on its own page; only
+  /// the rows they confirm come back here, still to be reviewed and signed.
+  Future<void> _scanReport() async {
+    final result = await Navigator.of(context).push<LabScanResult>(
+      MaterialPageRoute(
+        builder: (_) => AiLabScanScreen(
+          patient: widget.patient,
+          scan: widget.labAiScan!,
+          existingReports: () async {
+            final items = await widget.repository
+                .watch(patientId: widget.patient.id)
+                .first
+                .timeout(const Duration(seconds: 20));
+            return [
+              for (final a in items)
+                if (a.kind == ClinicalArtifactKind.labResult && a.id != _id)
+                  (
+                    reference:
+                        '${a.input['source_reference'] ?? a.record['source_reference'] ?? ''}',
+                    date: a.collectedAt ?? a.issuedAt,
+                  ),
+            ].where((e) => e.reference.trim().isNotEmpty).toList();
+          },
+        ),
+      ),
+    );
+    if (result == null || result.rows.isEmpty || !mounted) return;
+    setState(() {
+      _rows.removeWhere((row) {
+        final empty = row
+            .capture()
+            .entries
+            .where((e) => e.key != 'key')
+            .every((e) => e.value.trim().isEmpty);
+        if (empty) row.dispose();
+        return empty;
+      });
+      String n(double? v) => v == null
+          ? ''
+          : v == v.roundToDouble()
+          ? v.toStringAsFixed(0)
+          : v.toString();
+      for (final o in result.rows) {
+        if (_rows.length >= 50) break;
+        final row = _ResultFields(
+          'row-${_rowSequence++}-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        row.analyte.text = o.analyte.text.trim();
+        row.value.text = o.value.text.trim();
+        row.unit.text = o.unit.text.trim();
+        row.lower.text = n(o.lower);
+        row.upper.text = n(o.upper);
+        _rows.add(row);
+      }
+      final collected = result.collectedOn;
+      if (collected != null &&
+          _reported.text.isEmpty &&
+          !collected.isAfter(DateTime.now())) {
+        _reported.text = DateFormat('yyyy-MM-dd').format(collected);
+      }
+      if (_source.text.trim().isEmpty) {
+        _source.text = [
+          if (result.reportId.isNotEmpty) result.reportId,
+          if (result.fileName.isNotEmpty) result.fileName,
+        ].join(' · ');
       }
     });
   }
@@ -576,6 +651,16 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                       onPressed: _busy ? null : _importFromReport,
                       icon: const Icon(Icons.auto_awesome_outlined),
                       label: Text(context.tr('aiDraft', 'fillFromReport')),
+                    ),
+                  ),
+                if (widget.labAiScan != null && _rows.length < 50)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('lab-ai-scan'),
+                      onPressed: _busy ? null : _scanReport,
+                      icon: const Icon(Icons.document_scanner_outlined),
+                      label: Text(context.tr('aiScan', 'openScan')),
                     ),
                   ),
                 if (_rows.length < 50)

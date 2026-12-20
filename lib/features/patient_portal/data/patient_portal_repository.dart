@@ -34,6 +34,8 @@ class PortalMessage {
     required this.fromPatient,
     required this.senderName,
     this.sentAt,
+    this.handoffNote = '',
+    this.routedByName = '',
   });
   factory PortalMessage.fromMap(Map<String, dynamic> data, String id) =>
       PortalMessage(
@@ -43,8 +45,13 @@ class PortalMessage {
         fromPatient: data['sender_role'] == 'patient',
         senderName: '${data['sender_name'] ?? ''}',
         sentAt: _date(data['sent_at']),
+        handoffNote: '${data['handoff_note'] ?? ''}',
+        routedByName: '${data['routed_by_name'] ?? ''}',
       );
   final String id, text, topic, senderName;
+
+  /// Figma 61: front-desk note when the message was routed to clinicians.
+  final String handoffNote, routedByName;
   final bool fromPatient;
   final DateTime? sentAt;
 }
@@ -327,6 +334,27 @@ class PatientPortalRepository {
     'text': text.trim(),
     'patientId': ?patientId,
   });
+
+  /// Figma 61: hands a patient's clinical question in a logistics thread to
+  /// the clinicians. Returns the next visit's doctor, or null when the
+  /// patient has no upcoming visit with a doctor.
+  Future<({String? clinician, DateTime? nextVisit})> routeToClinician({
+    required String operationId,
+    required String patientId,
+    required String messageId,
+    required String note,
+  }) async {
+    final result = await _run('routeToClinician', operationId, {
+      'patientId': patientId,
+      'messageId': messageId,
+      'note': note.trim(),
+    });
+    final name = result['assignedClinicianName'];
+    return (
+      clinician: name is String && name.isNotEmpty ? name : null,
+      nextVisit: DateTime.tryParse('${result['nextVisitAt'] ?? ''}'),
+    );
+  }
 
   Future<void> markRead({String? patientId}) =>
       _run('markRead', newOperationId(), {'patientId': ?patientId});

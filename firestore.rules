@@ -316,7 +316,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'code', 'phone', 'address', 'currency', 'timezone',
             'opening_time', 'closing_time', 'working_days',
-            'share_prescriptions_with_patients', 'share_clinical_artifacts_with_patients', 'updated_at'
+            'share_prescriptions_with_patients', 'share_clinical_artifacts_with_patients', 'ai_enabled', 'updated_at'
           ]));
       allow delete: if isPlatformOwner();
 

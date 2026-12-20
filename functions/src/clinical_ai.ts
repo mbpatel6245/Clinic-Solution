@@ -1,27 +1,83 @@
 import {HttpsError} from "firebase-functions/v2/https";
 
-export type AiTask = "lab_text" | "translation" | "consultation_summary";
-export interface AiInput {clinicId: string; task: AiTask; text: string; language?: string}
+export type AiTask = "lab_text" | "translation" | "consultation_summary" | "lab_document" | "decision_support";
+const TASKS: readonly AiTask[] = ["lab_text", "translation", "consultation_summary", "lab_document", "decision_support"];
+/** A scanned or exported lab report: base64 bytes, checked by signature. */
+export interface AiDocument {mimeType: string; data: string}
+/** One reviewed record the clinician already has; decision support may only cite these. */
+export interface AiFact {id: string; kind: string; text: string; date?: string}
+export interface AiInput {clinicId: string; task: AiTask; text: string; language?: string; document?: AiDocument; facts?: AiFact[]}
 /** The app's languages. Urdu is not offered yet. */
 export const LANGUAGES: Record<string, string> = {
   en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi", bn: "Bengali", ta: "Tamil", te: "Telugu",
   kn: "Kannada", ml: "Malayalam", pa: "Punjabi (Gurmukhi script)", or: "Odia", as: "Assamese",
 };
-export interface AiDraft {reviewRequired: true; task: AiTask; draft?: string; observations?: Record<string, unknown>[]}
+export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
+export const FACT_KINDS = ["condition", "allergy", "medication", "observation", "note", "plan", "order", "vaccination"];
+export interface AiReport {patient_name: string | null; report_id: string | null; collected_on: string | null; lab_name: string | null}
+export interface AiConsideration {title: string; detail: string; source_ids: string[]}
+export interface AiDraft {
+  reviewRequired: true; task: AiTask; draft?: string; observations?: Record<string, unknown>[];
+  report?: AiReport; considerations?: AiConsideration[]; dropped?: number;
+}
+
+const invalidArgument = (message = "Provide a clinic, supported task and up to 20,000 characters.") =>
+  new HttpsError("invalid-argument", message);
+
+/** File signatures, so a renamed file is never sent as something else. */
+function documentType(bytes: Buffer): string | null {
+  if (bytes.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
+}
+
+function parseDocument(value: unknown): AiDocument {
+  const doc = value as Record<string, unknown> | null;
+  if (!doc || typeof doc !== "object" || typeof doc.data !== "string" || typeof doc.mimeType !== "string" ||
+      doc.data.length > Math.ceil(MAX_DOCUMENT_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(doc.data)) {
+    throw invalidArgument("Attach a PDF, JPEG, PNG or WebP report up to 4 MB.");
+  }
+  const bytes = Buffer.from(doc.data, "base64");
+  const type = documentType(bytes);
+  if (!bytes.length || bytes.length > MAX_DOCUMENT_BYTES || !type || type !== doc.mimeType) {
+    throw invalidArgument("Attach a PDF, JPEG, PNG or WebP report up to 4 MB.");
+  }
+  return {mimeType: type, data: doc.data};
+}
+
+function parseFacts(value: unknown): AiFact[] {
+  if (!Array.isArray(value) || !value.length || value.length > 80) throw invalidArgument("Provide between 1 and 80 reviewed facts.");
+  const seen = new Set<string>();
+  return value.map((raw: unknown) => {
+    const f = raw as Record<string, unknown> | null;
+    if (!f || typeof f !== "object" || typeof f.id !== "string" || !/^[\w-]{1,64}$/.test(f.id) || seen.has(f.id) ||
+        !FACT_KINDS.includes(String(f.kind)) || typeof f.text !== "string" || !f.text.trim() || f.text.length > 500 ||
+        (f.date != null && (typeof f.date !== "string" || f.date.length > 40))) {
+      throw invalidArgument("Provide between 1 and 80 reviewed facts.");
+    }
+    seen.add(f.id);
+    return {id: f.id, kind: String(f.kind), text: f.text.trim(), ...(typeof f.date === "string" && f.date ? {date: f.date} : {})};
+  });
+}
 
 /** Clinical data never belongs in logs, usage documents or error messages. */
 export function parseAiInput(value: unknown): AiInput {
   const data = value as Record<string, unknown> | null;
   if (!data || typeof data !== "object" || Array.isArray(data) ||
       typeof data.clinicId !== "string" || !/^[\w-]{1,128}$/.test(data.clinicId) ||
-      !["lab_text", "translation", "consultation_summary"].includes(String(data.task)) ||
-      typeof data.text !== "string" || !data.text.trim() || data.text.length > 20_000) {
-    throw new HttpsError("invalid-argument", "Provide a clinic, supported task and up to 20,000 characters.");
+      !TASKS.includes(String(data.task) as AiTask)) {
+    throw invalidArgument();
   }
-  if (data.task === "translation" && !Object.hasOwn(LANGUAGES, String(data.language))) {
-    throw new HttpsError("invalid-argument", "Choose a supported language.");
+  const task = data.task as AiTask;
+  if (task === "lab_document") return {clinicId: data.clinicId, task, text: "", document: parseDocument(data.document)};
+  if (task === "decision_support") return {clinicId: data.clinicId, task, text: "", facts: parseFacts(data.facts)};
+  if (typeof data.text !== "string" || !data.text.trim() || data.text.length > 20_000) throw invalidArgument();
+  if (task === "translation" && !Object.hasOwn(LANGUAGES, String(data.language))) {
+    throw invalidArgument("Choose a supported language.");
   }
-  return {clinicId: data.clinicId, task: data.task as AiTask, text: data.text.trim(), language: data.language as string | undefined};
+  return {clinicId: data.clinicId, task, text: data.text.trim(), language: data.language as string | undefined};
 }
 
 export function aiInstructions(input: AiInput): string {
@@ -31,6 +87,20 @@ export function aiInstructions(input: AiInput): string {
   if (input.task === "lab_text") return common +
     'Extract only explicitly reported numeric lab results. Return {"observations":[{"analyte":string,"value":number,"unit":string,"evidence":string,"lower":number|null,"upper":number|null}]}. ' +
     "Use exact source units and verbatim short evidence containing the result. Omit uncertain, unreadable or qualitative results; never infer reference bounds. Maximum 50 observations.";
+  if (input.task === "lab_document") return common +
+    "The attached file is a laboratory report. Read it and extract only explicitly printed numeric results. " +
+    'Return {"report":{"patient_name":string|null,"report_id":string|null,"collected_on":"YYYY-MM-DD"|null,"lab_name":string|null},' +
+    '"observations":[{"analyte":string,"value":number,"unit":string,"evidence":string,"lower":number|null,"upper":number|null,"uncertain":boolean}]}. ' +
+    "evidence is the result line copied exactly as printed, including the analyte name, value and unit. " +
+    "Set uncertain to true when any character of the name, value, unit or range is hard to read. " +
+    "Omit qualitative or unreadable results; never infer reference bounds or units. Maximum 50 observations.";
+  if (input.task === "decision_support") return common +
+    "You help a clinician review records they already hold. The user message is a JSON list of reviewed facts, each with an id. " +
+    "Point out at most 6 things in these facts the clinician may want to review: an allergy to confirm, a medication list to reconcile, " +
+    "a recorded result compared with a recorded target or earlier result, or an existing plan or pending order to follow up. " +
+    "Never name a diagnosis that is not already recorded, and never suggest new medicines, doses, tests, referrals or treatment. " +
+    "Use only numbers and dates that appear in the facts you cite. " +
+    'Return {"considerations":[{"title":string,"detail":string,"source_ids":[string]}]}; title under 100 characters, detail under 400.';
   if (input.task === "translation") return common +
     `Translate patient-facing instructions to ${LANGUAGES[input.language!]}. ` +
     "Preserve medicine names, all numbers, dose schedules and units exactly, and write every number with the digits 0-9. " +
@@ -40,10 +110,61 @@ export function aiInstructions(input: AiInput): string {
 }
 
 function numericTokens(text: string): string[] {return text.match(/\d+(?:[.,]\d+)*/g) ?? [];}
+const numberIn = (evidence: string, value: unknown) =>
+  numericTokens(evidence).some(token => Number(token.replaceAll(",", "")) === value);
+const shortText = (value: unknown, max = 120) =>
+  typeof value === "string" && value.trim() && value.length <= max ? value.trim() : null;
+
+/** A lab row is kept only when its value, bounds and unit are in its own evidence. */
+function labRow(row: Record<string, unknown>, source: string | null): Record<string, unknown> | null {
+  if (!row || typeof row.analyte !== "string" || !row.analyte.trim() || row.analyte.length > 120 ||
+      typeof row.unit !== "string" || !row.unit.trim() || row.unit.length > 60 ||
+      typeof row.value !== "number" || !Number.isFinite(row.value) ||
+      typeof row.evidence !== "string" || !row.evidence || row.evidence.length > 1000 ||
+      (source != null && !source.includes(row.evidence)) || !numberIn(row.evidence, row.value)) return null;
+  for (const key of ["lower", "upper"]) {
+    if (row[key] != null && (typeof row[key] !== "number" || !Number.isFinite(row[key]) || !numberIn(row.evidence, row[key]))) return null;
+  }
+  if (!row.evidence.toLowerCase().includes(row.analyte.toLowerCase()) || !row.evidence.includes(row.unit)) return null;
+  if (row.lower != null && row.upper != null && Number(row.lower) > Number(row.upper)) return null;
+  return {analyte:row.analyte, value:row.value, unit:row.unit, evidence:row.evidence, lower:row.lower ?? null, upper:row.upper ?? null,
+    ...(source == null ? {uncertain: row.uncertain === true} : {})};
+}
+
 export function validateAiDraft(input: AiInput, value: unknown): AiDraft {
   const data = value as Record<string, unknown> | null;
   const invalid = () => new HttpsError("data-loss", "The draft could not be verified. Review the original source manually.");
   if (!data || typeof data !== "object") throw invalid();
+  if (input.task === "lab_document") {
+    if (!Array.isArray(data.observations) || data.observations.length > 50) throw invalid();
+    const raw = (data.report ?? {}) as Record<string, unknown>;
+    const date = shortText(raw.collected_on, 10);
+    const report: AiReport = {
+      patient_name: shortText(raw.patient_name), report_id: shortText(raw.report_id, 80),
+      collected_on: date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : null,
+      lab_name: shortText(raw.lab_name),
+    };
+    // Rows that fail verification are dropped and counted, never guessed.
+    const rows = data.observations.map((row: unknown) => labRow(row as Record<string, unknown>, null));
+    const observations = rows.filter((row): row is Record<string, unknown> => row != null);
+    return {reviewRequired:true, task:input.task, report, observations, dropped: rows.length - observations.length};
+  }
+  if (input.task === "decision_support") {
+    if (!Array.isArray(data.considerations) || data.considerations.length > 6) throw invalid();
+    const facts = new Map((input.facts ?? []).map(f => [f.id, f]));
+    const considerations: AiConsideration[] = [];
+    for (const raw of data.considerations as Record<string, unknown>[]) {
+      const title = shortText(raw?.title, 120), detail = shortText(raw?.detail, 600);
+      const ids = Array.isArray(raw?.source_ids) ? [...new Set(raw.source_ids.map(String))] : [];
+      if (!title || !detail || !ids.length || ids.length > 10 || ids.some(id => !facts.has(id))) continue;
+      // Every number must come from a cited fact: no invented values, doses or dates.
+      const cited = ids.map(id => `${facts.get(id)!.text} ${facts.get(id)!.date ?? ""}`).join(" ");
+      const allowed = new Set(numericTokens(cited).map(t => Number(t.replaceAll(",", ""))));
+      if (numericTokens(`${title} ${detail}`).some(t => !allowed.has(Number(t.replaceAll(",", ""))))) continue;
+      considerations.push({title, detail, source_ids: ids});
+    }
+    return {reviewRequired:true, task:input.task, considerations, dropped: data.considerations.length - considerations.length};
+  }
   if (input.task !== "lab_text") {
     if (typeof data.draft !== "string" || !data.draft.trim() || data.draft.length > 20_000) throw invalid();
     if (input.task === "translation" && JSON.stringify(numericTokens(input.text)) !== JSON.stringify(numericTokens(data.draft))) throw invalid();
@@ -51,17 +172,9 @@ export function validateAiDraft(input: AiInput, value: unknown): AiDraft {
   }
   if (!Array.isArray(data.observations) || data.observations.length > 50) throw invalid();
   const observations = data.observations.map((raw: unknown) => {
-    const row = raw as Record<string, unknown>;
-    if (!row || typeof row.analyte !== "string" || !row.analyte.trim() || row.analyte.length > 120 ||
-        typeof row.unit !== "string" || !row.unit.trim() || row.unit.length > 60 ||
-        typeof row.value !== "number" || !Number.isFinite(row.value) ||
-        typeof row.evidence !== "string" || !row.evidence || row.evidence.length > 1000 || !input.text.includes(row.evidence) ||
-        !numericTokens(row.evidence).some(token => Number(token.replaceAll(",", "")) === row.value)) throw invalid();
-    for (const key of ["lower", "upper"]) if (row[key] != null && (typeof row[key] !== "number" || !Number.isFinite(row[key]) ||
-      !numericTokens(row.evidence).some(token => Number(token.replaceAll(",", "")) === row[key]))) throw invalid();
-    if (!row.evidence.toLowerCase().includes(row.analyte.toLowerCase()) || !row.evidence.includes(row.unit)) throw invalid();
-    if (row.lower != null && row.upper != null && Number(row.lower) > Number(row.upper)) throw invalid();
-    return {analyte:row.analyte, value:row.value, unit:row.unit, evidence:row.evidence, lower:row.lower ?? null, upper:row.upper ?? null};
+    const row = labRow(raw as Record<string, unknown>, input.text);
+    if (!row) throw invalid();
+    return row;
   });
   return {reviewRequired:true,task:input.task,observations};
 }
