@@ -70,7 +70,7 @@ jobs:
           chmod 600 android/key.properties
 
       - name: Build release APK
-        run: flutter build apk --release --build-number "${{ github.run_number }}"
+        run: flutter build apk --release --build-number "${{ github.run_number }}" --dart-define=CLINIC_VIDEO_ENABLED=${{ vars.CLINIC_VIDEO_ENABLED == 'true' }}
 
       - name: Configure Firebase credentials
         shell: bash

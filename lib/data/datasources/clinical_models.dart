@@ -366,6 +366,8 @@ class AppointmentModel {
     this.arrivalAt,
     this.arrivalBy = '',
     this.calledAt,
+    this.visitMode = 'in_person',
+    this.videoReady = false,
   });
 
   final String id;
@@ -393,6 +395,13 @@ class AppointmentModel {
 
   /// When staff last called this patient on the waiting-room token screen.
   final DateTime? calledAt;
+
+  /// 'video' once staff set the visit up as a video consult.
+  final String visitMode;
+
+  /// The video room is open for joining. Set and cleared by the server.
+  final bool videoReady;
+  bool get isVideo => visitMode == 'video';
 
   factory AppointmentModel.fromMap(Map<String, dynamic> data, String id) {
     return AppointmentModel(
@@ -425,6 +434,8 @@ class AppointmentModel {
       arrivalAt: _dateTimeFrom(data['arrival_at']),
       arrivalBy: data['arrival_by']?.toString() ?? '',
       calledAt: _dateTimeFrom(data['called_at']),
+      visitMode: data['visit_mode'] == 'video' ? 'video' : 'in_person',
+      videoReady: data['video_ready'] == true,
     );
   }
 
@@ -486,6 +497,8 @@ class AppointmentModel {
     arrivalAt: arrivalAt,
     arrivalBy: arrivalBy,
     calledAt: calledAt,
+    visitMode: visitMode,
+    videoReady: videoReady,
   );
 }
 

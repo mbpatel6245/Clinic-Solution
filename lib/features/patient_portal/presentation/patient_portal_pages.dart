@@ -12,6 +12,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../clinical/presentation/patient_clinical_copies.dart';
 import '../../payments/presentation/payment_widgets.dart';
 import '../data/patient_portal_repository.dart';
+import '../../video_consult/presentation/video_buttons.dart';
 import 'patient_portal_sections.dart';
 import 'patient_request_dialogs.dart';
 import 'portal_chat.dart';
@@ -1009,12 +1010,16 @@ class _PatientAppointmentsPageState extends State<PatientAppointmentsPage>
                         ),
                       )
                     else ...[
-                      _NextVisitCard(visit: upcoming.first),
+                      _NextVisitCard(
+                        visit: upcoming.first,
+                        clinicId: scope.clinicId,
+                      ),
                       if (upcoming.length > 1)
                         _VisitList(
                           title: portalText(context, 'laterVisits'),
                           visits: upcoming.skip(1).toList(),
                           changeable: true,
+                          clinicId: scope.clinicId,
                         ),
                     ],
                     _VisitList(
@@ -1117,8 +1122,9 @@ class _DateBlock extends StatelessWidget {
 }
 
 class _NextVisitCard extends StatelessWidget {
-  const _NextVisitCard({required this.visit});
+  const _NextVisitCard({required this.visit, this.clinicId = ''});
   final AppointmentModel visit;
+  final String clinicId;
 
   @override
   Widget build(BuildContext context) {
@@ -1185,7 +1191,15 @@ class _NextVisitCard extends StatelessWidget {
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
-            children: [PortalVisitChangeButton(visit: v)],
+            children: [
+              if (VideoJoinButton.shows(v))
+                VideoJoinButton(
+                  visit: v,
+                  clinicId: v.clinicId.isEmpty ? clinicId : v.clinicId,
+                  patient: true,
+                ),
+              PortalVisitChangeButton(visit: v),
+            ],
           ),
           Text(
             portalText(context, 'changeRequestNote'),
@@ -1203,11 +1217,13 @@ class _VisitList extends StatelessWidget {
     required this.visits,
     this.empty,
     this.changeable = false,
+    this.clinicId = '',
   });
   final String title;
   final List<AppointmentModel> visits;
   final String? empty;
   final bool changeable;
+  final String clinicId;
 
   @override
   Widget build(BuildContext context) {
@@ -1259,6 +1275,7 @@ class _VisitList extends StatelessWidget {
                                   color: AppColors.inkMuted,
                                 ),
                               ),
+                              if (v.isVideo) const VideoBadge(),
                             ],
                           ),
                         ),
@@ -1266,6 +1283,14 @@ class _VisitList extends StatelessWidget {
                           _visitStatus(context, v.status),
                           tone: _visitTone(v.status),
                         ),
+                        if (changeable && VideoJoinButton.shows(v))
+                          VideoJoinButton(
+                            visit: v,
+                            clinicId: v.clinicId.isEmpty
+                                ? clinicId
+                                : v.clinicId,
+                            patient: true,
+                          ),
                         if (changeable) PortalVisitChangeButton(visit: v),
                       ],
                     ),

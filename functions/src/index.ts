@@ -47,6 +47,7 @@ export {accountSecurityCommand} from "./account_security.js";
 export {ownerDashboard} from "./owner_dashboard.js";
 export {accessRequestCommand} from "./access_requests.js";
 export {clinicDataExport} from "./clinic_export.js";
+export {videoConsultCommand} from "./video_consults.js";
 export {reminderRuleCommand, queueAppointmentReminders} from "./appointment_reminders.js";
 export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";

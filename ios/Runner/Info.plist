@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Uvilo uses the camera for video consultations with your doctor.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Uvilo uses the microphone for video consultations with your doctor.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Uvilo uses Bluetooth headsets during video consultations.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Uvilo uses the network to connect video consultations.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

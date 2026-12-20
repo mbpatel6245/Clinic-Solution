@@ -45,7 +45,7 @@ jobs:
 
       - name: Build Flutter web app
         run: |
-          flutter build web --release --base-href /
+          flutter build web --release --base-href / --dart-define=CLINIC_VIDEO_ENABLED=${{ vars.CLINIC_VIDEO_ENABLED == 'true' }}
           cp web/.htaccess build/web/.htaccess
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt
 

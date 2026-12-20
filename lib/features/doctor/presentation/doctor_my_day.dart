@@ -10,6 +10,7 @@ import '../../../data/datasources/patient_intake.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../front_desk/presentation/front_desk_components.dart';
+import '../../video_consult/presentation/video_buttons.dart';
 
 /// Figma 19 · Doctor — My day. The doctor's own appointments for today,
 /// the next checked-in patient and links to their clinical follow-ups.
@@ -226,6 +227,44 @@ class DoctorMyDay extends StatelessWidget {
             ),
           );
 
+    final videoRows = rows.where(VideoJoinButton.shows).toList();
+    final videoVisits = videoRows.isEmpty
+        ? null
+        : AppSection(
+            key: const Key('doctor-video-visits'),
+            title: context.tr('video', 'todayTitle'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final a in videoRows)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Wrap(
+                      spacing: AppSpacing.lg,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${time(a.scheduledAt)} · ${a.patientName}',
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        VideoJoinButton(
+                          visit: a,
+                          clinicId: clinic.id,
+                          now: now,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+
     final schedule = AppSection(
       title: t('mySchedule'),
       trailing: available.contains(AppFeature.appointments)
@@ -407,6 +446,10 @@ class DoctorMyDay extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             nextPatient,
           ],
+          if (videoVisits != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            videoVisits,
+          ],
           const SizedBox(height: AppSpacing.lg),
           DeskColumns(main: schedule, side: side),
           const SizedBox(height: AppSpacing.lg),
@@ -482,6 +525,7 @@ class _ScheduleTable extends StatelessWidget {
                 a.patientId,
                 style: const TextStyle(color: AppColors.inkMuted, fontSize: 10),
               ),
+            if (a.isVideo) const VideoBadge(),
           ],
         );
         return Column(
