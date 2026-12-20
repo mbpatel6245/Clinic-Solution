@@ -39,3 +39,14 @@ test("clinics without a paid plan fall back to Free and its limits", async () =>
   assert.equal(usageMonth(new Date(Date.UTC(2026, 11, 31, 23, 0))), 202612);
   assert.equal(usageMonth(new Date(Date.UTC(2027, 0, 1))), 202701);
 });
+
+test("a completed plan applies until the end of the period it paid for", async () => {
+  const {effectivePlan} = await import("./entitlements.js");
+  const plans = {free: {name: "Free"}, test_monthly: {name: "Test"}};
+  const billing = {plans};
+  const now = Date.UTC(2026, 11, 20);
+  const end = Math.floor(Date.UTC(2027, 0, 18) / 1000);
+  assert.equal(effectivePlan(billing, {status: "completed", plan_code: "test_monthly", current_end: end}, now), plans.test_monthly);
+  assert.equal(effectivePlan(billing, {status: "completed", plan_code: "test_monthly", current_end: end}, end * 1000 + 1), plans.free);
+  assert.equal(effectivePlan(billing, {status: "completed", plan_code: "test_monthly"}, now), plans.free);
+});

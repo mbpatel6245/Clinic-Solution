@@ -353,7 +353,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
   bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) {
     final paidActive = sub?.active == true;
     if (plan.isFree) return !paidActive;
-    return paidActive && sub!.planCode == plan.code && !sub.cancelAtCycleEnd;
+    return paidActive && sub!.planCode == plan.code && !sub.endsAtCycleEnd;
   }
 
   String _stateLine(ClinicSubscription? sub, List<BillingPlan> plans) {
@@ -369,7 +369,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
     if (sub.awaitingCheckout) {
       return '${sub.planName}: ${_t('checkoutPending')}';
     }
-    if (sub.cancelAtCycleEnd) return '${sub.planName}: ${_t('endsOn')} $until';
+    if (sub.endsAtCycleEnd) return '${sub.planName}: ${_t('endsOn')} $until';
     if (sub.status == 'pending') {
       return '${sub.planName}: ${_t('renewalFailed')}';
     }
@@ -388,7 +388,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         _lastSub = sub;
         final plans = plansSnap.data ?? const <BillingPlan>[];
         _lastPlans = plans;
-        final canChoose = sub == null || !sub.active || sub.cancelAtCycleEnd;
+        final canChoose = sub == null || !sub.active || sub.endsAtCycleEnd;
         final hasYearly = plans.any((p) => p.interval == 'yearly');
         final hasMonthly = plans.any(
           (p) => !p.isFree && p.interval != 'yearly',
@@ -411,7 +411,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(_stateLine(sub, plans), style: theme.textTheme.titleMedium),
-              if (sub != null && sub.active && !sub.cancelAtCycleEnd)
+              if (sub != null && sub.active && !sub.endsAtCycleEnd)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
