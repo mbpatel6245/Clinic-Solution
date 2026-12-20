@@ -50,3 +50,55 @@ export async function recordWhatsappReply(
   }
   return intent;
 }
+
+function bodyValue(body: unknown, keys: string[]): string {
+  if (!body || typeof body !== "object") return "";
+  const record = body as Record<string, unknown>;
+  for (const key of keys) {
+    const value = record[key];
+    // MSG91 custom webhooks leave unknown placeholders empty or as "{{name}}".
+    if (typeof value === "string" && value.trim() && !/^\{\{.*\}\}$/.test(value.trim())) return value.trim();
+  }
+  for (const value of Object.values(record)) {
+    const nested = bodyValue(value, keys);
+    if (nested) return nested;
+  }
+  return "";
+}
+
+export interface Msg91WebhookEvent {
+  messageId: string;
+  /** Lower-case provider status, e.g. "delivered", "read", "failed". */
+  status: string;
+  replyText: string;
+  replyFrom: string;
+  inbound: boolean;
+}
+
+/**
+ * Reads MSG91's webhook body. The WhatsApp "Custom Webhook" payload carries
+ * the status in eventName (no "status" field), the receipt in requestId and,
+ * for patient replies, the text in text/content with direction inbound.
+ */
+export function parseMsg91Webhook(body: unknown): Msg91WebhookEvent {
+  const direction = bodyValue(body, ["direction"]).toLowerCase();
+  const status = bodyValue(body, ["status", "delivery_status", "eventName", "event"]).toLowerCase();
+  const inbound = direction.startsWith("in") || /inbound|incoming/.test(status);
+  return {
+    messageId: bodyValue(body, ["request_id", "requestId", "message_id", "messageId", "uuid"]),
+    status,
+    // Outbound reports echo the template text in "content": only an
+    // inbound message can be a patient's reply.
+    replyText: inbound ? bodyValue(body, ["text", "content", "message_text"]) : "",
+    replyFrom: inbound ? bodyValue(body, ["customerNumber", "customer_number", "from", "sender", "mobile"]) : "",
+    inbound,
+  };
+}
+
+/** Maps a provider status to the reminder's delivery state. */
+export function deliveryState(status: string): "delivered" | "read" | "failed" | "sent" {
+  if (status.includes("fail") || status.includes("reject") || status.includes("undeliver")) return "failed";
+  if (status.includes("read")) return "read";
+  if (status.includes("deliver")) return "delivered";
+  return "sent";
+}

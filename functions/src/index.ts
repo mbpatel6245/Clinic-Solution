@@ -36,7 +36,7 @@ import {
 import {randomBytes, timingSafeEqual} from "node:crypto";
 import {getMessaging} from "firebase-admin/messaging";
 import {sendPush} from "./push.js";
-import {channelSwitches, isWhatsappOptOut, recordWhatsappReply} from "./whatsapp_consent.js";
+import {channelSwitches, deliveryState, isWhatsappOptOut, parseMsg91Webhook, recordWhatsappReply} from "./whatsapp_consent.js";
 import {applyTemplate, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
@@ -414,19 +414,6 @@ function safeEquals(left: string, right: string): boolean {
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
 }
 
-function webhookValue(body: unknown, keys: string[]): string {
-  if (!body || typeof body !== "object") return "";
-  const record = body as Record<string, unknown>;
-  for (const key of keys) {
-    if (typeof record[key] === "string") return record[key] as string;
-  }
-  for (const value of Object.values(record)) {
-    const nested = webhookValue(value, keys);
-    if (nested) return nested;
-  }
-  return "";
-}
-
 export const msg91DeliveryWebhook = onRequest(
   {region: REGION, secrets: configuredSecrets(NOTIFICATION_WEBHOOK_SECRET)},
   async (request, response) => {
@@ -441,20 +428,20 @@ export const msg91DeliveryWebhook = onRequest(
       return;
     }
     // A patient's WhatsApp reply (MSG91 inbound webhook): honour STOP/START.
-    const replyText = webhookValue(request.body, ["text", "content", "message_text"]);
-    const replyFrom = webhookValue(request.body, ["customerNumber", "customer_number", "from", "sender", "mobile"]);
-    const intent = replyText && replyFrom
-      ? await recordWhatsappReply(db, replyFrom, replyText, (await providerSelection()).defaultCountryCode)
-      : "";
-    const messageId = webhookValue(request.body, ["request_id", "requestId", "message_id", "messageId", "uuid"]);
-    const providerStatus = webhookValue(request.body, ["status", "event", "delivery_status"])
-      .toLowerCase();
-    if (intent || (replyText && !providerStatus)) {
+    const event = parseMsg91Webhook(request.body);
+    if (event.inbound) {
+      const intent = event.replyText && event.replyFrom
+        ? await recordWhatsappReply(db, event.replyFrom, event.replyText, (await providerSelection()).defaultCountryCode)
+        : "";
       response.status(200).json({reply: intent || "ignored"});
       return;
     }
+    const messageId = event.messageId;
+    const providerStatus = event.status;
     if (!messageId || !providerStatus) {
-      response.status(400).send("message id and status are required");
+      // Other MSG91 events (e.g. a request received) carry no receipt: accept
+      // them so MSG91 does not retry, but change nothing.
+      response.status(200).json({ignored: true});
       return;
     }
     const matches = await db
@@ -462,13 +449,7 @@ export const msg91DeliveryWebhook = onRequest(
       .where("provider_message_id", "==", messageId)
       .limit(10)
       .get();
-    const terminalStatus = providerStatus.includes("deliver")
-      ? "delivered"
-      : providerStatus.includes("read")
-        ? "read"
-        : providerStatus.includes("fail") || providerStatus.includes("reject")
-          ? "failed"
-          : "sent";
+    const terminalStatus = deliveryState(providerStatus);
     await Promise.all(
       matches.docs.map((doc) =>
         doc.ref.update({
