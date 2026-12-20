@@ -5,6 +5,7 @@ import '../../../core/platform/scoped_clinic_callable.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../data/video_consult_repository.dart';
+import '../data/video_fee_repository.dart';
 import 'video_call.dart';
 
 const _open = {'booked', 'pending', 'confirmed'};
@@ -12,6 +13,7 @@ const _open = {'booked', 'pending', 'confirmed'};
 String _errorKey(Object e) {
   if (e is ClinicCallableFailure) {
     if (e.message == 'outside-window') return 'outsideWindow';
+    if (e.message == 'payment-required') return 'payFirst';
     if (e.message == 'video-disabled' || e.message == 'video-not-configured') {
       return 'notSetUp';
     }
@@ -94,12 +96,14 @@ class VideoJoinButton extends StatefulWidget {
     required this.clinicId,
     this.patient = false,
     this.repository,
+    this.feeRepository,
     this.now,
   });
   final AppointmentModel visit;
   final String clinicId;
   final bool patient;
   final VideoConsultRepository? repository;
+  final VideoFeeRepository? feeRepository;
   final DateTime? now;
 
   static bool shows(AppointmentModel v) =>
@@ -156,6 +160,28 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
     }
   }
 
+  /// Opens Razorpay's page for the visit fee. The Join button appears once
+  /// Razorpay confirms the payment to the server.
+  Future<void> _pay() async {
+    setState(() => _busy = true);
+    try {
+      final url =
+          await (widget.feeRepository ?? VideoFeeRepository(widget.clinicId))
+              .payLink(widget.visit.id);
+      if (url != null) {
+        await launchUrl(
+          Uri.parse(url),
+          webOnlyWindowName: '_blank',
+          mode: LaunchMode.externalApplication,
+        );
+      }
+    } catch (e) {
+      if (mounted) _snack(context, _errorKey(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _end() async {
     setState(() => _busy = true);
     try {
@@ -184,12 +210,22 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        FilledButton.icon(
-          key: const ValueKey('video-join'),
-          onPressed: _busy || !open ? null : _join,
-          icon: const Icon(Icons.videocam, size: 18),
-          label: Text(t('join')),
-        ),
+        if (widget.patient && widget.visit.videoFeeDue)
+          FilledButton.icon(
+            key: const ValueKey('video-pay'),
+            onPressed: _busy ? null : _pay,
+            icon: const Icon(Icons.payments_outlined, size: 18),
+            label: Text(
+              '${t('payToJoin')} ${rupees(widget.visit.videoFeePaise)}',
+            ),
+          )
+        else
+          FilledButton.icon(
+            key: const ValueKey('video-join'),
+            onPressed: _busy || !open ? null : _join,
+            icon: const Icon(Icons.videocam, size: 18),
+            label: Text(t('join')),
+          ),
         if (early) Text(t('opensSoon'), style: const TextStyle(fontSize: 12)),
         // On web and desktop the call runs on the meeting page, so the doctor
         // closes the room here when the visit is over.

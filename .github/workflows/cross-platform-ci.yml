@@ -56,6 +56,8 @@ jobs:
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-export --config firebase.rules-test.json "node --test functions/tests/clinic_export.test.cjs"
       - name: Video consult emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-video --config firebase.rules-test.json "node --test functions/tests/video_consults.test.cjs"
+      - name: Video consult fee emulator tests
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-video-fees --config firebase.rules-test.json "node --test functions/tests/video_fees.test.cjs"
 
   flutter-checks:
     name: Flutter tests and web build

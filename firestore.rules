@@ -706,6 +706,12 @@ service cloud.firestore {
       }
       // 100ms room ids and room codes: server only.
       match /video_rooms/{appointmentId} { allow read, write: if false; }
+      // Video consult fees: written only by the server (webhook), read by
+      // the clinic's administrators and accounts staff.
+      match /video_payments/{appointmentId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId);
+        allow write: if false;
+      }
       match /portal_receipts/{receiptId} { allow read, write: if false; }
       match /usage/{month} {
         allow read: if isClinicAdmin(clinicId);

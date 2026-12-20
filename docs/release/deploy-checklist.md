@@ -277,4 +277,32 @@ button and the server refuses video calls.
 8. Cost: 100ms gives 10,000 free minutes a month, then about $0.004 per
    person per minute (a 15 minute visit with 2 people is about 30 minutes).
 
+## 14. Paid video consults (Razorpay Route)
+
+Patients pay the clinic's video consult fee in the app before joining.
+Razorpay Route sends the clinic its share and Uvilo keeps the commission.
+Nothing is charged until step 4.
+
+1. Ask Razorpay to enable **Route** on the Uvilo account (Dashboard >
+   Support, or reply to routepriority@razorpay.com). Review takes 5 to 7
+   working days.
+2. Deploy: `firebase deploy --only firestore:rules,firestore:indexes,functions:paymentCommand,functions:razorpayWebhook,functions:videoConsultCommand,functions:ownerDashboard`.
+   The Razorpay webhook already sends `payment_link.paid`; nothing to add.
+3. For each clinic: in Razorpay Dashboard > **Route > Linked accounts**, add
+   the clinic (business name, PAN, bank account; Razorpay checks the bank).
+   Copy its id (`acc_...`). In Uvilo, open the **Owner dashboard > Paid
+   video consults**, press **Add account** on that clinic and paste the id.
+4. On the same card, set the commission (default 5%) and switch **Paid
+   video consults** on. Removing a clinic's account turns fees off for that
+   clinic only; the switch turns them off for everyone.
+5. Clinic administrators set their fee (₹100 to ₹3,000) in **Clinic
+   settings > Video consult fee**. The fee is fixed when a visit becomes a
+   video visit.
+6. Money flow: the patient pays on Razorpay's page; the clinic's share is
+   transferred on hold until one day after the visit, then settles to its
+   bank. A clinic administrator can refund from the same card before or
+   after that; the refund also takes the clinic's share back.
+7. Tax: charge 18% GST on Uvilo's commission, and check with your CA whether
+   section 194-O TDS (0.1%) applies to the clinic's share.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
