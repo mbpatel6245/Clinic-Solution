@@ -336,11 +336,11 @@ class LegalLinks extends StatelessWidget {
 }
 
 /// Public page for the Google Play "delete account" web link
-/// (clinic.orbyteza.com/delete-account). It works without the app.
+/// (uvilo.in/delete-account). It works without the app.
 const deleteAccountSections = <LegalSection>[
   (
     'Delete your account in the app',
-    'Sign in to Uvilo in the app or at clinic.orbyteza.com. Open My profile, '
+    'Sign in to Uvilo in the app or at uvilo.in. Open My profile, '
         'choose "Sign-in and security", then "Delete my account". Enter your '
         'current password to confirm. You are signed out on every device '
         'straight away.',

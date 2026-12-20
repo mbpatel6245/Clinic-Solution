@@ -39,16 +39,15 @@ building before reception staff open patient conversations.
    (`CLINIC_APP_URL`) and the app's own page in the person's language.
    Until mail is switched on, the app falls back to Firebase's email, so
    nothing breaks. To switch it on:
-   - MSG91 → Email: the sending domain is `clinic.orbyteza.com` (DNS at
-     Hostinger). SPF, DKIM and CNAME are verified; it also needs the MX
-     record `mx1.mailer91.com` (priority 5) next to `mx2.mailer91.com`
-     (priority 10). The approved template is `uvilo_notification`
+   - MSG91 → Email: the sending domain is `uvilo.in` (DNS at Hostinger):
+     SPF, DKIM, the MSG91 CNAMEs and the MX records `mx1.mailer91.com`
+     (priority 5) and `mx2.mailer91.com` (priority 10). The approved template is `uvilo_notification`
      (subject `Uvilo: {{subject}}`), made from
      `email-templates/msg91-clinic-notification.html`.
    - In `functions/.env.clinical-solution-5dc1d` set
      `CLINIC_NOTIFICATIONS_ENABLED=true`,
-     `MSG91_EMAIL_DOMAIN=clinic.orbyteza.com`,
-     `MSG91_EMAIL_FROM=no-reply@clinic.orbyteza.com`,
+     `MSG91_EMAIL_DOMAIN=uvilo.in`,
+     `MSG91_EMAIL_FROM=no-reply@uvilo.in`,
      `MSG91_EMAIL_FROM_NAME=Uvilo` and
      `MSG91_EMAIL_TEMPLATE_ID=uvilo_notification`.
    - `firebase functions:secrets:set MSG91_AUTH_KEY` (from MSG91 → Settings →
@@ -68,9 +67,8 @@ building before reception staff open patient conversations.
 ## 3. Public pages
 
 Public clinic pages live at `https://uvilo.in/c/<page-address>` and the
-directory at `/find`. New QR posters point at uvilo.in. Posters printed with
-`clinic.orbyteza.com` keep working because that address redirects to uvilo.in
-(see `docs/release/domain-uvilo.md`); reprint them when convenient.
+directory at `/find`. QR posters point at uvilo.in. Older posters keep working through the
+redirects in `web/.htaccess` (see `docs/release/domain-uvilo.md`).
 
 ## 4. Razorpay payments
 

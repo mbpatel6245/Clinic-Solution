@@ -3,8 +3,7 @@ import 'package:clinic_solution/core/store/store.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 
 /// Where public pages live. Override per build with
-/// `--dart-define=PUBLIC_SITE_URL=https://...`. Older posters that point at
-/// clinic.orbyteza.com keep working: that host redirects to uvilo.in.
+/// `--dart-define=PUBLIC_SITE_URL=https://...`.
 const publicSiteUrl = String.fromEnvironment(
   'PUBLIC_SITE_URL',
   defaultValue: 'https://uvilo.in',

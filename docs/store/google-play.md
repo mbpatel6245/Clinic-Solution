@@ -31,12 +31,12 @@ Use the description in [app-store.md](app-store.md) unchanged.
 | 10-inch tablet screenshots | `screenshots/android-tablet-10/` |
 
 Category: **Medical**. Tags: Medical, Productivity, Business.
-Contact email: support@orbyteza.com. Website: https://clinic.orbyteza.com/.
-Privacy policy: https://clinic.orbyteza.com/privacy.
+Contact email: support@orbyteza.com. Website: https://uvilo.in/.
+Privacy policy: https://uvilo.in/privacy.
 
 ## App content (Policy > App content)
 
-**Privacy policy:** https://clinic.orbyteza.com/privacy
+**Privacy policy:** https://uvilo.in/privacy
 
 **App access:** All or some functionality is restricted. Add two sets of
 instructions with the demo accounts from [app-store.md](app-store.md)
@@ -61,7 +61,7 @@ No. Digital purchases: No.
   process data on our behalf, which Play does not count as sharing).
 - Encrypted in transit: Yes.
 - Users can request deletion: Yes, with the link
-  `https://clinic.orbyteza.com/delete-account`.
+  `https://uvilo.in/delete-account`.
 
 | Play data type | Collected | Optional | Purpose |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ Nothing is "processed ephemerally" only. No location, contacts, photos,
 files, app activity, web browsing, device IDs, crash logs or diagnostics.
 
 **Account deletion:** In-app path: My profile > Sign-in and security >
-Delete my account. Web link: `https://clinic.orbyteza.com/delete-account`.
+Delete my account. Web link: `https://uvilo.in/delete-account`.
 Deploy the web app before entering the link.
 
 **Health apps declaration:** Pick only the categories that describe clinic
