@@ -2,6 +2,7 @@ import {createHmac, randomUUID} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
 import {defineSecret, defineString} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {videoFeeTerms} from "./video_fees.js";
 import {actorFor} from "./patient_portal.js";
 
 /**
@@ -133,11 +134,20 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
       const roomId = await video.createRoom(`uvilo-${clinicId}-${appointmentId}`.slice(0, 80).toLowerCase(),
         "Uvilo video consult");
       const codes = await video.roomCodes(roomId);
+      // The fee is fixed when the visit becomes a video visit, so a later
+      // price change never alters what this patient was told.
+      const fee = await videoFeeTerms(db, clinicId);
       await roomRef.set({
         room_id: roomId, codes, enabled: true, created_by: uid, created_at: FieldValue.serverTimestamp(),
+        fee: fee ? {...fee, visit_end_ms: end} : null,
       });
-      await appointmentRef.update({visit_mode: "video", video_ready: true, updated_at: FieldValue.serverTimestamp()});
-      await audit("video_visit_enabled");
+      await appointmentRef.update({
+        visit_mode: "video", video_ready: true,
+        video_fee_paise: fee?.fee_paise ?? 0,
+        video_fee_status: fee ? "due" : "none",
+        updated_at: FieldValue.serverTimestamp(),
+      });
+      await audit("video_visit_enabled", fee ? {fee_paise: fee.fee_paise} : {});
       return {status: "ready"};
     }
 
@@ -153,6 +163,11 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
       } else if (actor.patient && isPatientOf(uid, a)) {
         role = VIDEO_ROLES.guest;
         if (input.consent !== true) throw new HttpsError("failed-precondition", "consent-required");
+        // Paid visits: only the server-written payment record counts.
+        if (Number(room.fee?.fee_paise ?? 0) > 0) {
+          const paid = (await clinicRef.collection("video_payments").doc(appointmentId).get()).data();
+          if (paid?.status !== "paid") throw new HttpsError("failed-precondition", "payment-required");
+        }
       } else {
         throw new HttpsError("permission-denied", "Only this visit's doctor and patient can join");
       }

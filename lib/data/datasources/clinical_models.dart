@@ -368,6 +368,8 @@ class AppointmentModel {
     this.calledAt,
     this.visitMode = 'in_person',
     this.videoReady = false,
+    this.videoFeePaise = 0,
+    this.videoFeeStatus = 'none',
   });
 
   final String id;
@@ -403,6 +405,13 @@ class AppointmentModel {
   final bool videoReady;
   bool get isVideo => visitMode == 'video';
 
+  /// Video consult fee fixed by the server when the visit became a video
+  /// visit, and its state: none, due, paid or refunded. Display only: the
+  /// server checks its own payment record before a patient joins.
+  final int videoFeePaise;
+  final String videoFeeStatus;
+  bool get videoFeeDue => videoFeePaise > 0 && videoFeeStatus == 'due';
+
   factory AppointmentModel.fromMap(Map<String, dynamic> data, String id) {
     return AppointmentModel(
       id: id,
@@ -436,6 +445,8 @@ class AppointmentModel {
       calledAt: _dateTimeFrom(data['called_at']),
       visitMode: data['visit_mode'] == 'video' ? 'video' : 'in_person',
       videoReady: data['video_ready'] == true,
+      videoFeePaise: (data['video_fee_paise'] as num?)?.toInt() ?? 0,
+      videoFeeStatus: data['video_fee_status']?.toString() ?? 'none',
     );
   }
 
@@ -499,6 +510,8 @@ class AppointmentModel {
     calledAt: calledAt,
     visitMode: visitMode,
     videoReady: videoReady,
+    videoFeePaise: videoFeePaise,
+    videoFeeStatus: videoFeeStatus,
   );
 }
 

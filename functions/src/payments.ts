@@ -5,6 +5,7 @@ import {defineSecret} from "firebase-functions/params";
 import {HttpsError, onCall, onRequest} from "firebase-functions/v2/https";
 import {logger} from "firebase-functions/v2";
 import {actorFor, roles} from "./patient_portal.js";
+import {MAX_FEE_PAISE, MIN_FEE_PAISE, PAYOUT_HOLD_MS} from "./video_fees.js";
 
 /**
  * Razorpay payments, server side only.
@@ -32,6 +33,9 @@ export interface RazorpayApi {
   fetchSubscription(id: string): Promise<Record<string, any>>;
   /** Razorpay invoices of a subscription; paid ones carry the payment id. */
   subscriptionInvoices(id: string): Promise<Array<Record<string, any>>>;
+  /** Razorpay Route: sends part of a captured payment to a linked account. */
+  transferPayment(paymentId: string, body: Record<string, unknown>): Promise<{items?: Array<{id: string}>}>;
+  refundPayment(paymentId: string, body: Record<string, unknown>): Promise<{id: string; status?: string}>;
 }
 
 export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof fetch = fetch): RazorpayApi {
@@ -64,6 +68,10 @@ export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof f
       const json = await call(`invoices?subscription_id=${encodeURIComponent(id)}&count=100`);
       return Array.isArray(json.items) ? json.items : [];
     },
+    transferPayment: async (paymentId, body) =>
+      await call(`payments/${encodeURIComponent(paymentId)}/transfers`, body) as never,
+    refundPayment: async (paymentId, body) =>
+      await call(`payments/${encodeURIComponent(paymentId)}/refund`, body) as never,
   };
 }
 
@@ -229,6 +237,79 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       await audit("subscription_started", {subscription_id: sub.id, plan_code: planCode});
       return {subscriptionId: sub.id, url: sub.short_url, reused: false, keyId: keyId()};
     }
+    if (action === "setVideoFee") {
+      if (!actor.admin || actor.patient) throw new HttpsError("permission-denied", "Only clinic administrators set fees");
+      const rupees = Number(input.feeRupees);
+      const fee = Math.round(rupees * 100);
+      if (!Number.isFinite(rupees) || (fee !== 0 && (fee < MIN_FEE_PAISE || fee > MAX_FEE_PAISE))) {
+        throw new HttpsError("invalid-argument", "fee-out-of-range");
+      }
+      await clinicRef.collection("billing").doc("video_fees").set(
+        {fee_paise: fee, updated_by: uid, updated_at: FieldValue.serverTimestamp()}, {merge: true});
+      await audit("video_fee_set", {fee_paise: fee});
+      return {feePaise: fee};
+    }
+
+    if (action === "videoFeeLink") {
+      const appointmentId = id(input.appointmentId, "appointment");
+      const [appointmentDoc, roomDoc, paidDoc] = await db.getAll(
+        clinicRef.collection("appointments").doc(appointmentId),
+        clinicRef.collection("video_rooms").doc(appointmentId),
+        clinicRef.collection("video_payments").doc(appointmentId),
+      );
+      const a = appointmentDoc.data();
+      const own = actor.patient && a && (a.created_by === uid || a.patient_id === uid || a.patient_user_id === uid);
+      if (!own) throw new HttpsError("not-found", "Appointment not found");
+      const fee = roomDoc.data()?.fee as Record<string, any> | null | undefined;
+      if (!fee || roomDoc.data()?.enabled === false || !["booked", "pending", "confirmed"].includes(String(a.status))) {
+        throw new HttpsError("failed-precondition", "nothing-to-pay");
+      }
+      if (paidDoc.data()?.status === "paid") return {paid: true};
+      const nowMs = now().getTime();
+      const links = await clinicRef.collection("payment_links").where("appointment_id", "==", appointmentId).get();
+      const reusable = links.docs.map((d) => d.data()).find((l) =>
+        l.kind === "video_fee" && l.status === "created" && l.amount_paise === fee.fee_paise &&
+        Number(l.expire_by) * 1000 > nowMs + 10 * 60 * 1000);
+      if (reusable) return {linkId: reusable.link_id, url: reusable.short_url, amountPaise: fee.fee_paise, reused: true};
+      // Open until an hour after the visit, and always at least 30 minutes.
+      const expireBy = Math.floor(Math.max(nowMs + 30 * 60_000, Number(fee.visit_end_ms) + 60 * 60_000) / 1000);
+      const reference = createHash("sha256").update(`${clinicId}/video/${appointmentId}/${nowMs}`).digest("hex").slice(0, 32);
+      const link = await api().createPaymentLink({
+        amount: fee.fee_paise, currency: "INR", accept_partial: false, reference_id: reference,
+        description: `${clinicName} video consultation`.slice(0, 200), expire_by: expireBy,
+        notify: {sms: false, email: false}, reminder_enable: false,
+        notes: {clinic_id: clinicId, appointment_id: appointmentId, kind: "video_fee"},
+      });
+      await clinicRef.collection("payment_links").doc(id(link.id, "link")).set({
+        link_id: link.id, kind: "video_fee", appointment_id: appointmentId, patient_id: uid,
+        amount_paise: fee.fee_paise, fee, currency: "INR", status: link.status || "created",
+        short_url: link.short_url, reference_id: reference, expire_by: expireBy,
+        created_by: uid, created_at: FieldValue.serverTimestamp(),
+      });
+      await audit("video_fee_link_created", {appointment_id: appointmentId, link_id: link.id, amount_paise: fee.fee_paise});
+      return {linkId: link.id, url: link.short_url, amountPaise: fee.fee_paise, reused: false};
+    }
+
+    if (action === "videoFeeRefund") {
+      if (actor.patient || !(actor.admin || accounts)) {
+        throw new HttpsError("permission-denied", "Only administrators or accounts staff refund fees");
+      }
+      const appointmentId = id(input.appointmentId, "appointment");
+      const paidRef = clinicRef.collection("video_payments").doc(appointmentId);
+      const paid = (await paidRef.get()).data();
+      if (paid?.status !== "paid") throw new HttpsError("failed-precondition", "nothing-to-refund");
+      // reverse_all takes the clinic's share back from its linked account too.
+      const refund = await api().refundPayment(String(paid.payment_id), {
+        amount: paid.amount_paise, reverse_all: 1, notes: {clinic_id: clinicId, appointment_id: appointmentId},
+      });
+      await paidRef.update({
+        status: "refunded", refund_id: String(refund?.id ?? ""), refunded_by: uid, refunded_at: FieldValue.serverTimestamp(),
+      });
+      await clinicRef.collection("appointments").doc(appointmentId)
+        .update({video_fee_status: "refunded", updated_at: FieldValue.serverTimestamp()}).catch(() => undefined);
+      await audit("video_fee_refunded", {appointment_id: appointmentId, payment_id: paid.payment_id, amount_paise: paid.amount_paise});
+      return {status: "refunded"};
+    }
     throw new HttpsError("invalid-argument", "Unsupported action");
   };
 }
@@ -241,6 +322,27 @@ export function validRazorpaySignature(raw: Buffer, signature: string, secret: s
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+export type VideoTransfer = {
+  clinicId: string; appointmentId: string; paymentId: string; account: string; amountPaise: number; holdUntil: number;
+};
+
+/** Sends the clinic's share to its linked account, held until a day after the visit. */
+export async function sendVideoTransfer(db: Firestore, api: RazorpayApi, t: VideoTransfer, nowMs = Date.now()) {
+  const ref = db.doc(`clinics/${t.clinicId}/video_payments/${t.appointmentId}`);
+  try {
+    const result = await api.transferPayment(t.paymentId, {transfers: [{
+      account: t.account, amount: t.amountPaise, currency: "INR",
+      notes: {clinic_id: t.clinicId, appointment_id: t.appointmentId},
+      // Razorpay needs a future time; if the visit already ended, hold one more day.
+      on_hold: 1, on_hold_until: Math.max(t.holdUntil, Math.floor(nowMs / 1000) + 3600),
+    }]});
+    await ref.update({transfer_status: "created", transfer_id: String(result?.items?.[0]?.id ?? "")});
+  } catch {
+    logger.warn("Video fee transfer failed", {clinic: t.clinicId});
+    await ref.update({transfer_status: "failed"});
+  }
+}
+
 const SUB_STATES = ["created", "authenticated", "active", "pending", "halted", "paused", "cancelled", "completed", "expired"];
 
 /**
@@ -249,11 +351,12 @@ const SUB_STATES = ["created", "authenticated", "active", "pending", "halted", "
  * invoice), which the caller does after the transaction.
  */
 export function createRazorpayEventHandler(db: Firestore) {
-  return async (eventId: string, event: Record<string, any>): Promise<{applied: boolean; cancelLinks: string[]}> => {
+  return async (eventId: string, event: Record<string, any>): Promise<{applied: boolean; cancelLinks: string[]; transfers: VideoTransfer[]}> => {
     const type = String(event?.event ?? "");
     const created = Number(event?.created_at ?? 0);
     const receiptRef = db.collection("razorpay_events").doc(createHash("sha256").update(eventId).digest("hex"));
     const cancelLinks: string[] = [];
+    const transfers: VideoTransfer[] = [];
     const applied = await db.runTransaction(async (tx) => {
       if ((await tx.get(receiptRef)).exists) return false;
       const record = () => tx.create(receiptRef, {event: type, received_at: FieldValue.serverTimestamp()});
@@ -282,6 +385,55 @@ export function createRazorpayEventHandler(db: Firestore) {
         const paymentId = String(payment.id ?? "");
         const amount = Number(payment.amount ?? link.amount_paid ?? 0);
         if (!/^[A-Za-z0-9_]{1,64}$/.test(paymentId) || !Number.isSafeInteger(amount) || amount <= 0) {
+          record();
+          return true;
+        }
+        if (stored.kind === "video_fee") {
+          const appointmentId = String(stored.appointment_id);
+          const paidRef = clinicRef.collection("video_payments").doc(appointmentId);
+          const appointmentRef = clinicRef.collection("appointments").doc(appointmentId);
+          const [paidDoc, siblings, appointmentDoc] = await Promise.all([
+            tx.get(paidRef),
+            tx.get(clinicRef.collection("payment_links").where("appointment_id", "==", appointmentId)),
+            tx.get(appointmentRef),
+          ]);
+          const visit = appointmentDoc.data() ?? {};
+          tx.update(linkRef, {status: "paid", paid_at: FieldValue.serverTimestamp(), payment_id: paymentId});
+          const fee = stored.fee ?? {};
+          if (!paidDoc.exists && amount === stored.amount_paise) {
+            tx.create(paidRef, {
+              status: "paid", payment_id: paymentId, link_id: stored.link_id, patient_id: stored.patient_id,
+              amount_paise: amount, commission_percent: fee.commission_percent,
+              commission_paise: fee.commission_paise, payout_paise: fee.payout_paise,
+              route_account_id: fee.route_account_id, transfer_status: "pending",
+              method: String(payment.method ?? ""), paid_at: FieldValue.serverTimestamp(),
+              patient_name: String(visit.patient_name ?? "").slice(0, 120),
+              scheduled_at: visit.scheduled_at ?? null,
+            });
+            if (appointmentDoc.exists) {
+              tx.update(appointmentRef, {video_fee_status: "paid", updated_at: FieldValue.serverTimestamp()});
+            }
+            tx.create(clinicRef.collection("audit_logs").doc(), {
+              action: "video_fee_received", actor_id: "razorpay", appointment_id: appointmentId,
+              payment_id: paymentId, amount_paise: amount, created_at: FieldValue.serverTimestamp(),
+            });
+            if (Number(fee.payout_paise) > 0) {
+              transfers.push({
+                clinicId, appointmentId, paymentId, account: String(fee.route_account_id),
+                amountPaise: Number(fee.payout_paise),
+                holdUntil: Math.floor((Number(fee.visit_end_ms) + PAYOUT_HOLD_MS) / 1000),
+              });
+            }
+            for (const other of siblings.docs) {
+              if (other.id !== linkRef.id && other.data().status === "created") {
+                tx.update(other.ref, {status: "superseded"});
+                cancelLinks.push(other.id);
+              }
+            }
+          } else if (!paidDoc.exists) {
+            // Amount differs from what was asked: keep it for a person to check.
+            tx.create(paidRef, {status: "review", payment_id: paymentId, amount_paise: amount, paid_at: FieldValue.serverTimestamp()});
+          }
           record();
           return true;
         }
@@ -365,7 +517,7 @@ export function createRazorpayEventHandler(db: Firestore) {
       record();
       return true;
     });
-    return {applied, cancelLinks};
+    return {applied, cancelLinks, transfers};
   };
 }
 
@@ -410,6 +562,7 @@ export const razorpayWebhook = onRequest(
     }
     const eventId = String(request.get("x-razorpay-event-id") ?? "") || createHash("sha256").update(raw).digest("hex");
     const result = await createRazorpayEventHandler(getFirestore())(eventId, event);
+    for (const transfer of result.transfers) await sendVideoTransfer(getFirestore(), liveApi(), transfer);
     for (const linkId of result.cancelLinks) {
       await liveApi().cancelPaymentLink(linkId).catch(() => logger.warn("Could not cancel a superseded payment link"));
     }

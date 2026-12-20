@@ -30,6 +30,8 @@ import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../features/clinical/presentation/clinical_record_overview.dart';
+import '../../../../features/video_consult/data/video_consult_repository.dart';
+import '../../../../features/video_consult/presentation/video_fee_clinic.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
@@ -324,6 +326,13 @@ class ClinicSetupScreen extends StatelessWidget {
                     memberClinicIds: session.clinicIds,
                     onSwitch: session.selectClinic,
                   ),
+                  if (clinicVideoEnabled) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    ClinicVideoFeeSection(
+                      key: ValueKey('video-fee-${selectedClinic.id}'),
+                      clinicId: selectedClinic.id,
+                    ),
+                  ],
                   // A branch shares its main clinic's plan; it is managed there.
                   if (!selectedClinic.isBranch) ...[
                     const SizedBox(height: AppSpacing.lg),

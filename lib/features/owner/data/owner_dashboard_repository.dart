@@ -21,6 +21,9 @@ class OwnerClinicStats {
     this.plan = '',
     this.planStatus = '',
     this.published = false,
+    this.videoFeePaise = 0,
+    this.routeAccountId = '',
+    this.videoCommission30d = 0,
   });
 
   factory OwnerClinicStats.fromMap(Map<String, dynamic> m) => OwnerClinicStats(
@@ -42,6 +45,9 @@ class OwnerClinicStats {
     plan: '${m['plan'] ?? ''}',
     planStatus: '${m['plan_status'] ?? ''}',
     published: m['published'] == true,
+    videoFeePaise: _int(m['video_fee_paise']),
+    routeAccountId: '${m['route_account_id'] ?? ''}',
+    videoCommission30d: _int(m['video_commission_30d']),
   );
 
   final String id, name, code, plan, planStatus;
@@ -50,6 +56,11 @@ class OwnerClinicStats {
   final double invoiced30d, collected30d;
   final int recordsThisMonth;
   final int? recordLimit;
+
+  /// Video consult fee (paise), the clinic's Razorpay Route linked account,
+  /// and Uvilo's commission on video fees in the last 30 days (paise).
+  final int videoFeePaise, videoCommission30d;
+  final String routeAccountId;
 
   /// Share of the monthly record limit used, 0 to 1, or null without a limit.
   double? get usage => recordLimit == null || recordLimit == 0
@@ -110,6 +121,14 @@ class OwnerDashboardRepository {
 
   Future<OwnerStats> stats() async =>
       OwnerStats.fromMap(await _call({'action': 'stats'}));
+
+  /// Links a clinic's Razorpay Route account (acc_...); empty switches its
+  /// paid video consults off.
+  Future<void> setPayoutAccount(String clinicId, String accountId) => _call({
+    'action': 'setPayoutAccount',
+    'clinicId': clinicId,
+    'accountId': accountId,
+  });
 
   Future<void> closeDeletion(String uid) =>
       _call({'action': 'closeDeletion', 'uid': uid});

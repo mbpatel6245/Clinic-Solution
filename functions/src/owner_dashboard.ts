@@ -1,6 +1,7 @@
 import {AggregateField, FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {effectivePlan, usageMonth} from "./entitlements.js";
+import {validAccountId} from "./video_fees.js";
 
 /**
  * The product owner's view across every clinic: who is using Uvilo, how much,
@@ -21,6 +22,8 @@ export interface ClinicStats {
   invoiced_30d: number; collected_30d: number;
   records_this_month: number; record_limit: number | null;
   plan: string; plan_status: string; published: boolean;
+  /** Video consult fees: the clinic's fee, its Route linked account, and Uvilo's commission in 30 days (paise). */
+  video_fee_paise: number; route_account_id: string; video_commission_30d: number;
 }
 
 export interface PlatformStats {
@@ -29,7 +32,7 @@ export interface PlatformStats {
     clinics: number; active_clinics: number; patients: number; staff: number;
     appointments_30d: number; web_requests_open: number;
     invoiced_30d: number; collected_30d: number; records_this_month: number;
-    pending_signups: number; deletion_requests: number;
+    pending_signups: number; deletion_requests: number; video_commission_30d: number;
   };
   clinics: ClinicStats[];
 }
@@ -57,7 +60,7 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
   const since = Timestamp.fromMillis(now.getTime() - 30 * DAY);
   const nowTs = Timestamp.fromDate(now);
   const appointments = ref.collection("appointments");
-  const [patients, staff, appts, upcoming, web, money, usage, subscription, page] = await Promise.all([
+  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission] = await Promise.all([
     count(ref.collection("patients")),
     count(db.collection("users").where("clinic_ids", "array-contains", clinicId)),
     count(appointments.where("scheduled_at", ">=", since).where("scheduled_at", "<", nowTs)),
@@ -68,6 +71,9 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     ref.collection("usage").doc(String(usageMonth(now))).get(),
     ref.collection("billing").doc("subscription").get(),
     db.doc(`public_clinics/${clinicId}`).get(),
+    ref.collection("billing").doc("video_fees").get(),
+    ref.collection("video_payments").where("status", "==", "paid").where("paid_at", ">=", since)
+      .aggregate({commission: AggregateField.sum("commission_paise")}).get(),
   ]);
   const sub = subscription.data();
   const plan = effectivePlan(billing, sub);
@@ -85,6 +91,9 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     plan: String(plan?.name ?? plan?.code ?? (sub?.plan_code || "Free")),
     plan_status: String(sub?.status ?? "none"),
     published: page.data()?.published === true,
+    video_fee_paise: num(videoFees.data()?.fee_paise),
+    route_account_id: String(videoFees.data()?.route_account_id ?? ""),
+    video_commission_30d: num(commission.data().commission),
   };
 }
 
@@ -107,6 +116,7 @@ export async function platformStats(db: Firestore, now = new Date()): Promise<Pl
       invoiced_30d: sum("invoiced_30d"), collected_30d: sum("collected_30d"),
       records_this_month: sum("records_this_month"),
       pending_signups: pending, deletion_requests: deletions,
+      video_commission_30d: sum("video_commission_30d"),
     },
     clinics: rows,
   };
@@ -125,6 +135,24 @@ export function createOwnerHandler(dbFactory: () => Firestore = getFirestore) {
       if (!(await ref.get()).exists) throw new HttpsError("not-found", "Unknown request");
       await ref.set({status: "done", done_by: uid, done_at: FieldValue.serverTimestamp()}, {merge: true});
       return {status: "done"};
+    }
+    if (action === "setPayoutAccount") {
+      // The Razorpay Route linked account (acc_...) that receives a clinic's
+      // share of video consult fees. Created by the owner in Razorpay after
+      // the clinic's bank and KYC checks; empty removes it.
+      const clinicId = String(request.data?.clinicId ?? "");
+      const account = String(request.data?.accountId ?? "").trim();
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(clinicId) || (account !== "" && !validAccountId(account))) {
+        throw new HttpsError("invalid-argument", "invalid-account");
+      }
+      const clinicRef = db.doc(`clinics/${clinicId}`);
+      if (!(await clinicRef.get()).exists) throw new HttpsError("not-found", "Unknown clinic");
+      await clinicRef.collection("billing").doc("video_fees").set(
+        {route_account_id: account, account_set_by: uid, account_set_at: FieldValue.serverTimestamp()}, {merge: true});
+      await clinicRef.collection("audit_logs").add({
+        action: "payout_account_set", actor_id: uid, route_account_id: account, created_at: FieldValue.serverTimestamp(),
+      });
+      return {status: "saved"};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");
   };
