@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notification_accent">#007C83</color>
+    <string name="reminder_channel_name">Appointment reminders</string>
+    <string name="reminder_channel_description">Reminders about your clinic appointments</string>
+</resources>

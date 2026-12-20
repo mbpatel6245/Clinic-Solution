@@ -1,4 +1,5 @@
 import '../../features/account/presentation/invitation_screen.dart';
+import 'package:clinic_solution/core/platform/push_notifications.dart';
 import '../../features/account/presentation/account_security_screen.dart';
 import '../../features/access_requests/presentation/access_request_pages.dart';
 import '../../core/auth/app_role.dart';
@@ -146,6 +147,7 @@ final GoRouter router = GoRouter(
             } finally {
               secure.dispose();
             }
+            await PushNotifications.instance.unregisterBeforeSignOut();
             await ClinicAuth.instance.signOut();
             if (context.mounted) context.go('/${Constants.navLogin}');
           },

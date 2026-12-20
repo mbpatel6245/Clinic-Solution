@@ -60,6 +60,7 @@ dependencies:
   path_provider_android: 2.2.23
   cryptography: ^2.9.0
   firebase_app_check: ^0.4.9
+  firebase_messaging: ^16.7.1
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
   razorpay_flutter: ^1.4.7
