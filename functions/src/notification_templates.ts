@@ -5,6 +5,9 @@ export type TemplateChannel = "email" | "sms";
 export interface TemplateDefinition {
   id: string; label: string; category: string; variables: string[]; required: string[];
   email: {subject: string; body: string}; sms: {body: string};
+  /** Short app-notification text. The clinic's name is the title, so the
+   * text leaves it out. WhatsApp is kept for appointment reminders only. */
+  push?: {body: string};
 }
 export interface MessageTemplate {
   event: string; channel: TemplateChannel; locale: string; enabled: boolean;
@@ -73,4 +76,19 @@ export function appointmentEvent(before: Record<string, unknown> | undefined, af
   const millis = (value: unknown) => (value as {toMillis?: () => number})?.toMillis?.();
   if (!["cancelled", "completed"].includes(String(after.status)) && millis(before.scheduled_at) !== millis(after.scheduled_at)) return "appointment_rescheduled";
   return undefined;
+}
+
+/** Events that also go out as an app notification. */
+export function hasPushText(event: string): boolean {
+  return Boolean(templateCatalog.find((item) => item.id === event)?.push?.body);
+}
+
+/** Fills job.message with the event's app-notification text. */
+export function applyPushText(job: NotificationJob): NotificationJob {
+  const text = definition(job.event ?? "").push?.body;
+  if (!text) throw new ProviderError("This event has no app notification text", false);
+  const variables = {patient_name: job.patientName, clinic_name: job.clinicName, ...job.templateVariables};
+  const rendered = renderText(text, variables);
+  const message = rendered.charAt(0).toUpperCase() + rendered.slice(1);
+  return {...job, message, subject: "", templateVariables: {...variables, message}};
 }

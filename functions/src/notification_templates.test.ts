@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {Timestamp} from "firebase-admin/firestore";
-import {applyTemplate, appointmentEvent, defaultTemplate, renderText, templateCatalog, validateTemplate} from "./notification_templates.js";
+import {applyPushText, applyTemplate, appointmentEvent, hasPushText, defaultTemplate, renderText, templateCatalog, validateTemplate} from "./notification_templates.js";
 
 test("every supported event has valid independent email and SMS defaults", () => {
   assert.equal(new Set(templateCatalog.map((item) => item.id)).size, templateCatalog.length);
@@ -51,4 +51,25 @@ test("appointment events ignore irrelevant edits and select lifecycle changes", 
     assert.equal(appointmentEvent(original, {...original, status}), `appointment_${status}`);
   }
   assert.equal(appointmentEvent({...original, status: "cancelled"}, {...original, status: "cancelled", scheduled_at: Timestamp.fromMillis(2000)}), undefined);
+});
+
+test("every app-notification text uses only the event's own placeholders", () => {
+  const withText = templateCatalog.filter((item) => item.push);
+  assert.ok(withText.length >= 11);
+  for (const item of withText) {
+    const names = [...item.push!.body.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].map((m) => m[1]);
+    for (const name of names) assert.ok(item.variables.includes(name), `${item.id}: ${name}`);
+  }
+  for (const id of ["password_reset", "email_verification", "member_invitation", "appointment_reminder"]) {
+    assert.equal(hasPushText(id), false, id);
+  }
+});
+
+test("event push jobs get the short text, starting with a capital letter", () => {
+  const job = {event: "appointment_booked", channel: "push" as const, recipient: "uid-1",
+    patientName: "Asha", clinicName: "Maruti Clinic", message: "",
+    templateVariables: {appointment_at: "21 Dec 2026, 10:00 am", appointment_id: "A1"}};
+  assert.equal(applyPushText(job).message, "Your appointment is booked for 21 Dec 2026, 10:00 am. Ref: A1.");
+  assert.equal(applyPushText(job).subject, "");
+  assert.throws(() => applyPushText({...job, templateVariables: {}}), /Missing template variable/);
 });
