@@ -12,10 +12,12 @@ so old QR posters, bookmarks and email links keep working:
 The app stays on the same HostGator account and folder. Only the address
 changes. The redirects live in `web/.htaccess`.
 
-**Order matters.** Do steps 1 to 4 first. Merge the pull request only when
-`https://uvilo.in` already opens the app. The deploy workflow checks this
-itself: it refuses to upload while uvilo.in does not serve the live app, so
-an early merge cannot take the site down, it only fails the deploy.
+**No rush, nothing breaks meanwhile.** Each deploy first checks whether
+`https://uvilo.in` already serves the app (`tool/ci/live_domain.sh`). Until
+it does, deploys keep going to `clinic.orbyteza.com` and leave the uvilo.in
+redirects out, so the current site keeps working and updating. The first
+deploy after steps 1 to 4 are done switches everything to uvilo.in. To
+switch right away, run **Actions > Deploy clinic web app > Run workflow**.
 
 ## 1. Find the HostGator website IP
 
@@ -66,9 +68,10 @@ cPanel > **SSL/TLS Status** > tick `uvilo.in`, `www.uvilo.in`, `uvilo.fit`,
 Then open `https://uvilo.in`: the Uvilo homepage should load (the current
 version, because nothing is deployed yet).
 
-## 5. Merge the pull request
+## 5. Run the deploy
 
-Merging deploys the new `.htaccess` and app. After the deploy goes green:
+Run **Actions > Deploy clinic web app > Run workflow**. Its log says
+`Live address: uvilo.in (uvilo.in redirects: on)`. After it goes green:
 
 - `https://uvilo.in/` opens Uvilo.
 - `https://clinic.orbyteza.com/c/<page>` lands on `https://uvilo.in/c/<page>`.
