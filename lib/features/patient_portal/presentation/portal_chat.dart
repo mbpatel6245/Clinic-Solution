@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../data/patient_portal_repository.dart';
+import 'clinical_handoff_page.dart';
 
 String portalText(BuildContext context, String key) =>
     context.tr('portal', key);
@@ -64,6 +65,7 @@ class PortalChatScreen extends StatelessWidget {
           child: PortalChatView(
             repository: repository,
             patientId: patientId,
+            patientName: title,
             staff: staff,
             logisticsOnly: logisticsOnly,
           ),
@@ -78,11 +80,12 @@ class PortalChatView extends StatefulWidget {
     super.key,
     required this.repository,
     required this.patientId,
+    this.patientName = '',
     this.staff = false,
     this.logisticsOnly = false,
   });
   final PatientPortalRepository repository;
-  final String patientId;
+  final String patientId, patientName;
   final bool staff, logisticsOnly;
 
   @override
@@ -118,6 +121,20 @@ class _PortalChatViewState extends State<PortalChatView> {
           .catchError((Object _) {}),
     );
   }
+
+  Future<void> _routeToDoctor(PortalMessage message) =>
+      Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => ClinicalHandoffPage(
+            repository: widget.repository,
+            patientId: widget.patientId,
+            patientName: widget.patientName.isEmpty
+                ? portalText(context, 'patient')
+                : widget.patientName,
+            message: message,
+          ),
+        ),
+      );
 
   Future<void> _send() async {
     final body = _text.text.trim();
@@ -217,6 +234,17 @@ class _PortalChatViewState extends State<PortalChatView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               SelectableText(m.text),
+                              if (!widget.logisticsOnly &&
+                                  m.handoffNote.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  '${portalText(context, 'handoffFrom')}'
+                                  '${m.routedByName.isEmpty ? '' : ' ${m.routedByName}'}: '
+                                  '${m.handoffNote}',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(fontStyle: FontStyle.italic),
+                                ),
+                              ],
                               const SizedBox(height: AppSpacing.xs),
                               Text(
                                 [
@@ -230,6 +258,23 @@ class _PortalChatViewState extends State<PortalChatView> {
                                 ].join(' · '),
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
+                              // Figma 61: a clinical question in a logistics
+                              // thread goes to the clinicians, never answered
+                              // by the front desk.
+                              if (widget.staff &&
+                                  m.fromPatient &&
+                                  m.topic != 'clinical')
+                                TextButton.icon(
+                                  key: ValueKey('route-${m.id}'),
+                                  onPressed: () => _routeToDoctor(m),
+                                  icon: const Icon(
+                                    Icons.medical_services_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    portalText(context, 'handoffRoute'),
+                                  ),
+                                ),
                             ],
                           ),
                         ),

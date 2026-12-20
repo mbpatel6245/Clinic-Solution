@@ -2,6 +2,8 @@
 
 Existing project: `clinical-solution-5dc1d`. No paid API activation, billing change or clinical-data transmission was performed. Code is prepared; AI stays disabled by default.
 
+**Current activation steps: [docs/ai/vertex-ai-setup.md](../ai/vertex-ai-setup.md).** The app no longer needs a `CLINIC_AI_ENABLED` build flag: buttons follow the clinic's own switch. Tasks now also include `lab_document` (PDF/image report scan, 4 MB, signature-checked, never stored) and `decision_support` (cites only supplied facts; uncited or number-altered items are dropped).
+
 ## Prepared behavior
 
 - Callable `prepareClinicalAiDraft` in `asia-south1`, requiring Firebase Auth and App Check.

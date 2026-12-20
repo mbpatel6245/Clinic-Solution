@@ -15,6 +15,7 @@ import 'clinical_artifact_document.dart';
 
 import 'clinical_artifact_editor.dart';
 import 'lab_ai_import.dart';
+import '../../ai/ai_access.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_artifact_review.dart';
 import 'clinical_components.dart';
@@ -91,7 +92,10 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
           sharingEnabled: () => _session.shareClinicalArtifactsWithPatients,
           initial: initial,
           labAiDraft: kind == ClinicalArtifactKind.labResult
-              ? defaultLabDraftPreparer(_clinic)
+              ? defaultLabDraftPreparer(_session)
+              : null,
+          labAiScan: kind == ClinicalArtifactKind.labResult
+              ? defaultLabReportScanner(_session)
               : null,
         ),
       ),
