@@ -54,7 +54,8 @@ jobs:
         run: |
           flutter build web --release --base-href / \
             --dart-define=APP_CHECK_WEB_SITE_KEY="$APP_CHECK_WEB_SITE_KEY" \
-            --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY"
+            --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY" \
+            --dart-define=CLINIC_VIDEO_ENABLED=${{ vars.CLINIC_VIDEO_ENABLED == 'true' }}
           cp web/.htaccess build/web/.htaccess
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt
 

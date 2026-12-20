@@ -704,6 +704,8 @@ service cloud.firestore {
           request.resource.data.withdrawn_at == request.time;
         allow delete: if false;
       }
+      // 100ms room ids and room codes: server only.
+      match /video_rooms/{appointmentId} { allow read, write: if false; }
       match /portal_receipts/{receiptId} { allow read, write: if false; }
       match /usage/{month} {
         allow read: if isClinicAdmin(clinicId);

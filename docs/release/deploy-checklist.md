@@ -244,4 +244,39 @@ website details, and the uvilo.fit redirect.
 
 Exact steps: `docs/notifications/whatsapp-and-push.md`.
 
+## 13. Video consults (100ms)
+
+Video is off until every step below is done. Until then nobody sees a video
+button and the server refuses video calls.
+
+1. Create a 100ms account at https://dashboard.100ms.live (India region).
+   Create a **Video conferencing** template with exactly two roles:
+   `host` (the doctor) and `guest` (the patient). Both can publish audio and
+   video. Turn recording **off**. Note the template id and the subdomain
+   (the part before `.app.100ms.live`).
+2. In 100ms **Developer**, copy the app access key and app secret, then:
+   `firebase functions:secrets:set HMS_ACCESS_KEY` and
+   `firebase functions:secrets:set HMS_SECRET`.
+   Do this before any `firebase deploy --only functions`, because the video
+   function needs both secrets to exist.
+3. Add to `functions/.env`:
+   `CLINIC_VIDEO_ENABLED=true`, `HMS_TEMPLATE_ID=<template id>`,
+   `HMS_SUBDOMAIN=<subdomain>`.
+4. Deploy: `firebase deploy --only firestore:rules,functions:videoConsultCommand`.
+5. In GitHub, **Settings > Secrets and variables > Actions > Variables**, add
+   `CLINIC_VIDEO_ENABLED` = `true`. The next web deploy and app builds then
+   show the video buttons. Local builds need
+   `--dart-define=CLINIC_VIDEO_ENABLED=true`.
+6. Stores: Play Console data safety and App Store privacy must now list
+   camera and microphone (used only during a video visit, not collected or
+   stored).
+7. Use: front desk opens a booked visit and presses **Make video visit**.
+   The patient sees **Join video visit** in their portal and agrees to a
+   short consent each time. The doctor joins from My day or the front desk.
+   Joining opens 15 minutes before the visit and closes 1 hour after it.
+   On Android and iPhone the call runs inside the app; on web and desktop it
+   opens the 100ms meeting page in a new tab. Calls are never recorded.
+8. Cost: 100ms gives 10,000 free minutes a month, then about $0.004 per
+   person per minute (a 15 minute visit with 2 people is about 30 minutes).
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

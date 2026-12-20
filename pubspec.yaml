@@ -67,6 +67,8 @@ dependencies:
   file_picker: ^13.6.3
   file_saver: ^0.7.0
   archive: ^4.7.1
+  hmssdk_flutter: ^1.11.1
+  permission_handler: ^13.1.1
 
 dev_dependencies:
   flutter_test:

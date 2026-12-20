@@ -6,6 +6,7 @@ import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
+import '../../video_consult/presentation/video_buttons.dart';
 import '../../waiting_room/domain/token_board.dart';
 import 'front_desk_components.dart';
 
@@ -212,6 +213,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     Text(
                       '${l.text('checkIn')}: ${selected.arrivalAt == null ? d('notRecorded') : deskTime(context, widget.clinic, selected.arrivalAt!)}',
                     ),
+                    if (selected.isVideo) const VideoBadge(),
                     if (tokens[selected.id] != null)
                       Text(
                         '${context.tr('tokens', 'token')} ${tokens[selected.id]}',
@@ -250,6 +252,20 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                                 ? context.tr('tokens', 'callToken')
                                 : context.tr('tokens', 'callAgain'),
                           ),
+                        ),
+                      if (widget.clinic.id.isNotEmpty &&
+                          VideoSetupButton.shows(selected))
+                        VideoSetupButton(
+                          visit: selected,
+                          clinicId: widget.clinic.id,
+                        ),
+                      if (widget.clinic.id.isNotEmpty &&
+                          widget.canPrescribe &&
+                          VideoJoinButton.shows(selected))
+                        VideoJoinButton(
+                          visit: selected,
+                          clinicId: widget.clinic.id,
+                          now: widget.now,
                         ),
                       if (selected.status == 'confirmed')
                         OutlinedButton(
