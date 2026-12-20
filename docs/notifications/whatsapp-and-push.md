@@ -101,9 +101,15 @@ on**, then as the platform owner send a test notification with channel
      the template, such as `en_US`, if different)
    Save. No redeploy is needed.
 5. **Webhook for delivery status and STOP replies.** MSG91 > WhatsApp >
-   **Webhooks** (or the number's settings): add the same URL for outbound
-   delivery reports and for inbound messages:
+   **Webhook** > **Create Webhook**. MSG91 takes one event per webhook, so
+   create three, each with Webhook type **Custom Webhook**, method POST,
+   the default payload left as it is, and this URL:
    `https://asia-south1-clinical-solution-5dc1d.cloudfunctions.net/msg91DeliveryWebhook?secret=<your NOTIFICATION_WEBHOOK_SECRET>`
+   - **On Delivered Events** (marks reminders delivered or read)
+   - **On Failed Events** (marks reminders failed)
+   - **On Inbound Request Received** (patient replies, for STOP/START)
+   The function reads the status from MSG91's `eventName` field and treats
+   only inbound messages as replies. Other events are accepted and ignored.
 6. **Test.** Send yourself a WhatsApp test from Global notifications, reply
    STOP, and check that a document for your number appears in Firestore
    `whatsapp_opt_outs`. Reply START to remove it.
