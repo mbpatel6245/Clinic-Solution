@@ -182,7 +182,8 @@ export function validateAiDraft(input: AiInput, value: unknown): AiDraft {
 export interface AiDependencies {
   enabled: () => boolean;
   authorize: (uid:string, input:AiInput) => Promise<boolean>;
-  reserve: (uid:string, clinicId:string) => Promise<void>;
+  /** Takes the allowance for one call; the returned function gives it back when no draft comes out. */
+  reserve: (uid:string, input:AiInput) => Promise<(() => Promise<void>) | void>;
   generate: (input:AiInput) => Promise<unknown>;
 }
 export function createClinicalAiHandler(deps: AiDependencies) {
@@ -192,7 +193,12 @@ export function createClinicalAiHandler(deps: AiDependencies) {
     if (!deps.enabled()) throw new HttpsError("failed-precondition", "AI assistance is not enabled for this practice.");
     const input = parseAiInput(value);
     if (!(await deps.authorize(uid,input))) throw new HttpsError("permission-denied", "An authorized clinician and enabled practice are required.");
-    await deps.reserve(uid,input.clinicId);
-    return validateAiDraft(input,await deps.generate(input));
+    const release = await deps.reserve(uid,input);
+    try {
+      return validateAiDraft(input,await deps.generate(input));
+    } catch (error) {
+      if (release) await release();
+      throw error;
+    }
   };
 }

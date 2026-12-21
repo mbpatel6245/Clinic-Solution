@@ -5,6 +5,7 @@ import {aiInstructions, createClinicalAiHandler, type AiInput} from "./clinical_
 import {planAllows} from "./entitlements.js";
 import {billingClinicId} from "./branches.js";
 import {checkPaidService, recordPaidUsage} from "./paid_services.js";
+import {refundAiCredits, reserveAiCredits} from "./ai_credits.js";
 
 const normalize = (value:unknown) => String(value ?? "").toLowerCase().replace(/[\s_-]+/g, "");
 const env = process.env;
@@ -30,8 +31,8 @@ const handler = createClinicalAiHandler({
       !(platform.data()?.disabled_modules ?? []).includes(module) &&
       planAllows(billing.data(),subscription.data(),"ai_drafts");
   },
-  reserve: async(uid,clinicId) => {
-    const db = getFirestore();
+  reserve: async(uid,input) => {
+    const db = getFirestore(), clinicId = input.clinicId;
     // The owner's paid-service switch, clinic block and monthly allowance.
     const paid = await checkPaidService(db,"ai",clinicId);
     if (paid !== "ok") throw new HttpsError("failed-precondition",`paid-service-${paid}`);
@@ -45,7 +46,10 @@ const handler = createClinicalAiHandler({
       }
       for (const ref of refs) tx.set(ref,{requests:FieldValue.increment(1),updated_at:FieldValue.serverTimestamp()},{merge:true});
     });
+    // The plan's monthly AI credits, then any top-up credits.
+    const credits = await reserveAiCredits(db,clinicId,input.task);
     await recordPaidUsage(db,"ai",clinicId);
+    return () => refundAiCredits(db,credits);
   },
   generate: generateVertexDraft,
 });

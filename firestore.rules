@@ -723,6 +723,12 @@ service cloud.firestore {
         allow read: if isClinicAdmin(clinicId);
         allow write: if false;
       }
+      // AI credits: this month's use ({yyyymm}) and the top-up wallet.
+      // Doctors see what is left; only the server and webhook change them.
+      match /ai_credits/{docId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId) || isClinical(clinicId);
+        allow write: if false;
+      }
     }
 
     // Collection-group queries cannot rely on a fixed clinic ancestor.

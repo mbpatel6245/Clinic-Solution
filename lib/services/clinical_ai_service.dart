@@ -146,7 +146,8 @@ class ClinicalAiService {
         .timeout(const Duration(seconds: 120));
     // Provider errors must never expose clinical input or credentials.
     if (response.statusCode != 200) {
-      throw ClinicalAiFailure(_errorStatus(response.body));
+      final (status, message) = _error(response.body);
+      throw ClinicalAiFailure(status, message: message);
     }
     final decoded = jsonDecode(response.body);
     final result = decoded is Map ? decoded['result'] : null;
@@ -156,17 +157,26 @@ class ClinicalAiService {
     return Map<String, dynamic>.from(result);
   }
 
-  static String _errorStatus(String body) {
+  /// The callable's status and, only when it is one of the server's known
+  /// codes such as `ai-credits-exhausted`, its message.
+  static (String, String) _error(String body) {
     try {
       final decoded = jsonDecode(body);
-      final status = decoded is Map && decoded['error'] is Map
-          ? decoded['error']['status']
-          : null;
-      return status is String ? status : 'UNKNOWN';
+      final error = decoded is Map && decoded['error'] is Map
+          ? decoded['error'] as Map
+          : const {};
+      final status = error['status'];
+      final message = error['message'];
+      return (
+        status is String ? status : 'UNKNOWN',
+        message is String && _knownMessages.contains(message) ? message : '',
+      );
     } catch (_) {
-      return 'UNKNOWN';
+      return ('UNKNOWN', '');
     }
   }
+
+  static const _knownMessages = {'ai-credits-exhausted'};
 
   void dispose() {
     if (_ownsClient) _client.close();
@@ -175,10 +185,14 @@ class ClinicalAiService {
 
 /// The callable's error status, such as `FAILED_PRECONDITION` (AI is off),
 /// `PERMISSION_DENIED` (plan, role or clinic opt-in) or `RESOURCE_EXHAUSTED`
-/// (daily allowance). Never carries clinical content.
+/// (daily allowance, or `message` `ai-credits-exhausted` when the clinic's
+/// AI credits are used up). Never carries clinical content.
 class ClinicalAiFailure implements Exception {
-  const ClinicalAiFailure(this.status);
+  const ClinicalAiFailure(this.status, {this.message = ''});
   final String status;
+
+  /// A known server code, or empty.
+  final String message;
   @override
   String toString() => 'ClinicalAiFailure($status)';
 }

@@ -1,4 +1,5 @@
 import {AggregateField, FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/firestore";
+import {grantAiCredits} from "./ai_credits.js";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {effectivePlan, usageMonth} from "./entitlements.js";
 import {validAccountId} from "./video_fees.js";
@@ -27,6 +28,8 @@ export interface ClinicStats {
   video_fee_paise: number; route_account_id: string; video_commission_30d: number;
   /** Paid-service uses this calendar month (a main clinic's count includes its branches). */
   paid_usage: Record<PaidService, number>;
+  /** AI credits used this month, the month's plan allowance (null before the first AI use) and unused top-up credits. */
+  ai_credits_used: number; ai_credits_allowance: number | null; ai_topup_balance: number;
 }
 
 export interface PlatformStats {
@@ -67,7 +70,7 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
   const since = Timestamp.fromMillis(now.getTime() - 30 * DAY);
   const nowTs = Timestamp.fromDate(now);
   const appointments = ref.collection("appointments");
-  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission, paid] = await Promise.all([
+  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission, paid, credits, wallet] = await Promise.all([
     count(ref.collection("patients")),
     count(db.collection("users").where("clinic_ids", "array-contains", clinicId)),
     count(appointments.where("scheduled_at", ">=", since).where("scheduled_at", "<", nowTs)),
@@ -82,6 +85,8 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     ref.collection("video_payments").where("status", "==", "paid").where("paid_at", ">=", since)
       .aggregate({commission: AggregateField.sum("commission_paise")}).get(),
     ref.collection("paid_usage").doc(String(usageMonth(now))).get(),
+    ref.collection("ai_credits").doc(String(usageMonth(now))).get(),
+    ref.collection("ai_credits").doc("wallet").get(),
   ]);
   const sub = subscription.data();
   const plan = effectivePlan(billing, sub);
@@ -103,6 +108,9 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     route_account_id: String(videoFees.data()?.route_account_id ?? ""),
     video_commission_30d: num(commission.data().commission),
     paid_usage: usageCounts(paid.data()),
+    ai_credits_used: num(credits.data()?.used),
+    ai_credits_allowance: credits.exists ? num(credits.data()?.allowance) : null,
+    ai_topup_balance: num(wallet.data()?.balance),
   };
 }
 
@@ -176,6 +184,12 @@ export function createOwnerHandler(dbFactory: () => Firestore = getFirestore) {
         action: "payout_account_set", actor_id: uid, route_account_id: account, created_at: FieldValue.serverTimestamp(),
       });
       return {status: "saved"};
+    }
+    if (action === "grantAiCredits") {
+      // Free top-up credits for a clinic (a pilot, a goodwill gesture), or a
+      // negative number to take unused ones back.
+      const balance = await grantAiCredits(db, String(request.data?.clinicId ?? ""), Number(request.data?.credits), uid);
+      return {status: "saved", balance};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");
   };

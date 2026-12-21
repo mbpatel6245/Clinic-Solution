@@ -25,6 +25,9 @@ class OwnerClinicStats {
     this.routeAccountId = '',
     this.videoCommission30d = 0,
     this.paidUsage = const {},
+    this.aiCreditsUsed = 0,
+    this.aiCreditsAllowance,
+    this.aiTopupBalance = 0,
   });
 
   factory OwnerClinicStats.fromMap(Map<String, dynamic> m) => OwnerClinicStats(
@@ -50,7 +53,17 @@ class OwnerClinicStats {
     routeAccountId: '${m['route_account_id'] ?? ''}',
     videoCommission30d: _int(m['video_commission_30d']),
     paidUsage: _counts(m['paid_usage']),
+    aiCreditsUsed: _int(m['ai_credits_used']),
+    aiCreditsAllowance: m['ai_credits_allowance'] is num
+        ? (m['ai_credits_allowance'] as num).toInt()
+        : null,
+    aiTopupBalance: _int(m['ai_topup_balance']),
   );
+
+  /// AI credits used this month, the month's plan allowance (null before
+  /// the first AI use) and unused top-up credits.
+  final int aiCreditsUsed, aiTopupBalance;
+  final int? aiCreditsAllowance;
 
   final String id, name, code, plan, planStatus;
   final bool active, published;
@@ -152,6 +165,18 @@ class OwnerDashboardRepository {
     'clinicId': clinicId,
     'accountId': accountId,
   });
+
+  /// Gives a clinic free top-up AI credits (negative takes unused ones
+  /// back). Returns the new top-up balance.
+  Future<int> grantAiCredits(String clinicId, int credits) async {
+    final r = await _call({
+      'action': 'grantAiCredits',
+      'clinicId': clinicId,
+      'credits': credits,
+    });
+    final balance = r['balance'];
+    return balance is num ? balance.toInt() : 0;
+  }
 
   Future<void> closeDeletion(String uid) =>
       _call({'action': 'closeDeletion', 'uid': uid});

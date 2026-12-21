@@ -339,4 +339,38 @@ changes until the owner changes it: every service starts on, with no limit.
    server is not set up for.
 6. Plan subscriptions (clinics paying Uvilo) are never blocked here.
 
+## 16. AI credits per plan, top-up packs
+
+Every clinic gets AI credits each month from its plan, and each AI task uses
+a few of them. Defaults: **Free 20, Solo 200, Clinic 600** credits a month.
+Translation and decision support cost 1, a visit summary and lab results from
+text cost 2, a scanned lab report costs 5. Top-up packs (100 for ₹149, 300 for
+₹399, 1,000 for ₹1,199) are bought through a Razorpay payment link and never
+expire. Credits are on as soon as this is deployed.
+
+1. Deploy: `firebase deploy --only firestore:rules,functions:prepareClinicalAiDraft,functions:paymentCommand,functions:razorpayWebhook,functions:ownerDashboard`.
+2. Open **All clinics > Owner dashboard > AI credits** to change the
+   monthly credits per plan, the credits per task and the packs, or to switch
+   credits off. Saving writes `platform_settings/ai_credits`; with no
+   document the defaults above apply.
+3. Use **Give credits** on a clinic for free top-up credits (for the pilot
+   clinic, say). A negative number takes unused top-up credits back.
+4. If `enforce_plans` is ever turned on, set `features.ai_drafts: true` on
+   the Free plan in `platform_settings/billing`, or Free clinics get no AI at
+   all (their 20 credits would never be used).
+5. What a clinic sees: **Billing > Plan & usage** shows credits left this
+   month, top-up credits and the pack buttons (web and desktop only; store
+   builds never sell in the app, like plans). When credits run out, AI says
+   so and points admins to Plan & usage.
+6. How it counts: the month's plan credits go first, then top-up credits.
+   A task that fails gets its credits back. Plan credits reset on the 1st
+   (UTC) and do not carry over. Branches use the main clinic's plan, credits
+   and wallet. Data: `clinics/{id}/ai_credits/{yyyymm}` and
+   `clinics/{id}/ai_credits/wallet` (server only; admins, accounts and
+   doctors can read). The Paid services AI switch, clinic stop and monthly
+   limit still apply on top, as does the daily safety cap.
+7. Packs are paid in full on Razorpay's page and credited only by the signed
+   webhook, and only for the exact pack price; a different amount is marked
+   `review: amount-mismatch` on the payment link for you to check.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
