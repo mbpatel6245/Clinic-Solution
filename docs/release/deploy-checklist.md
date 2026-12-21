@@ -114,12 +114,12 @@ paid amounts are changed only by the verified webhook.
 AI only prepares drafts that a clinician checks and signs. Full steps are in
 [docs/ai/vertex-ai-setup.md](../ai/vertex-ai-setup.md):
 
-1. Enable the Vertex AI API, give the functions' service account
-   `roles/aiplatform.user` and pick a Gemini Flash model.
+1. Vertex AI API and the functions' role are in place; model
+   `gemini-3.8-flash` in region `global` (no Gemini model runs in Mumbai).
 2. Register App Check for each app (web site key goes in the GitHub variable
    `APP_CHECK_WEB_SITE_KEY`).
-3. Set `CLINIC_AI_ENABLED=true`, `CLINIC_AI_MODEL=<model>` and
-   `CLINIC_AI_LOCATION=asia-south1` in `functions/.env`, then
+3. Set `CLINIC_AI_ENABLED=true`, `CLINIC_AI_MODEL=gemini-3.8-flash` and
+   `CLINIC_AI_LOCATION=global` in `functions/.env`, then
    `firebase deploy --only functions:prepareClinicalAiDraft,functions:patientPortalCommand,firestore:rules`.
 4. Each clinic admin turns on **AI assistance for doctors** in Clinic profile.
    No app rebuild flag is needed any more.

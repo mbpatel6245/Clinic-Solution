@@ -21,42 +21,33 @@ the daily limit (100 calls per clinic, 20 per user).
 
 Project: `clinical-solution-5dc1d` (project number `715512178126`).
 
-1. Enable the Vertex AI API:
-   console.cloud.google.com → APIs & Services → Library → "Vertex AI API" →
-   Enable. Or: `gcloud services enable aiplatform.googleapis.com --project clinical-solution-5dc1d`
+1. Enable the Vertex AI API (the console now calls it **Agent Platform API**,
+   service `aiplatform.googleapis.com`). Done: it is enabled.
 2. Let the functions call it. Cloud Functions (2nd gen) run as the default
-   compute service account. Give it the "Vertex AI User" role:
-   ```
-   gcloud projects add-iam-policy-binding clinical-solution-5dc1d \
-     --member=serviceAccount:715512178126-compute@developer.gserviceaccount.com \
-     --role=roles/aiplatform.user
-   ```
-3. Pick the model. In Vertex AI → Model Garden open the current
-   **Gemini Flash** model and copy its model id (for example
-   `gemini-2.5-flash`; use the newest Flash listed). Check it answers in Mumbai:
-   ```
-   curl -s -X POST \
-     -H "Authorization: Bearer $(gcloud auth print-access-token)" \
-     -H "Content-Type: application/json" \
-     https://asia-south1-aiplatform.googleapis.com/v1/projects/clinical-solution-5dc1d/locations/asia-south1/publishers/google/models/MODEL_ID:generateContent \
-     -d '{"contents":[{"role":"user","parts":[{"text":"Reply OK"}]}]}'
-   ```
-   A reply containing "OK" means the model works in `asia-south1` (data stays
-   in India). If you get 404 "not found", the model is not offered in Mumbai:
-   try an older Flash id, or use location `global` — but `global` may process
-   data outside India, so decide that knowingly.
-4. Set a budget alert: Billing → Budgets & alerts → e.g. ₹2,000/month with
-   alerts at 50%, 90% and 100%. Flash costs a fraction of a rupee per call.
+   compute service account `715512178126-compute@developer.gserviceaccount.com`.
+   Done: it already has the **Agent Platform User** role (`roles/aiplatform.user`).
+3. Model and region. Checked 2026-12-21 in Studio: every current Gemini model
+   (gemini-3.8-flash, 3.7/3.6/3.5 Flash, 3.5/3.1 Flash-Lite, gemini-helium,
+   Gemini 4) is offered only in `global`, `us` and `eu`, not in Mumbai
+   (`asia-south1`); `gemini-2.5-flash` is no longer listed. Decided
+   2026-12-21: use **`gemini-3.8-flash`** in **`global`**. Google may process
+   the text outside India; Vertex does not keep prompts. If a Mumbai model
+   appears later, switch `CLINIC_AI_LOCATION` back to `asia-south1`.
+4. Budget alerts already exist on the billing account ("Firebase Project
+   clinical-solution-5dc1d", ₹10/month, alerts at 50/90/100%). Note the
+   Firebase-generated **spend cap of ₹100/month on Cloud Run Functions**: if
+   function spend passes it, every function pauses until the next month.
+   Raise it in Billing → Budgets & caps before AI use grows.
 
 ## 2. App Check (needed for AI only)
 
 `prepareClinicalAiDraft` is the one function that enforces App Check. In the
 Firebase console → App Check → Apps, register each app you want AI on:
 
-- **Web**: create a reCAPTCHA Enterprise key for `uvilo.in` (and the current
-  domain), register it here, then add the GitHub repository variable
-  `APP_CHECK_WEB_SITE_KEY` (Settings → Secrets and variables → Actions →
-  Variables). The web deploy passes it to the build.
+- **Web**: done 2026-12-21. reCAPTCHA Enterprise (now "Fraud Defense") key
+  "Uvilo web App Check" for `uvilo.in` (subdomains included), registered for
+  the web app, and saved as the GitHub variable `APP_CHECK_WEB_SITE_KEY`. The
+  next web deploy picks it up.
 - **Android**: Play Integrity (add the release SHA-256 of the upload key).
 - **iOS / macOS**: App Attest with DeviceCheck fallback.
 
@@ -68,8 +59,8 @@ Add to `functions/.env` (next to the other `CLINIC_*` settings):
 
 ```
 CLINIC_AI_ENABLED=true
-CLINIC_AI_MODEL=<model id from step 1.3>
-CLINIC_AI_LOCATION=asia-south1
+CLINIC_AI_MODEL=gemini-3.8-flash
+CLINIC_AI_LOCATION=global
 ```
 
 Then deploy the changed functions and rules:
