@@ -75,6 +75,11 @@ DecisionSupportPreparer? defaultDecisionSupport(SessionController session) {
 String aiFailureKey(Object error) => switch (error) {
   ClinicalAiFailure(status: 'FAILED_PRECONDITION') => 'errorOff',
   ClinicalAiFailure(status: 'PERMISSION_DENIED') => 'errorNotAllowed',
+  ClinicalAiFailure(
+    status: 'RESOURCE_EXHAUSTED',
+    message: 'ai-credits-exhausted',
+  ) =>
+    'errorCredits',
   ClinicalAiFailure(status: 'RESOURCE_EXHAUSTED') => 'errorQuota',
   ClinicalAiFailure(status: 'INVALID_ARGUMENT') => 'errorFile',
   ClinicalAiFailure(status: 'DATA_LOSS') => 'errorUnverified',

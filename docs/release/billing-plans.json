@@ -1,5 +1,5 @@
 {
-  "_note": "Paste into Firestore platform_settings/billing. Prices from the Uvilo Figma pricing page, in paise, before GST. Create one Razorpay plan per paid entry and put its id in razorpay_plan_id. Free needs no Razorpay plan: every clinic without a paid plan is on it. Limits apply only after enforce_plans is set to true.",
+  "_note": "Paste into Firestore platform_settings/billing. Prices from the Uvilo Figma pricing page, in paise, before GST. Create one Razorpay plan per paid entry and put its id in razorpay_plan_id. Free needs no Razorpay plan: every clinic without a paid plan is on it. Limits apply only after enforce_plans is set to true. AI credits per plan (Free 20, Solo 200, Clinic 600 a month) live in platform_settings/ai_credits, edited on the Owner dashboard; Free has ai_drafts true so its credits can be used once plans are enforced.",
   "enforce_plans": false,
   "plans": {
     "free": {
@@ -14,7 +14,7 @@
         "clinical_records_per_month": 100
       },
       "features": {
-        "ai_drafts": false,
+        "ai_drafts": true,
         "automation": false,
         "advanced_reports": false,
         "multi_location": false
