@@ -6,6 +6,7 @@ import {HttpsError, onCall, onRequest} from "firebase-functions/v2/https";
 import {logger} from "firebase-functions/v2";
 import {actorFor, roles} from "./patient_portal.js";
 import {MAX_FEE_PAISE, MIN_FEE_PAISE, PAYOUT_HOLD_MS} from "./video_fees.js";
+import {checkPaidService, recordPaidUsage} from "./paid_services.js";
 
 /**
  * Razorpay payments, server side only.
@@ -128,6 +129,10 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       }
       const {balance, paid} = invoicePaise(invoice);
       if (balance < 100) throw new HttpsError("failed-precondition", "nothing-to-pay");
+      // Razorpay's fee on invoice payments is paid by Uvilo: the owner can
+      // switch online invoice payments off, block a clinic or cap its links.
+      const paidService = await checkPaidService(db, "invoice_payments", clinicId, now());
+      if (paidService !== "ok") throw new HttpsError("failed-precondition", `paid-service-${paidService}`);
       const nowMs = now().getTime();
       const links = await clinicRef.collection("payment_links").where("invoice_id", "==", invoiceId).get();
       const reusable = links.docs.map((d) => d.data()).find((l) =>
@@ -150,6 +155,7 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
         created_by: uid, created_at: FieldValue.serverTimestamp(),
       });
       await audit("payment_link_created", {invoice_id: invoiceId, link_id: link.id, amount_paise: balance});
+      await recordPaidUsage(db, "invoice_payments", clinicId, 1, now());
       return {linkId: link.id, url: link.short_url, amountPaise: balance, reused: false};
     }
 

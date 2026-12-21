@@ -59,6 +59,7 @@ export {branchCommand} from "./branches.js";
 export {requestPasswordReset, requestEmailVerification} from "./auth_emails.js";
 export {pushTokenCommand} from "./push.js";
 import {seatLimitError} from "./plan_usage.js";
+import {checkPaidService, recordPaidUsage, type PaidService} from "./paid_services.js";
 
 initializeApp();
 const db = getFirestore();
@@ -215,6 +216,10 @@ async function sendNotification(
   if (job.channel === "whatsapp" && await isWhatsappOptOut(db, job.recipient, settings.defaultCountryCode)) {
     return {provider: "msg91", messageId: "", acceptedStatus: "opted_out"};
   }
+  // The owner's paid-service controls: a blocked clinic or a used-up monthly
+  // allowance skips the message instead of sending it.
+  const paid = await checkPaidService(db, job.channel, job.clinicId);
+  if (paid !== "ok") return {provider: settings.primary, messageId: "", acceptedStatus: paid};
   if (job.event && job.channel !== "whatsapp") {
     const locale = ["hi", "gu"].includes(job.templateLanguage ?? "") ? job.templateLanguage! : "en";
     let snapshot = await db.doc(`notification_templates/${job.event}_${job.channel}_${locale}`).get();
@@ -237,7 +242,9 @@ async function sendNotification(
       const providerJob = !providerOverride && provider !== settings.primary
         ? {...job, templateId: undefined}
         : job;
-      return await sendThroughProvider(provider, providerJob, settings);
+      const sent = await sendThroughProvider(provider, providerJob, settings);
+      if (!skippedStatus(sent.acceptedStatus)) await recordPaidUsage(db, job.channel as PaidService, job.clinicId);
+      return sent;
     } catch (error) {
       lastError = error;
       logger.warn("Notification provider attempt failed", {
@@ -307,7 +314,7 @@ async function claim(
       lease_expires_at: Timestamp.fromMillis(Date.now() + 5 * 60_000),
       updated_at: FieldValue.serverTimestamp(),
     });
-    return {job: jobFromData(data, clinicName), attempts: attempts + 1};
+    return {job: {...jobFromData(data, clinicName), clinicId: clinicRef.id}, attempts: attempts + 1};
   });
 }
 
@@ -518,6 +525,7 @@ export const sendTestNotification = onCall(
           message: asString(input.message, "This is a test clinic notification."),
           templateId: asString(input.templateId) || undefined,
           templateLanguage: asString(input.templateLanguage) || undefined,
+          clinicId,
         },
         settings,
         override,

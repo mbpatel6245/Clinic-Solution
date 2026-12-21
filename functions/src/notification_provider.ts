@@ -14,6 +14,8 @@ export interface NotificationJob {
   templateId?: string;
   templateLanguage?: string;
   templateVariables?: Record<string, string>;
+  /** The clinic the message is for; the owner's paid-service limits apply to it. */
+  clinicId?: string;
 }
 
 export interface SendResult {
@@ -84,5 +86,5 @@ export function phoneKey(value: string, countryCode = "91"): string {
 
 /** Accepted statuses that mean "deliberately not sent" rather than delivered. */
 export function skippedStatus(acceptedStatus: string): boolean {
-  return ["disabled", "channel_off", "opted_out"].includes(acceptedStatus);
+  return ["disabled", "channel_off", "opted_out", "service_off", "clinic_blocked", "limit_reached"].includes(acceptedStatus);
 }

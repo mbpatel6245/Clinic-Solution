@@ -214,6 +214,8 @@ class PaymentsRepository {
     } on ClinicCallableFailure catch (e) {
       throw PaymentFailure(switch (e.message) {
         'payments-disabled' => 'disabled',
+        // The product owner paused online payments, or this clinic's monthly share.
+        final m when m.startsWith('paid-service-') => 'paused',
         'nothing-to-pay' => 'nothingToPay',
         'already-subscribed' => 'alreadySubscribed',
         'plan-unavailable' => 'planUnavailable',

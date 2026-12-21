@@ -3,6 +3,7 @@ import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} 
 import {defineSecret, defineString} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {videoFeeTerms} from "./video_fees.js";
+import {checkPaidService, recordPaidUsage} from "./paid_services.js";
 import {actorFor} from "./patient_portal.js";
 
 /**
@@ -130,6 +131,9 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
         throw new HttpsError("failed-precondition", "This visit can no longer be a video visit");
       }
       if (roomDoc.exists && roomDoc.data()?.enabled !== false) return {status: "ready"};
+      // The owner's paid-service controls: each new video visit counts once.
+      const paid = await checkPaidService(db, "video", clinicId, at);
+      if (paid !== "ok") throw new HttpsError("failed-precondition", `paid-service-${paid}`);
       const video = api();
       const roomId = await video.createRoom(`uvilo-${clinicId}-${appointmentId}`.slice(0, 80).toLowerCase(),
         "Uvilo video consult");
@@ -148,6 +152,7 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
         updated_at: FieldValue.serverTimestamp(),
       });
       await audit("video_visit_enabled", fee ? {fee_paise: fee.fee_paise} : {});
+      await recordPaidUsage(db, "video", clinicId, 1, at);
       return {status: "ready"};
     }
 
@@ -155,6 +160,12 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
       const room = roomDoc.data();
       if (!room || room.enabled === false || a.visit_mode !== "video") {
         throw new HttpsError("failed-precondition", "This is not an open video visit");
+      }
+      // Switching video off, or blocking the clinic, also stops joining
+      // visits already set up; the monthly allowance only limits new ones.
+      const paid = await checkPaidService(db, "video", clinicId, at);
+      if (paid === "service_off" || paid === "clinic_blocked") {
+        throw new HttpsError("failed-precondition", `paid-service-${paid}`);
       }
       let role: string;
       if (!actor.patient && actor.clinical &&
