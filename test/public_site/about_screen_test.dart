@@ -39,7 +39,7 @@ void main() {
       await tester.tap(find.text('Send email').first);
       await tester.pumpAndSettle();
       expect(opened.single.scheme, 'mailto');
-      expect(opened.single.path, 'support@orbyteza.com');
+      expect(opened.single.path, 'support@uvilo.in');
     });
   }
 
