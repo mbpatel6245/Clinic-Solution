@@ -305,4 +305,38 @@ Nothing is charged until step 4.
 7. Tax: charge 18% GST on Uvilo's commission, and check with your CA whether
    section 194-O TDS (0.1%) applies to the clinic's share.
 
+## 15. Paid services: owner on/off, monthly limits, per-clinic stop
+
+The **Owner dashboard > Paid services** card controls everything that costs
+Uvilo money per use: WhatsApp, SMS and email (MSG91), AI drafts (Vertex AI),
+video consults (100ms) and online invoice payments (Razorpay fee). Nothing
+changes until the owner changes it: every service starts on, with no limit.
+
+1. Deploy: `firebase deploy --only firestore:rules,functions`. All
+   functions, because every one that sends a message (notification queues,
+   reminders, invitations, test sends) or starts a paid service
+   (`prepareClinicalAiDraft`, `videoConsultCommand`, `paymentCommand`) now
+   checks the owner's settings, and `ownerDashboard` reports the usage.
+2. Open **All clinics > Owner dashboard > Paid services**. For each service:
+   - the switch turns it on or off for every clinic (WhatsApp, SMS and email
+     use the same switch as Global notifications);
+   - **No monthly limit** sets how many uses one clinic may make in a
+     calendar month (a branch shares its main clinic's limit);
+   - **All clinics allowed** lets you untick clinics to stop the service for
+     them only.
+3. What a clinic sees: AI says it is switched off for now; video and online
+   payments say they are paused and to contact Uvilo support; held-back
+   messages are marked skipped (they are not sent later).
+4. Uses are counted from the moment this is deployed, in
+   `clinics/{id}/paid_usage/{yyyymm}` and `paid_usage/{yyyymm}` (server only).
+   A video visit counts once when it is set up, an invoice payment link once
+   when it is created. The limit is checked just before each use, so a burst
+   can go a few over.
+5. The "Not set up on the server yet" tag means the deploy setting is off
+   (`CLINIC_NOTIFICATIONS_ENABLED`, `CLINIC_AI_ENABLED` + `CLINIC_AI_MODEL`,
+   `CLINIC_VIDEO_ENABLED`, `CLINIC_PAYMENTS_ENABLED` in `functions/.env`).
+   The owner switch can only turn a service off; it cannot run one that the
+   server is not set up for.
+6. Plan subscriptions (clinics paying Uvilo) are never blocked here.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

@@ -717,6 +717,12 @@ service cloud.firestore {
         allow read: if isClinicAdmin(clinicId);
         allow write: if false;
       }
+      // Paid-service uses per month (messages, AI, video, payment links):
+      // counted by the server against the owner's limits.
+      match /paid_usage/{month} {
+        allow read: if isClinicAdmin(clinicId);
+        allow write: if false;
+      }
     }
 
     // Collection-group queries cannot rely on a fixed clinic ancestor.

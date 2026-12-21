@@ -21,6 +21,8 @@ export async function enqueueEvent(
     variables?: Record<string, string>;
     /** The person's Uvilo account, for app notifications. */
     uid?: string;
+    /** The clinic the event belongs to, for the owner's paid-service limits. */
+    clinicId?: string;
   },
 ): Promise<void> {
   const db = getFirestore();
@@ -33,7 +35,8 @@ export async function enqueueEvent(
     const recipient = recipients[channel];
     if (!recipient?.trim()) continue;
     const job: NotificationJob = {event, channel, recipient: recipient.trim(), patientName: data.name,
-      clinicName: data.clinic, message: "", templateLanguage: data.locale || "en", templateVariables: data.variables ?? {}};
+      clinicName: data.clinic, message: "", templateLanguage: data.locale || "en", templateVariables: data.variables ?? {},
+      ...(data.clinicId ? {clinicId: data.clinicId} : {})};
     try {
       await db.collection("notification_outbox").doc(`${hash(eventId)}_${channel}`).create({
         job, status: "queued", attempts: 0, next_attempt_at: Timestamp.now(), created_at: FieldValue.serverTimestamp(),
@@ -114,7 +117,7 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     if (!before || !after || before.status === after.status || after.status !== "approved") return;
     const clinic = (await db.doc(`clinics/${event.params.clinicId}`).get()).data();
     await enqueueEvent(event.id, "member_approved", {email: str(after.email), phone: str(after.phone), name: "Team member",
-      clinic: str(clinic?.name, "Clinic"), locale: str(after.locale, "en"), uid: str(after.uid, str(after.user_id)), variables: {roles: Array.isArray(after.roles) ? after.roles.join(", ") : str(after.role, "Team member")}});
+      clinic: str(clinic?.name, "Clinic"), locale: str(after.locale, "en"), uid: str(after.uid, str(after.user_id)), clinicId: event.params.clinicId, variables: {roles: Array.isArray(after.roles) ? after.roles.join(", ") : str(after.role, "Team member")}});
   });
 
   const notifyAppointmentChanged = onDocumentWritten({document: "clinics/{clinicId}/appointments/{appointmentId}", region, retry: true}, async (event) => {
@@ -139,7 +142,7 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     }
     await enqueueEvent(event.id, kind, {email: str(after.email), phone: str(after.phone), uid,
       name: str(after.patient_name, "Patient"), clinic: str(clinic?.name, "Clinic"), locale: str(after.locale, "en"),
-      variables: {appointment_at: `${appointmentAt} (${str(clinic?.timezone, "Asia/Kolkata")})`, appointment_id: event.params.appointmentId}});
+      clinicId: event.params.clinicId, variables: {appointment_at: `${appointmentAt} (${str(clinic?.timezone, "Asia/Kolkata")})`, appointment_id: event.params.appointmentId}});
   });
 
   const notifyInvoiceChanged = onDocumentWritten({document: "clinics/{clinicId}/invoices/{invoiceId}", region, retry: true}, async (event) => {
@@ -153,7 +156,8 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     const clinic = (await db.doc(`clinics/${event.params.clinicId}`).get()).data();
     const amount = (value: unknown) => `${str(clinic?.currency, "INR")} ${Number(value ?? 0).toFixed(2)}`;
     const recipient = {email: str(patient.email), phone: str(patient.phone), name: str(after.patient_name, "Patient"),
-      clinic: str(clinic?.name, "Clinic"), locale: str(patient.locale, "en"), uid: str(patient.user_id)};
+      clinic: str(clinic?.name, "Clinic"), locale: str(patient.locale, "en"), uid: str(patient.user_id),
+      clinicId: event.params.clinicId};
     if (!before) await enqueueEvent(`${event.id}_invoice`, "invoice_created", {...recipient,
       variables: {invoice_id: event.params.invoiceId, amount: amount(after.total), balance: amount(after.balance)}});
     if (paid > 0) await enqueueEvent(`${event.id}_payment`, "payment_received", {...recipient,

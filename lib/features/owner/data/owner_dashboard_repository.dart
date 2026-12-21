@@ -24,6 +24,7 @@ class OwnerClinicStats {
     this.videoFeePaise = 0,
     this.routeAccountId = '',
     this.videoCommission30d = 0,
+    this.paidUsage = const {},
   });
 
   factory OwnerClinicStats.fromMap(Map<String, dynamic> m) => OwnerClinicStats(
@@ -48,6 +49,7 @@ class OwnerClinicStats {
     videoFeePaise: _int(m['video_fee_paise']),
     routeAccountId: '${m['route_account_id'] ?? ''}',
     videoCommission30d: _int(m['video_commission_30d']),
+    paidUsage: _counts(m['paid_usage']),
   );
 
   final String id, name, code, plan, planStatus;
@@ -62,6 +64,10 @@ class OwnerClinicStats {
   final int videoFeePaise, videoCommission30d;
   final String routeAccountId;
 
+  /// Paid-service uses this month by service key (`whatsapp`, `ai`, ...).
+  /// A main clinic's numbers include its branches.
+  final Map<String, int> paidUsage;
+
   /// Share of the monthly record limit used, 0 to 1, or null without a limit.
   double? get usage => recordLimit == null || recordLimit == 0
       ? null
@@ -69,7 +75,12 @@ class OwnerClinicStats {
 }
 
 class OwnerStats {
-  const OwnerStats({required this.totals, required this.clinics});
+  const OwnerStats({
+    required this.totals,
+    required this.clinics,
+    this.paidUsage = const {},
+    this.paidConfigured = const {},
+  });
 
   factory OwnerStats.fromMap(Map<String, dynamic> m) => OwnerStats(
     totals: Map<String, num>.fromEntries(
@@ -81,10 +92,22 @@ class OwnerStats {
       for (final c in m['clinics'] as List? ?? const [])
         OwnerClinicStats.fromMap(Map<String, dynamic>.from(c as Map)),
     ],
+    paidUsage: _counts(m['paid_usage']),
+    paidConfigured: {
+      for (final e in (m['paid_configured'] as Map? ?? const {}).entries)
+        '${e.key}': e.value == true,
+    },
   );
 
   final Map<String, num> totals;
   final List<OwnerClinicStats> clinics;
+
+  /// Paid-service uses this month across the platform, by service key.
+  final Map<String, int> paidUsage;
+
+  /// Whether each paid service is set up in the server's deploy settings.
+  /// Missing from an older server: treated as set up.
+  final Map<String, bool> paidConfigured;
 
   num total(String key) => totals[key] ?? 0;
 }
@@ -169,6 +192,9 @@ class OwnerDashboardRepository {
 }
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
+Map<String, int> _counts(Object? v) => {
+  for (final e in (v is Map ? v : const {}).entries) '${e.key}': _int(e.value),
+};
 double _num(Object? v) => v is num ? v.toDouble() : 0;
 DateTime? _date(Object? v) {
   try {

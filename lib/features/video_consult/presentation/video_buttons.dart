@@ -14,6 +14,8 @@ String _errorKey(Object e) {
   if (e is ClinicCallableFailure) {
     if (e.message == 'outside-window') return 'outsideWindow';
     if (e.message == 'payment-required') return 'payFirst';
+    // The product owner paused video, or this clinic's monthly share is used.
+    if (e.message.startsWith('paid-service-')) return 'paused';
     if (e.message == 'video-disabled' || e.message == 'video-not-configured') {
       return 'notSetUp';
     }

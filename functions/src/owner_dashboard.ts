@@ -2,6 +2,7 @@ import {AggregateField, FieldValue, Firestore, Timestamp, getFirestore} from "fi
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {effectivePlan, usageMonth} from "./entitlements.js";
 import {validAccountId} from "./video_fees.js";
+import {type PaidService, usageCounts} from "./paid_services.js";
 
 /**
  * The product owner's view across every clinic: who is using Uvilo, how much,
@@ -24,6 +25,8 @@ export interface ClinicStats {
   plan: string; plan_status: string; published: boolean;
   /** Video consult fees: the clinic's fee, its Route linked account, and Uvilo's commission in 30 days (paise). */
   video_fee_paise: number; route_account_id: string; video_commission_30d: number;
+  /** Paid-service uses this calendar month (a main clinic's count includes its branches). */
+  paid_usage: Record<PaidService, number>;
 }
 
 export interface PlatformStats {
@@ -35,6 +38,10 @@ export interface PlatformStats {
     pending_signups: number; deletion_requests: number; video_commission_30d: number;
   };
   clinics: ClinicStats[];
+  /** Paid-service uses this month across the platform, including account emails. */
+  paid_usage: Record<PaidService, number>;
+  /** Whether each paid service is set up on the server (deploy settings), apart from the owner's switch. */
+  paid_configured: Record<PaidService, boolean>;
 }
 
 const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[\s_-]+/g, "");
@@ -60,7 +67,7 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
   const since = Timestamp.fromMillis(now.getTime() - 30 * DAY);
   const nowTs = Timestamp.fromDate(now);
   const appointments = ref.collection("appointments");
-  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission] = await Promise.all([
+  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission, paid] = await Promise.all([
     count(ref.collection("patients")),
     count(db.collection("users").where("clinic_ids", "array-contains", clinicId)),
     count(appointments.where("scheduled_at", ">=", since).where("scheduled_at", "<", nowTs)),
@@ -74,6 +81,7 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     ref.collection("billing").doc("video_fees").get(),
     ref.collection("video_payments").where("status", "==", "paid").where("paid_at", ">=", since)
       .aggregate({commission: AggregateField.sum("commission_paise")}).get(),
+    ref.collection("paid_usage").doc(String(usageMonth(now))).get(),
   ]);
   const sub = subscription.data();
   const plan = effectivePlan(billing, sub);
@@ -94,15 +102,17 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     video_fee_paise: num(videoFees.data()?.fee_paise),
     route_account_id: String(videoFees.data()?.route_account_id ?? ""),
     video_commission_30d: num(commission.data().commission),
+    paid_usage: usageCounts(paid.data()),
   };
 }
 
 export async function platformStats(db: Firestore, now = new Date()): Promise<PlatformStats> {
-  const [clinics, billing, pending, deletions] = await Promise.all([
+  const [clinics, billing, pending, deletions, paid] = await Promise.all([
     db.collection("clinics").limit(MAX_CLINICS).get(),
     db.doc("platform_settings/billing").get(),
     count(db.collection("users").where("status", "==", "pending")),
     count(db.collection("account_deletion_requests").where("status", "==", "pending")),
+    db.doc(`paid_usage/${usageMonth(now)}`).get(),
   ]);
   const rows = await Promise.all(clinics.docs.map((d) => clinicStats(db, d.id, d.data(), billing.data(), now)));
   rows.sort((a, b) => b.appointments_30d - a.appointments_30d || a.name.localeCompare(b.name));
@@ -119,6 +129,19 @@ export async function platformStats(db: Firestore, now = new Date()): Promise<Pl
       video_commission_30d: sum("video_commission_30d"),
     },
     clinics: rows,
+    paid_usage: usageCounts(paid.data()),
+    paid_configured: paidConfigured(),
+  };
+}
+
+/** Deploy-time settings (functions/.env): a service can only run when these are on. */
+export function paidConfigured(env: NodeJS.ProcessEnv = process.env): Record<PaidService, boolean> {
+  const messages = env.CLINIC_NOTIFICATIONS_ENABLED === "true";
+  return {
+    whatsapp: messages, sms: messages, email: messages,
+    ai: env.CLINIC_AI_ENABLED === "true" && !!env.CLINIC_AI_MODEL,
+    video: env.CLINIC_VIDEO_ENABLED === "true",
+    invoice_payments: env.CLINIC_PAYMENTS_ENABLED === "true",
   };
 }
 
