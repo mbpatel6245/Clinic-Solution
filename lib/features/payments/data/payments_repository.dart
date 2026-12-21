@@ -221,6 +221,7 @@ class PaymentsRepository {
         'plan-unavailable' => 'planUnavailable',
         'no-active-plan' => 'noActivePlan',
         'payment-provider-rejected' => 'providerRejected',
+        'pack-unavailable' => 'packUnavailable',
         _ => e.code == 'permission-denied' ? 'notAllowed' : 'tryAgain',
       });
     } catch (_) {
@@ -231,6 +232,17 @@ class PaymentsRepository {
   /// A Razorpay link for the invoice's unpaid balance. Reuses an open link.
   Future<PaymentLink> invoiceLink(String invoiceId) async {
     final r = await _run({'action': 'invoiceLink', 'invoiceId': invoiceId});
+    return PaymentLink(
+      id: '${r['linkId']}',
+      url: '${r['url']}',
+      amountPaise: _int(r['amountPaise']),
+    );
+  }
+
+  /// A Razorpay link for a pack of AI credits. The credits go to the main
+  /// clinic's wallet when Razorpay reports the payment.
+  Future<PaymentLink> aiCreditsLink(String packId) async {
+    final r = await _run({'action': 'aiCreditsLink', 'packId': packId});
     return PaymentLink(
       id: '${r['linkId']}',
       url: '${r['url']}',

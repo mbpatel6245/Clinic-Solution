@@ -17,6 +17,13 @@ test("unauthorized clinic and exhausted quota never invoke the model",async()=>{
   await assert.rejects(createClinicalAiHandler({...deps,authorize:async()=>true,reserve:async()=>{throw new Error("quota");}})("doctor",input),/quota/);
   assert.equal(calls,0);
 });
+test("credits come back when the model fails or returns an unusable draft",async()=>{
+  let released=0;
+  const deps={enabled:()=>true,authorize:async()=>true,reserve:async()=>async()=>{released++;}};
+  await assert.rejects(createClinicalAiHandler({...deps,generate:async()=>{throw new Error("down");}})("doctor",input),/down/);
+  await assert.rejects(createClinicalAiHandler({...deps,generate:async()=>({observations:"nope"})})("doctor",input));
+  assert.equal(released,2);
+});
 test("AI validates task, path, text size and translation language",()=>{
   for(const invalid of [{...input,clinicId:"../clinic"},{...input,text:"x".repeat(20001)},{...input,task:"diagnose"},{...input,task:"translation",language:"invalid"}]) assert.throws(()=>parseAiInput(invalid),{code:"invalid-argument"});
 });

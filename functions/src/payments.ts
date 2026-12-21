@@ -7,6 +7,7 @@ import {logger} from "firebase-functions/v2";
 import {actorFor, roles} from "./patient_portal.js";
 import {MAX_FEE_PAISE, MIN_FEE_PAISE, PAYOUT_HOLD_MS} from "./video_fees.js";
 import {checkPaidService, recordPaidUsage} from "./paid_services.js";
+import {creditSettings, walletCredit} from "./ai_credits.js";
 
 /**
  * Razorpay payments, server side only.
@@ -256,6 +257,45 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       return {feePaise: fee};
     }
 
+    if (action === "aiCreditsLink") {
+      // A top-up pack of AI credits, paid on Razorpay's hosted page. The
+      // credits go to the main clinic's wallet when the webhook says paid.
+      if (actor.patient || !(actor.admin || accounts)) throw new HttpsError("permission-denied", "Not allowed");
+      const packId = id(input.packId, "pack");
+      const settings = creditSettings((await db.doc("platform_settings/ai_credits").get()).data());
+      const pack = settings.packs.find((p) => p.id === packId);
+      if (!settings.enabled || !pack) throw new HttpsError("failed-precondition", "pack-unavailable");
+      const root = billingClinicId(clinicDoc.data(), clinicId);
+      const rootRef = db.doc(`clinics/${root}`);
+      const nowMs = now().getTime();
+      const links = await rootRef.collection("payment_links").where("pack_id", "==", pack.id).get();
+      const reusable = links.docs.map((d) => d.data()).find((l) =>
+        l.kind === "ai_credits" && l.status === "created" && l.amount_paise === pack.amount_paise &&
+        l.credits === pack.credits && Number(l.expire_by) * 1000 > nowMs + 30 * 60 * 1000);
+      if (reusable) {
+        return {linkId: reusable.link_id, url: reusable.short_url, amountPaise: pack.amount_paise, credits: pack.credits, clinicId: root, reused: true};
+      }
+      const expireBy = Math.floor(nowMs / 1000) + 86400;
+      const reference = createHash("sha256").update(`${root}/ai_credits/${pack.id}/${nowMs}`).digest("hex").slice(0, 32);
+      const link = await api().createPaymentLink({
+        amount: pack.amount_paise, currency: "INR", accept_partial: false, reference_id: reference,
+        description: `Uvilo AI credits: ${pack.credits} for ${clinicName}`.slice(0, 200), expire_by: expireBy,
+        notify: {sms: false, email: false}, reminder_enable: false,
+        notes: {clinic_id: root, pack_id: pack.id, kind: "ai_credits"},
+      });
+      await rootRef.collection("payment_links").doc(id(link.id, "link")).set({
+        link_id: link.id, kind: "ai_credits", pack_id: pack.id, credits: pack.credits,
+        amount_paise: pack.amount_paise, currency: "INR", status: link.status || "created",
+        short_url: link.short_url, reference_id: reference, expire_by: expireBy,
+        created_by: uid, created_at: FieldValue.serverTimestamp(),
+      });
+      await rootRef.collection("audit_logs").add({
+        action: "ai_credits_link_created", actor_id: uid, link_id: link.id, pack_id: pack.id,
+        credits: pack.credits, amount_paise: pack.amount_paise, created_at: FieldValue.serverTimestamp(),
+      });
+      return {linkId: link.id, url: link.short_url, amountPaise: pack.amount_paise, credits: pack.credits, clinicId: root, reused: false};
+    }
+
     if (action === "videoFeeLink") {
       const appointmentId = id(input.appointmentId, "appointment");
       const [appointmentDoc, roomDoc, paidDoc] = await db.getAll(
@@ -391,6 +431,24 @@ export function createRazorpayEventHandler(db: Firestore) {
         const paymentId = String(payment.id ?? "");
         const amount = Number(payment.amount ?? link.amount_paid ?? 0);
         if (!/^[A-Za-z0-9_]{1,64}$/.test(paymentId) || !Number.isSafeInteger(amount) || amount <= 0) {
+          record();
+          return true;
+        }
+        if (stored.kind === "ai_credits") {
+          // Credits only for the exact pack price, and only once per link.
+          if (stored.status !== "paid") {
+            const credits = Number(stored.credits);
+            const exact = amount === stored.amount_paise && Number.isSafeInteger(credits) && credits > 0;
+            tx.update(linkRef, {status: "paid", paid_at: FieldValue.serverTimestamp(), payment_id: paymentId,
+              ...(exact ? {} : {review: "amount-mismatch", paid_amount_paise: amount})});
+            if (exact) {
+              tx.set(clinicRef.collection("ai_credits").doc("wallet"), walletCredit(credits, "purchased"), {merge: true});
+              tx.create(clinicRef.collection("audit_logs").doc(), {
+                action: "ai_credits_purchased", actor_id: "razorpay", link_id: stored.link_id, payment_id: paymentId,
+                credits, amount_paise: amount, created_at: FieldValue.serverTimestamp(),
+              });
+            }
+          }
           record();
           return true;
         }
