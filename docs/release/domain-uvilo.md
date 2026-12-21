@@ -42,8 +42,9 @@ MSG91_EMAIL_DOMAIN=uvilo.in
 MSG91_EMAIL_FROM=no-reply@uvilo.in
 ```
 
-then `firebase deploy --only functions`. Support addresses stay
-`support@orbyteza.com` and `inquiry@orbyteza.com` (company mailboxes).
+then `firebase deploy --only functions`. Product support is
+`support@uvilo.in` (app, emails, store listings); `inquiry@orbyteza.com` stays
+the company address for sales and privacy or grievance requests.
 
 ## Razorpay
 

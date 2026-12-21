@@ -18,7 +18,7 @@ abstract final class ClinicBrand {
   /// Product help. Override with `--dart-define=SUPPORT_EMAIL=...`.
   static const supportEmail = String.fromEnvironment(
     'SUPPORT_EMAIL',
-    defaultValue: 'support@orbyteza.com',
+    defaultValue: 'support@uvilo.in',
   );
 
   /// Sales, partnerships and clinic network enquiries.

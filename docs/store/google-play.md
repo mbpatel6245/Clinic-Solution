@@ -31,7 +31,7 @@ Use the description in [app-store.md](app-store.md) unchanged.
 | 10-inch tablet screenshots | `screenshots/android-tablet-10/` |
 
 Category: **Medical**. Tags: Medical, Productivity, Business.
-Contact email: support@orbyteza.com. Website: https://uvilo.in/.
+Contact email: support@uvilo.in. Website: https://uvilo.in/.
 Privacy policy: https://uvilo.in/privacy.
 
 ## App content (Policy > App content)

@@ -1,6 +1,6 @@
 # Uvilo email branding
 
-These templates use the existing company logo hosted at https://orbyteza.com/assets/logo-dark.png, ORBYTEZA TECH LLP, and inquiry@orbyteza.com.
+These templates use the existing company logo hosted at https://orbyteza.com/assets/logo-dark.png, ORBYTEZA TECH LLP, and support@uvilo.in for the "Contact support" link.
 
 - `firebase-verification.html`: proposed verification design; preserve `%LINK%` and `%EMAIL%`.
 - `firebase-password-reset.html`: proposed reset design; preserve `%LINK%` and `%EMAIL%`.
