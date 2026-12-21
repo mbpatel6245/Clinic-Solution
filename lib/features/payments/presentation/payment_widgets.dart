@@ -14,6 +14,8 @@ import '../../../ui/widgets/app_design.dart';
 import '../data/payments_repository.dart';
 import '../../../core/platform/store_policy.dart';
 import 'razorpay_checkout.dart';
+import '../../ai_credits/data/ai_credits_repository.dart';
+import '../../ai_credits/presentation/ai_credits_card.dart';
 
 String paymentText(BuildContext context, String key) =>
     context.tr('payments', key);
@@ -200,8 +202,12 @@ class ClinicPlanSection extends StatefulWidget {
     this.opener,
     this.checkout,
     this.purchasesAllowed,
+    this.aiCredits,
   });
   final String clinicId;
+
+  /// AI credit reads; tests pass a fake.
+  final AiCreditsRepository? aiCredits;
 
   /// Store builds hide plan purchases; see [inAppPlanPurchasesAllowed].
   /// Tests pass a value.
@@ -486,6 +492,15 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                   ),
                 ),
               ],
+              const SizedBox(height: AppSpacing.md),
+              AiCreditsCard(
+                clinicId: widget.clinicId,
+                planCode: sub != null && sub.active ? sub.planCode : 'free',
+                canBuy: canBuy,
+                payments: _repo,
+                repository: widget.aiCredits,
+                openPage: (url) => openPaymentPage(url, opener: widget.opener),
+              ),
               const SizedBox(height: AppSpacing.md),
               if (!canBuy)
                 Text(

@@ -9,6 +9,8 @@ import '../../video_consult/data/video_fee_repository.dart';
 import '../../video_consult/presentation/video_fee_owner.dart';
 import '../data/owner_dashboard_repository.dart';
 import '../data/paid_services_repository.dart';
+import '../../ai_credits/data/ai_credits_repository.dart';
+import 'ai_credits_owner_section.dart';
 import 'paid_services_section.dart';
 
 /// Platform-wide numbers for the product owner: totals, a row per clinic
@@ -19,6 +21,7 @@ class OwnerDashboard extends StatefulWidget {
     this.repository,
     this.videoFeeSettings,
     this.paidServices,
+    this.aiCredits,
   });
 
   final OwnerDashboardRepository? repository;
@@ -28,6 +31,9 @@ class OwnerDashboard extends StatefulWidget {
 
   /// Test seam for the paid-service settings.
   final PaidServicesRepository? paidServices;
+
+  /// Test seam for the AI credit settings.
+  final AiCreditsRepository? aiCredits;
 
   @override
   State<OwnerDashboard> createState() => _OwnerDashboardState();
@@ -82,6 +88,13 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
         OwnerPaidServicesSection(
           stats: _stats,
           repository: widget.paidServices,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        OwnerAiCreditsSection(
+          stats: _stats,
+          owner: _repo,
+          repository: widget.aiCredits,
+          onChanged: _refresh,
         ),
         const SizedBox(height: AppSpacing.lg),
         OwnerVideoFeesSection(
