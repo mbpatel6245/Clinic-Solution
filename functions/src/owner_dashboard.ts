@@ -1,16 +1,18 @@
 import {AggregateField, FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {grantAiCredits} from "./ai_credits.js";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
-import {effectivePlan, usageMonth} from "./entitlements.js";
+import {effectivePlan, planGrant, usageMonth} from "./entitlements.js";
+import {liveOwnerAuth, monthlyPaise, ownerActions, platformAudit, type OwnerAuthApi} from "./owner_admin.js";
 import {validAccountId} from "./video_fees.js";
 import {type PaidService, usageCounts} from "./paid_services.js";
 
 /**
  * The product owner's view across every clinic: who is using Uvilo, how much,
  * on which plan, and what is waiting for the owner (sign-up approvals and
- * account deletion requests). Read-only apart from closing a deletion request.
+ * account deletion requests). The actions on clinics, accounts and plans are
+ * in owner_admin.ts.
  *
- * Only numbers leave the server: no patient names, phones or records.
+ * The statistics are numbers only: no patient names, phones or records.
  */
 
 const OWNER_ROLES = ["owner", "productowner", "platformowner", "superadmin"];
@@ -30,6 +32,11 @@ export interface ClinicStats {
   paid_usage: Record<PaidService, number>;
   /** AI credits used this month, the month's plan allowance (null before the first AI use) and unused top-up credits. */
   ai_credits_used: number; ai_credits_allowance: number | null; ai_topup_balance: number;
+  /** Plan income per month (a yearly plan counts a twelfth) and plan payments received in 30 days, in paise. */
+  mrr_paise: number; plan_paid_30d_paise: number;
+  created_at: string | null; parent_clinic_id: string;
+  /** When a plan the owner granted ends (seconds), 0 for no end, null without one. */
+  grant_until: number | null;
 }
 
 export interface PlatformStats {
@@ -39,8 +46,11 @@ export interface PlatformStats {
     appointments_30d: number; web_requests_open: number;
     invoiced_30d: number; collected_30d: number; records_this_month: number;
     pending_signups: number; deletion_requests: number; video_commission_30d: number;
+    mrr_paise: number; plan_paid_30d_paise: number; paying_clinics: number;
   };
   clinics: ClinicStats[];
+  /** Deleted clinics that can still be restored. */
+  trash: Array<{id: string; name: string; deleted_at: string | null; with_main: boolean}>;
   /** Paid-service uses this month across the platform, including account emails. */
   paid_usage: Record<PaidService, number>;
   /** Whether each paid service is set up on the server (deploy settings), apart from the owner's switch. */
@@ -65,12 +75,12 @@ async function count(query: FirebaseFirestore.Query): Promise<number> {
 }
 
 export async function clinicStats(db: Firestore, clinicId: string, clinic: FirebaseFirestore.DocumentData,
-  billing: FirebaseFirestore.DocumentData | undefined, now: Date): Promise<ClinicStats> {
+  billing: FirebaseFirestore.DocumentData | undefined, now: Date, createTime?: Timestamp): Promise<ClinicStats> {
   const ref = db.collection("clinics").doc(clinicId);
   const since = Timestamp.fromMillis(now.getTime() - 30 * DAY);
   const nowTs = Timestamp.fromDate(now);
   const appointments = ref.collection("appointments");
-  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission, paid, credits, wallet] = await Promise.all([
+  const [patients, staff, appts, upcoming, web, money, usage, subscription, page, videoFees, commission, paid, credits, wallet, planPaid] = await Promise.all([
     count(ref.collection("patients")),
     count(db.collection("users").where("clinic_ids", "array-contains", clinicId)),
     count(appointments.where("scheduled_at", ">=", since).where("scheduled_at", "<", nowTs)),
@@ -87,8 +97,12 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     ref.collection("paid_usage").doc(String(usageMonth(now))).get(),
     ref.collection("ai_credits").doc(String(usageMonth(now))).get(),
     ref.collection("ai_credits").doc("wallet").get(),
+    ref.collection("billing_payments").where("received_at", ">=", since)
+      .aggregate({paid: AggregateField.sum("amount_paise")}).get(),
   ]);
+
   const sub = subscription.data();
+  const grant = planGrant(sub, now.getTime());
   const plan = effectivePlan(billing, sub);
   const limit = billing?.enforce_plans === true ? plan?.limits?.clinical_records_per_month : undefined;
   return {
@@ -111,6 +125,10 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     ai_credits_used: num(credits.data()?.used),
     ai_credits_allowance: credits.exists ? num(credits.data()?.allowance) : null,
     ai_topup_balance: num(wallet.data()?.balance),
+    mrr_paise: monthlyPaise(sub, now.getTime()), plan_paid_30d_paise: num(planPaid.data().paid),
+    created_at: (clinic.created_at instanceof Timestamp ? clinic.created_at : createTime)?.toDate().toISOString() ?? null,
+    parent_clinic_id: String(clinic.parent_clinic_id ?? ""),
+    grant_until: grant?.plan_code ? num(grant.until) : null,
   };
 }
 
@@ -122,7 +140,8 @@ export async function platformStats(db: Firestore, now = new Date()): Promise<Pl
     count(db.collection("account_deletion_requests").where("status", "==", "pending")),
     db.doc(`paid_usage/${usageMonth(now)}`).get(),
   ]);
-  const rows = await Promise.all(clinics.docs.map((d) => clinicStats(db, d.id, d.data(), billing.data(), now)));
+  const trashed = clinics.docs.filter((d) => d.data().deleted_at);
+  const rows = await Promise.all(clinics.docs.filter((d) => !d.data().deleted_at).map((d) => clinicStats(db, d.id, d.data(), billing.data(), now, d.createTime)));
   rows.sort((a, b) => b.appointments_30d - a.appointments_30d || a.name.localeCompare(b.name));
   const sum = (key: keyof ClinicStats) => rows.reduce((t, r) => t + num(r[key]), 0);
   return {
@@ -135,8 +154,14 @@ export async function platformStats(db: Firestore, now = new Date()): Promise<Pl
       records_this_month: sum("records_this_month"),
       pending_signups: pending, deletion_requests: deletions,
       video_commission_30d: sum("video_commission_30d"),
+      mrr_paise: sum("mrr_paise"), plan_paid_30d_paise: sum("plan_paid_30d_paise"),
+      paying_clinics: rows.filter((r) => r.mrr_paise > 0).length,
     },
     clinics: rows,
+    trash: trashed.map((d) => ({
+      id: d.id, name: String(d.data().name ?? d.id), with_main: d.data().deleted_with_main === true,
+      deleted_at: d.data().deleted_at instanceof Timestamp ? d.data().deleted_at.toDate().toISOString() : null,
+    })).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at))),
     paid_usage: usageCounts(paid.data()),
     paid_configured: paidConfigured(),
   };
@@ -153,18 +178,22 @@ export function paidConfigured(env: NodeJS.ProcessEnv = process.env): Record<Pai
   };
 }
 
-export function createOwnerHandler(dbFactory: () => Firestore = getFirestore) {
+export function createOwnerHandler(dbFactory: () => Firestore = getFirestore, auth: OwnerAuthApi = liveOwnerAuth) {
   return async (request: CallableRequest) => {
     const db = dbFactory();
     const uid = await requireOwner(db, request);
     const action = String(request.data?.action ?? "stats");
     if (action === "stats") return platformStats(db);
+    if (Object.hasOwn(ownerActions, action)) {
+      return ownerActions[action]({db, uid, auth, input: request.data ?? {}, now: new Date()});
+    }
     if (action === "closeDeletion") {
       const target = String(request.data?.uid ?? "");
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(target)) throw new HttpsError("invalid-argument", "Unknown request");
       const ref = db.doc(`account_deletion_requests/${target}`);
       if (!(await ref.get()).exists) throw new HttpsError("not-found", "Unknown request");
       await ref.set({status: "done", done_by: uid, done_at: FieldValue.serverTimestamp()}, {merge: true});
+      await platformAudit(db, uid, "deletion_request_closed", {type: "account", id: target});
       return {status: "done"};
     }
     if (action === "setPayoutAccount") {
@@ -183,12 +212,14 @@ export function createOwnerHandler(dbFactory: () => Firestore = getFirestore) {
       await clinicRef.collection("audit_logs").add({
         action: "payout_account_set", actor_id: uid, route_account_id: account, created_at: FieldValue.serverTimestamp(),
       });
+      await platformAudit(db, uid, "payout_account_set", {type: "clinic", id: clinicId});
       return {status: "saved"};
     }
     if (action === "grantAiCredits") {
       // Free top-up credits for a clinic (a pilot, a goodwill gesture), or a
       // negative number to take unused ones back.
       const balance = await grantAiCredits(db, String(request.data?.clinicId ?? ""), Number(request.data?.credits), uid);
+      await platformAudit(db, uid, "ai_credits_granted", {type: "clinic", id: String(request.data?.clinicId)}, {credits: Number(request.data?.credits)});
       return {status: "saved", balance};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");

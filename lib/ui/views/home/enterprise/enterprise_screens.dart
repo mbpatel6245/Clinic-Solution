@@ -10,7 +10,8 @@ import '../../../../features/reminder_rule/presentation/reminder_rule_page.dart'
 import '../../../../features/patient_portal/presentation/patient_inbox_screen.dart'
     show BillingRequestsSection;
 import '../../../../features/public_site/presentation/clinic_page_publisher.dart';
-import '../../../../features/owner/presentation/owner_dashboard.dart';
+import '../../../../features/owner/data/owner_dashboard_repository.dart';
+import '../../../../features/owner/presentation/owner_console.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -393,10 +394,23 @@ class ClinicSetupScreen extends StatelessWidget {
       ),
     );
     if (saved != true || name.text.trim().isEmpty || !context.mounted) return;
-    final id = await context.read<FirebaseFireStore>().createClinic(
-      name.text,
-      sharePrescriptionsWithPatients: sharePrescriptions,
-    );
+    final String id;
+    try {
+      id = await context.read<FirebaseFireStore>().createClinic(
+        name.text,
+        sharePrescriptionsWithPatients: sharePrescriptions,
+      );
+    } catch (error) {
+      if (context.mounted) {
+        _notice(
+          context,
+          error is StateError
+              ? context.tr('console', 'nameTaken')
+              : context.tr('console', 'err_generic'),
+        );
+      }
+      return;
+    }
     if (context.mounted) {
       await context.read<SessionController>().selectClinic(id);
     }
@@ -639,30 +653,14 @@ class ClinicSetupScreen extends StatelessWidget {
   }
 
   Future<void> _deleteClinic(BuildContext context, ClinicProfile clinic) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.tr('admin', 'deleteClinic2')),
-        content: Text(
-          'Delete ${clinic.name}? Existing clinic records will no longer be accessible from the platform.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(context.tr('admin', 'cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(context.tr('admin', 'delete')),
-          ),
-        ],
-      ),
+    final session = context.read<SessionController>();
+    final deleted = await deleteClinicFlow(
+      context,
+      OwnerDashboardRepository(),
+      clinic.id,
+      clinic.name,
     );
-    if (confirmed != true || !context.mounted) return;
-    await context.read<FirebaseFireStore>().deleteClinic(clinic.id);
-    if (context.mounted) {
-      await context.read<SessionController>().showAllClinics();
-    }
+    if (deleted) await session.showAllClinics();
   }
 }
 
@@ -1041,61 +1039,60 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
   );
 }
 
-class PlatformOverviewScreen extends StatelessWidget {
-  const PlatformOverviewScreen({super.key});
+/// Records of every clinic by module. Showing them is logged first.
+class PlatformDataScreen extends StatefulWidget {
+  const PlatformDataScreen({super.key, required this.console});
+  final OwnerConsole console;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<ClinicProfile>>(
-    stream: context.read<FirebaseFireStore>().streamAllClinics(),
-    builder: (context, snapshot) {
-      final clinics = snapshot.data ?? const <ClinicProfile>[];
-      final active = clinics.where((clinic) => clinic.active).length;
-      return AppPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _heading(
-              context,
-              context.tr('admin', 'allClinics'),
-              context.tr('admin', 'platformWideWorkspaceSelectA'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            ResponsiveGrid(
-              children: [
-                AppMetricCard(
-                  label: context.tr('admin', 'totalClinics'),
-                  value: '${clinics.length}',
-                  icon: Icons.apartment_outlined,
-                ),
-                AppMetricCard(
-                  label: context.tr('admin', 'activeClinics'),
-                  value: '$active',
-                  icon: Icons.verified_outlined,
-                ),
-                AppMetricCard(
-                  label: context.tr('admin', 'inactiveClinics'),
-                  value: '${clinics.length - active}',
-                  icon: Icons.pause_circle_outline,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            const OwnerDashboard(),
-            const SizedBox(height: AppSpacing.lg),
-            AppSection(
-              title: context.tr('admin', 'clinicDirectory'),
-              child: _ClinicDirectory(
-                clinics: clinics,
-                activeClinicId: SessionController.allClinicsId,
-                onSelected: context.read<SessionController>().selectClinic,
+  State<PlatformDataScreen> createState() => _PlatformDataScreenState();
+}
+
+class _PlatformDataScreenState extends State<PlatformDataScreen> {
+  bool _open = false, _busy = false;
+
+  Future<void> _show() async {
+    setState(() => _busy = true);
+    try {
+      await widget.console.repository.run('openAllData');
+      if (mounted) setState(() => _open = true);
+    } catch (error) {
+      if (mounted) _notice(context, ownerError(context, error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppPage(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppPageHeading(
+          title: context.tr('console', 'dataTitle'),
+          introduction: context.tr('console', 'dataIntro'),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        if (!_open)
+          AppSection(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton(
+                key: const Key('owner-show-data'),
+                onPressed: _busy ? null : _show,
+                child: Text(context.tr('console', 'dataShow')),
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            _PlatformDataExplorer(clinics: clinics),
-          ],
-        ),
-      );
-    },
+          )
+        else
+          StreamBuilder<List<ClinicProfile>>(
+            stream: context.read<FirebaseFireStore>().streamAllClinics(),
+            builder: (context, snapshot) => _PlatformDataExplorer(
+              clinics: snapshot.data ?? const <ClinicProfile>[],
+            ),
+          ),
+      ],
+    ),
   );
 }
 

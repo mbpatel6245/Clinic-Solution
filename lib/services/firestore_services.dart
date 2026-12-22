@@ -1179,6 +1179,7 @@ class FirebaseFireStore with ChangeNotifier {
   Stream<List<ClinicProfile>> streamAllClinics() =>
       _db.collection('clinics').snapshots().map((snapshot) {
         final clinics = snapshot.docs
+            .where((doc) => doc.data()['deleted_at'] == null)
             .map((doc) => ClinicProfile.fromMap(doc.data(), doc.id))
             .toList();
         clinics.sort((a, b) => a.name.compareTo(b.name));
@@ -1570,20 +1571,6 @@ class FirebaseFireStore with ChangeNotifier {
         'name_normalized': clinic.name.trim().toLowerCase(),
         'updated_at': FieldValue.serverTimestamp(),
       });
-    });
-  }
-
-  Future<void> deleteClinic(String clinicId) async {
-    final reference = _db.collection('clinics').doc(clinicId);
-    await _db.runTransaction((transaction) async {
-      final clinic = await transaction.get(reference);
-      final name = clinic.data()?['name']?.toString() ?? '';
-      if (name.isNotEmpty) {
-        transaction.delete(
-          _db.collection('clinic_name_keys').doc(_clinicNameKey(name)),
-        );
-      }
-      transaction.delete(reference);
     });
   }
 

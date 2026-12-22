@@ -15,19 +15,41 @@ export function planInEffect(subscription: DocumentData, nowMs: number = Date.no
 /** The plan code a clinic without a paid plan falls back to. */
 export const FREE_PLAN = "free";
 
+/** A plan or limits the platform owner gave the clinic, while it lasts. */
+export function planGrant(subscription: DocumentData | undefined, nowMs: number = Date.now()): DocumentData | null {
+  const grant = subscription?.override;
+  if (!grant || typeof grant !== "object") return null;
+  const until = Number(grant.until ?? 0);
+  return until > 0 && until * 1000 <= nowMs ? null : grant;
+}
+
+const monthly = (plan: DocumentData | undefined) =>
+  Number(plan?.amount_paise ?? 0) / (plan?.interval === "yearly" ? 12 : 1);
+
 /**
- * The plan that applies to a clinic: its active paid plan, otherwise the
- * Free plan when the platform offers one, otherwise none.
+ * The code of the plan that applies to a clinic: the better of its active
+ * paid plan and a plan the owner granted, otherwise the Free plan when the
+ * platform offers one, otherwise none.
  */
+export function effectivePlanCode(billing: DocumentData | undefined, subscription: DocumentData | undefined,
+  nowMs: number = Date.now()): string | null {
+  const plans = billing?.plans ?? {};
+  const paid = subscription && planInEffect(subscription, nowMs) ? String(subscription.plan_code ?? "") : "";
+  const granted = String(planGrant(subscription, nowMs)?.plan_code ?? "");
+  if (plans[granted] && (!plans[paid] || monthly(plans[granted]) >= monthly(plans[paid]))) return granted;
+  if (plans[paid]) return paid;
+  const free = plans[FREE_PLAN];
+  return free && free.active !== false ? FREE_PLAN : null;
+}
+
+/** The plan that applies, with any limits the owner set for this clinic on top. */
 export function effectivePlan(billing: DocumentData | undefined, subscription: DocumentData | undefined,
   nowMs: number = Date.now()): DocumentData | null {
-  const plans = billing?.plans ?? {};
-  if (subscription && planInEffect(subscription, nowMs)) {
-    const paid = plans[String(subscription.plan_code ?? "")];
-    if (paid) return paid;
-  }
-  const free = plans[FREE_PLAN];
-  return free && free.active !== false ? free : null;
+  const code = effectivePlanCode(billing, subscription, nowMs);
+  const plan = code ? billing!.plans[code] : null;
+  const limits = planGrant(subscription, nowMs)?.limits;
+  if (!limits || Object.keys(limits).length === 0) return plan;
+  return {...(plan ?? {}), limits: {...(plan?.limits ?? {}), ...limits}};
 }
 
 /**

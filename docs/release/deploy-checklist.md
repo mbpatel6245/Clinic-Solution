@@ -164,12 +164,11 @@ AI only prepares drafts that a clinician checks and signs. Full steps are in
 2. Give your own account the owner role once: in Firestore, open
    `users/<your uid>` and set `role` to `platform_owner` and `status` to
    `approved`. Sign out and in again.
-3. In the app, open the clinic switcher and pick **All clinics**. The
-   **Platform statistics** section shows totals, a row per clinic (plan,
-   records used this month, patients, staff, bookings, web requests, billing)
-   and open account deletion requests.
-4. For a deletion request: delete the user in Firebase Authentication and
-   their `users/<uid>` profile, then press **Mark done**.
+3. In the app, open the clinic switcher and pick **All clinics**. Section 17
+   describes the pages.
+4. For a deletion request: open **Accounts > People who asked to be deleted**
+   and press **Delete**. It removes the profile and the sign-in, and closes the
+   request.
 
 ## 8. Request workflows and appointment reminders (Figma 64-67, 65, 70)
 
@@ -290,7 +289,7 @@ Nothing is charged until step 4.
    The Razorpay webhook already sends `payment_link.paid`; nothing to add.
 3. For each clinic: in Razorpay Dashboard > **Route > Linked accounts**, add
    the clinic (business name, PAN, bank account; Razorpay checks the bank).
-   Copy its id (`acc_...`). In Uvilo, open the **Owner dashboard > Paid
+   Copy its id (`acc_...`). In Uvilo, open **All clinics > Paid
    video consults**, press **Add account** on that clinic and paste the id.
 4. On the same card, set the commission (default 5%) and switch **Paid
    video consults** on. Removing a clinic's account turns fees off for that
@@ -307,7 +306,7 @@ Nothing is charged until step 4.
 
 ## 15. Paid services: owner on/off, monthly limits, per-clinic stop
 
-The **Owner dashboard > Paid services** card controls everything that costs
+The **All clinics > Paid services** page controls everything that costs
 Uvilo money per use: WhatsApp, SMS and email (MSG91), AI drafts (Vertex AI),
 video consults (100ms) and online invoice payments (Razorpay fee). Nothing
 changes until the owner changes it: every service starts on, with no limit.
@@ -317,7 +316,7 @@ changes until the owner changes it: every service starts on, with no limit.
    reminders, invitations, test sends) or starts a paid service
    (`prepareClinicalAiDraft`, `videoConsultCommand`, `paymentCommand`) now
    checks the owner's settings, and `ownerDashboard` reports the usage.
-2. Open **All clinics > Owner dashboard > Paid services**. For each service:
+2. Open **All clinics > Paid services**. For each service:
    - the switch turns it on or off for every clinic (WhatsApp, SMS and email
      use the same switch as Global notifications);
    - **No monthly limit** sets how many uses one clinic may make in a
@@ -349,7 +348,7 @@ text cost 2, a scanned lab report costs 5. Top-up packs (100 for ₹149, 300 for
 expire. Credits are on as soon as this is deployed.
 
 1. Deploy: `firebase deploy --only firestore:rules,functions:prepareClinicalAiDraft,functions:paymentCommand,functions:razorpayWebhook,functions:ownerDashboard`.
-2. Open **All clinics > Owner dashboard > AI credits** to change the
+2. Open **All clinics > Paid services > AI credits** to change the
    monthly credits per plan, the credits per task and the packs, or to switch
    credits off. Saving writes `platform_settings/ai_credits`; with no
    document the defaults above apply.
@@ -372,5 +371,33 @@ expire. Credits are on as soon as this is deployed.
 7. Packs are paid in full on Razorpay's page and credited only by the signed
    webhook, and only for the exact pack price; a different amount is marked
    `review: amount-mismatch` on the payment link for you to check.
+
+## 17. Platform owner console
+
+The owner account (All clinics) has its own menu: Overview, Clinics, Accounts,
+Plans & income, Paid services, Activity log and All data. Until the functions
+are deployed, these pages show an error, because the app calls new server
+actions.
+
+1. Deploy all functions: `firebase deploy --only functions`. No rules or index
+   changes are needed. New: `auditPlatformSettings`, `auditOwnerOpenings`.
+   Changed: `ownerDashboard`, `cleanupDeletedClinic`, `paymentCommand`,
+   `prepareClinicalAiDraft` and everything that checks plan limits.
+2. Sign in as the owner, choose **All clinics** and check each page opens.
+3. Deleting a clinic has two steps. **Clinics > (clinic) > Delete** closes it
+   and keeps its data under **Deleted clinics**, where it can be restored.
+   **Delete for good** erases it, its branches and all their records, and asks
+   for the clinic name. A clinic Razorpay still charges cannot be deleted until
+   its plan is cancelled. A restored clinic must publish its public page again.
+4. **Give a free plan or limits** (on a clinic) is stored as `override` in
+   `clinics/{id}/billing/subscription`. The better of the paid and the given
+   plan applies. Limits only bind while **Plans & income > Apply plan limits**
+   is on.
+5. A new plan price needs a new plan in Razorpay first; enter its id with the
+   price. Clinics already paying keep the old price.
+6. Every owner action, every clinic opened by an owner account and every change
+   to platform settings is written to `platform_audit`, which only the server
+   can write. Private notes are in `platform_clinic_notes` and reasons for
+   suspending an account in `platform_suspensions`; clinics can read neither.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

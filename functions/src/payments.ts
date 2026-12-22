@@ -240,6 +240,8 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
         amount_paise: plan.amount_paise, interval: plan.interval, status: sub.status || "created",
         short_url: sub.short_url, cancel_at_cycle_end: false, started_by: uid,
         created_at: FieldValue.serverTimestamp(), last_event_at: 0,
+        // A plan or limits the owner gave this clinic outlive a new checkout.
+        ...(current?.override ? {override: current.override} : {}),
       });
       await audit("subscription_started", {subscription_id: sub.id, plan_code: planCode});
       return {subscriptionId: sub.id, url: sub.short_url, reused: false, keyId: keyId()};

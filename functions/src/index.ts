@@ -49,6 +49,7 @@ export {publicClinicCommand} from "./public_clinics.js";
 export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
 export {ownerDashboard} from "./owner_dashboard.js";
+export {auditOwnerOpenings, auditPlatformSettings} from "./owner_admin.js";
 export {accessRequestCommand} from "./access_requests.js";
 export {clinicDataExport} from "./clinic_export.js";
 export {videoConsultCommand} from "./video_consults.js";
@@ -607,7 +608,8 @@ export const deleteAuthUserAfterProfileDeletion = onDocumentDeleted(
 );
 
 export const cleanupDeletedClinic = onDocumentDeleted(
-  {document: "clinics/{clinicId}", region: REGION},
+  // A large clinic holds many records: allow the longest run an event gets.
+  {document: "clinics/{clinicId}", region: REGION, timeoutSeconds: 540, memory: "512MiB"},
   async (event) => {
     const clinicId = event.params.clinicId;
     const users = await db.collection("users")

@@ -28,6 +28,10 @@ class OwnerClinicStats {
     this.aiCreditsUsed = 0,
     this.aiCreditsAllowance,
     this.aiTopupBalance = 0,
+    this.mrrPaise = 0,
+    this.planPaid30dPaise = 0,
+    this.grantUntil,
+    this.parentClinicId = '',
   });
 
   factory OwnerClinicStats.fromMap(Map<String, dynamic> m) => OwnerClinicStats(
@@ -58,7 +62,23 @@ class OwnerClinicStats {
         ? (m['ai_credits_allowance'] as num).toInt()
         : null,
     aiTopupBalance: _int(m['ai_topup_balance']),
+    mrrPaise: _int(m['mrr_paise']),
+    planPaid30dPaise: _int(m['plan_paid_30d_paise']),
+    grantUntil: m['grant_until'] is num
+        ? (m['grant_until'] as num).toInt()
+        : null,
+    parentClinicId: '${m['parent_clinic_id'] ?? ''}',
   );
+
+  /// Plan income a month and plan payments in 30 days, in paise.
+  final int mrrPaise, planPaid30dPaise;
+
+  /// End of a plan the owner gave (seconds), 0 without an end, null without one.
+  final int? grantUntil;
+  final String parentClinicId;
+
+  /// Razorpay could not renew the plan: the clinic needs a call.
+  bool get paymentDue => planStatus == 'pending' || planStatus == 'halted';
 
   /// AI credits used this month, the month's plan allowance (null before
   /// the first AI use) and unused top-up credits.
@@ -93,6 +113,7 @@ class OwnerStats {
     required this.clinics,
     this.paidUsage = const {},
     this.paidConfigured = const {},
+    this.trash = const [],
   });
 
   factory OwnerStats.fromMap(Map<String, dynamic> m) => OwnerStats(
@@ -110,7 +131,19 @@ class OwnerStats {
       for (final e in (m['paid_configured'] as Map? ?? const {}).entries)
         '${e.key}': e.value == true,
     },
+    trash: [
+      for (final t in (m['trash'] as List? ?? const []).cast<Map>())
+        DeletedClinic(
+          id: '${t['id']}',
+          name: '${t['name'] ?? ''}',
+          withMain: t['with_main'] == true,
+          deletedAt: DateTime.tryParse('${t['deleted_at']}')?.toLocal(),
+        ),
+    ],
   );
+
+  /// Deleted clinics that can still be restored.
+  final List<DeletedClinic> trash;
 
   final Map<String, num> totals;
   final List<OwnerClinicStats> clinics;
@@ -123,6 +156,20 @@ class OwnerStats {
   final Map<String, bool> paidConfigured;
 
   num total(String key) => totals[key] ?? 0;
+}
+
+class DeletedClinic {
+  const DeletedClinic({
+    required this.id,
+    required this.name,
+    this.withMain = false,
+    this.deletedAt,
+  });
+  final String id, name;
+
+  /// A branch deleted together with its main clinic; it comes back with it.
+  final bool withMain;
+  final DateTime? deletedAt;
 }
 
 class DeletionRequest {
@@ -146,10 +193,27 @@ class OwnerDashboardRepository {
     ClinicStore? store,
     Stream<List<DeletionRequest>> Function()? deletions,
   }) : _deletions = deletions,
-       _call =
-           call ??
-           ((input) => ScopedClinicCallable('').call('ownerDashboard', input)),
+       _call = call ?? _callable,
        _store = store;
+
+  /// The transport refuses input for a clinic it was not opened for, so an
+  /// action on a clinic opens it for that clinic.
+  static Future<Map<String, dynamic>> _callable(
+    Map<String, Object?> input,
+  ) async {
+    final transport = ScopedClinicCallable('${input['clinicId'] ?? ''}');
+    try {
+      return await transport.call('ownerDashboard', input);
+    } finally {
+      transport.close();
+    }
+  }
+
+  /// One owner action by name (functions/src/owner_admin.ts).
+  Future<Map<String, dynamic>> run(
+    String action, [
+    Map<String, Object?> input = const {},
+  ]) => _call({'action': action, ...input});
 
   final OwnerCall _call;
   final ClinicStore? _store;

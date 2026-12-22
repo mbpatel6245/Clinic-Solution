@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/app_role.dart';
+import '../../../core/design/clinic_brand.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
+import '../../../ui/widgets/app_design.dart';
 import '../../../ui/widgets/review_flow.dart';
 import 'access_request_pages.dart';
 
@@ -12,6 +14,12 @@ enum RestrictedReason {
 
   /// The account's roles open no page in this clinic.
   noAccess,
+
+  /// The product owner suspended the clinic.
+  clinicSuspended,
+
+  /// The product owner suspended this account.
+  accountSuspended,
 }
 
 /// Figma 55 "Restricted workspace". Explains what the account may do here
@@ -44,6 +52,50 @@ class RestrictedWorkspaceScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final roleNames = roles.map((r) => r.displayName).toSet().join(', ');
     final wrongClinic = reason == RestrictedReason.wrongClinic;
+    if (reason == RestrictedReason.clinicSuspended ||
+        reason == RestrictedReason.accountSuspended) {
+      final key = reason.name;
+      return Scaffold(
+        key: ValueKey('restricted-$key'),
+        backgroundColor: AppColors.canvas,
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: AppSection(
+                title: t('${key}Title'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(t('${key}Body')),
+                    const SizedBox(height: AppSpacing.sm),
+                    const SelectableText(ClinicBrand.supportEmail),
+                    const SizedBox(height: AppSpacing.lg),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        if (onReturnToClinic != null)
+                          FilledButton(
+                            onPressed: onReturnToClinic,
+                            child: Text(t('openOtherClinic')),
+                          ),
+                        if (onSignOut != null)
+                          OutlinedButton(
+                            onPressed: onSignOut,
+                            child: Text(t('signOut')),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final canRequest =
         !wrongClinic &&
         clinicId.isNotEmpty &&
