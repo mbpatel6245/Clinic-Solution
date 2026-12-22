@@ -642,7 +642,7 @@ class _GrantDialogState extends State<_GrantDialog> {
           builder: (context, _) {
             final typed = {
               for (final e in _limits.entries)
-                if (int.tryParse(e.value.text) case final n?) e.key: n,
+                e.key: ?int.tryParse(e.value.text),
             };
             return FilledButton(
               key: const Key('grant-save'),
