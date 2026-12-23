@@ -55,6 +55,8 @@ jobs:
             --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY" \
             --dart-define=CLINIC_VIDEO_ENABLED=${{ vars.CLINIC_VIDEO_ENABLED == 'true' }}
           cp web/.htaccess build/web/.htaccess
+          # A new icon in this release needs a new font name, or browsers use an old copy.
+          node tool/ci/version_icon_fonts.cjs build/web
           # Per-page titles, canonical addresses and the sitemap for search engines.
           node tool/seo/build_pages.cjs build/web https://uvilo.in
           printf '%s\n' "$GITHUB_SHA" > build/web/deployment.txt

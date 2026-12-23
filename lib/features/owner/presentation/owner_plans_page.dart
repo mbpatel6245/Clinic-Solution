@@ -54,11 +54,13 @@ class OwnerPlansPage extends StatefulWidget {
   const OwnerPlansPage({
     super.key,
     required this.console,
-    required this.onOpenClinic,
+    required this.onShowPaying,
     this.billing,
   });
   final OwnerConsole console;
-  final ValueChanged<String> onOpenClinic;
+
+  /// Opens the Clinics page with the paying clinics.
+  final VoidCallback onShowPaying;
 
   /// Test seam for the stored plans.
   final Stream<Map<String, dynamic>>? billing;
@@ -182,35 +184,20 @@ class _OwnerPlansPageState extends State<OwnerPlansPage> {
     );
   }
 
-  Widget _paying(OwnerStats s) {
-    final rows =
-        s.clinics.where((c) => c.mrrPaise > 0 || c.grantUntil != null).toList()
-          ..sort((a, b) => b.mrrPaise.compareTo(a.mrrPaise));
-    return AppSection(
-      title:
-          '${t('payingTitle')} · ${ownerRupees(s.total('mrr_paise'))} ${t('perMonth')}',
-      child: rows.isEmpty
-          ? Text(t('payingNone'))
-          : Column(
-              children: [
-                for (final c in rows)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(c.name),
-                    subtitle: Text(
-                      c.paymentDue ? '${c.plan} · ${t('paymentDue')}' : c.plan,
-                    ),
-                    trailing: Text(
-                      c.mrrPaise > 0
-                          ? '${ownerRupees(c.mrrPaise)} ${t('perMonth')}'
-                          : t('freeGrant'),
-                    ),
-                    onTap: () => widget.onOpenClinic(c.id),
-                  ),
-              ],
-            ),
-    );
-  }
+  Widget _paying(OwnerStats s) => AppSection(
+    child: ListTile(
+      key: const Key('owner-show-paying'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        '${t('mrr')}: ${ownerRupees(s.total('mrr_paise'))} ${t('perMonth')}',
+      ),
+      subtitle: Text(
+        t('payingClinics').replaceAll('{n}', '${s.total('paying_clinics')}'),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: widget.onShowPaying,
+    ),
+  );
 }
 
 /// Whole-number boxes for plan limits. An empty box means [emptyHint].

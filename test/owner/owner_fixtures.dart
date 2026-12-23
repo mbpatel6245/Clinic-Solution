@@ -48,6 +48,9 @@ const ownerStatsFixture = <String, dynamic>{
       'mrr_paise': 149900,
     },
   ],
+  'leftovers': [
+    {'id': 'ghost', 'name': 'Gone Clinic'},
+  ],
   'trash': [
     {
       'id': 't1',

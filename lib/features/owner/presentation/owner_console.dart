@@ -25,6 +25,15 @@ class OwnerConsole extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Which clinics the Clinics page lists.
+  String clinicFilter = 'all';
+
+  /// The list of clinics, filtered.
+  void showClinics(String filter) {
+    clinicFilter = filter;
+    openClinic('');
+  }
+
   void openClinic(String id) {
     _clinicId = id;
     notifyListeners();
@@ -44,6 +53,7 @@ const _reasons = {
   'price-needs-new-razorpay-plan',
   'owner-account',
   'branch-uses-main-plan',
+  'clinic-exists',
 };
 
 String ownerError(BuildContext context, Object error) {
@@ -79,11 +89,23 @@ Future<bool> runOwnerAction(
     messenger.showSnackBar(SnackBar(content: Text(success)));
     return true;
   } catch (error) {
-    if (context.mounted) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(ownerError(context, error))),
-      );
-    }
+    if (!context.mounted) return false;
+    final reason = ownerError(context, error);
+    // A refusal needs reading, so it stays until closed.
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ownerText(context, 'notDone')),
+        content: Text(reason),
+        actions: [
+          TextButton(
+            key: const Key('owner-refused-close'),
+            onPressed: () => Navigator.pop(context),
+            child: Text(ownerText(context, 'close')),
+          ),
+        ],
+      ),
+    );
     return false;
   }
 }

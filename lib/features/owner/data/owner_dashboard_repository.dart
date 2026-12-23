@@ -114,6 +114,7 @@ class OwnerStats {
     this.paidUsage = const {},
     this.paidConfigured = const {},
     this.trash = const [],
+    this.leftovers = const [],
   });
 
   factory OwnerStats.fromMap(Map<String, dynamic> m) => OwnerStats(
@@ -140,7 +141,14 @@ class OwnerStats {
           deletedAt: DateTime.tryParse('${t['deleted_at']}')?.toLocal(),
         ),
     ],
+    leftovers: [
+      for (final l in (m['leftovers'] as List? ?? const []).cast<Map>())
+        DeletedClinic(id: '${l['id']}', name: '${l['name'] ?? l['id']}'),
+    ],
   );
+
+  /// Clinics that no longer exist but still have records stored.
+  final List<DeletedClinic> leftovers;
 
   /// Deleted clinics that can still be restored.
   final List<DeletedClinic> trash;
@@ -201,7 +209,11 @@ class OwnerDashboardRepository {
   static Future<Map<String, dynamic>> _callable(
     Map<String, Object?> input,
   ) async {
-    final transport = ScopedClinicCallable('${input['clinicId'] ?? ''}');
+    // Counting every clinic, or erasing one, can take a while.
+    final transport = ScopedClinicCallable(
+      '${input['clinicId'] ?? ''}',
+      timeout: const Duration(minutes: 2),
+    );
     try {
       return await transport.call('ownerDashboard', input);
     } finally {

@@ -384,7 +384,7 @@ actions.
    Changed: `ownerDashboard`, `cleanupDeletedClinic`, `paymentCommand`,
    `prepareClinicalAiDraft` and everything that checks plan limits.
 2. Sign in as the owner, choose **All clinics** and check each page opens.
-3. Deleting a clinic has two steps. **Clinics > (clinic) > Delete** closes it
+3. Deleting a clinic has two steps. **Clinics > Delete** closes it
    and keeps its data under **Deleted clinics**, where it can be restored.
    **Delete for good** erases it, its branches and all their records, and asks
    for the clinic name. A clinic Razorpay still charges cannot be deleted until
@@ -399,5 +399,8 @@ actions.
    to platform settings is written to `platform_audit`, which only the server
    can write. Private notes are in `platform_clinic_notes` and reasons for
    suspending an account in `platform_suspensions`; clinics can read neither.
+7. **Records left from removed clinics** (Clinics page) lists clinics that no
+   longer exist but still have records, for example after a clinic was removed
+   in the Firebase console. **Erase records** removes them for good.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

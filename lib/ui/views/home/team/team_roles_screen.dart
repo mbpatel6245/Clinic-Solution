@@ -46,6 +46,8 @@ class TeamRolesScreen extends StatelessWidget {
                   .where(
                     (invite) =>
                         invite.status == 'pending' &&
+                        // Not for a clinic that was deleted since.
+                        clinicNames.containsKey(invite.clinicId) &&
                         !users.any(
                           (user) => invitationMatchesMember(invite, user),
                         ),

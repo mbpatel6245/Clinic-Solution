@@ -1,8 +1,8 @@
-import {AggregateField, FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/firestore";
+import {FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {grantAiCredits} from "./ai_credits.js";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {effectivePlan, planGrant, usageMonth} from "./entitlements.js";
-import {liveOwnerAuth, monthlyPaise, ownerActions, platformAudit, type OwnerAuthApi} from "./owner_admin.js";
+import {leftoverClinics, liveOwnerAuth, monthlyPaise, ownerActions, platformAudit, type OwnerAuthApi} from "./owner_admin.js";
 import {validAccountId} from "./video_fees.js";
 import {type PaidService, usageCounts} from "./paid_services.js";
 
@@ -51,6 +51,8 @@ export interface PlatformStats {
   clinics: ClinicStats[];
   /** Deleted clinics that can still be restored. */
   trash: Array<{id: string; name: string; deleted_at: string | null; with_main: boolean}>;
+  /** Clinics that no longer exist but still have records stored. */
+  leftovers: Array<{id: string; name: string}>;
   /** Paid-service uses this month across the platform, including account emails. */
   paid_usage: Record<PaidService, number>;
   /** Whether each paid service is set up on the server (deploy settings), apart from the owner's switch. */
@@ -74,6 +76,15 @@ async function count(query: FirebaseFirestore.Query): Promise<number> {
   return (await query.count().get()).data().count;
 }
 
+/**
+ * Adds up fields over a query. Firestore's own sum() may need a composite
+ * index, and one missing index would fail the whole page for the owner.
+ */
+async function sums(query: FirebaseFirestore.Query, ...fields: string[]): Promise<Record<string, number>> {
+  const docs = (await query.select(...fields).get()).docs;
+  return Object.fromEntries(fields.map((f) => [f, docs.reduce((total, d) => total + num(d.get(f)), 0)]));
+}
+
 export async function clinicStats(db: Firestore, clinicId: string, clinic: FirebaseFirestore.DocumentData,
   billing: FirebaseFirestore.DocumentData | undefined, now: Date, createTime?: Timestamp): Promise<ClinicStats> {
   const ref = db.collection("clinics").doc(clinicId);
@@ -86,19 +97,16 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     count(appointments.where("scheduled_at", ">=", since).where("scheduled_at", "<", nowTs)),
     count(appointments.where("scheduled_at", ">=", nowTs)),
     count(appointments.where("source", "==", "public_web").where("status", "==", "booked")),
-    ref.collection("invoices").where("issued_at", ">=", since)
-      .aggregate({billed: AggregateField.sum("total"), paid: AggregateField.sum("amount_paid")}).get(),
+    sums(ref.collection("invoices").where("issued_at", ">=", since), "total", "amount_paid"),
     ref.collection("usage").doc(String(usageMonth(now))).get(),
     ref.collection("billing").doc("subscription").get(),
     db.doc(`public_clinics/${clinicId}`).get(),
     ref.collection("billing").doc("video_fees").get(),
-    ref.collection("video_payments").where("status", "==", "paid").where("paid_at", ">=", since)
-      .aggregate({commission: AggregateField.sum("commission_paise")}).get(),
+    sums(ref.collection("video_payments").where("status", "==", "paid").where("paid_at", ">=", since), "commission_paise"),
     ref.collection("paid_usage").doc(String(usageMonth(now))).get(),
     ref.collection("ai_credits").doc(String(usageMonth(now))).get(),
     ref.collection("ai_credits").doc("wallet").get(),
-    ref.collection("billing_payments").where("received_at", ">=", since)
-      .aggregate({paid: AggregateField.sum("amount_paise")}).get(),
+    sums(ref.collection("billing_payments").where("received_at", ">=", since), "amount_paise"),
   ]);
 
   const sub = subscription.data();
@@ -112,7 +120,7 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     active: clinic.active !== false,
     patients, staff,
     appointments_30d: appts, upcoming, web_requests_open: web,
-    invoiced_30d: num(money.data().billed), collected_30d: num(money.data().paid),
+    invoiced_30d: money.total, collected_30d: money.amount_paid,
     records_this_month: num(usage.data()?.clinical_records),
     record_limit: typeof limit === "number" ? limit : null,
     plan: String(plan?.name ?? plan?.code ?? (sub?.plan_code || "Free")),
@@ -120,12 +128,12 @@ export async function clinicStats(db: Firestore, clinicId: string, clinic: Fireb
     published: page.data()?.published === true,
     video_fee_paise: num(videoFees.data()?.fee_paise),
     route_account_id: String(videoFees.data()?.route_account_id ?? ""),
-    video_commission_30d: num(commission.data().commission),
+    video_commission_30d: commission.commission_paise,
     paid_usage: usageCounts(paid.data()),
     ai_credits_used: num(credits.data()?.used),
     ai_credits_allowance: credits.exists ? num(credits.data()?.allowance) : null,
     ai_topup_balance: num(wallet.data()?.balance),
-    mrr_paise: monthlyPaise(sub, now.getTime()), plan_paid_30d_paise: num(planPaid.data().paid),
+    mrr_paise: monthlyPaise(sub, now.getTime()), plan_paid_30d_paise: planPaid.amount_paise,
     created_at: (clinic.created_at instanceof Timestamp ? clinic.created_at : createTime)?.toDate().toISOString() ?? null,
     parent_clinic_id: String(clinic.parent_clinic_id ?? ""),
     grant_until: grant?.plan_code ? num(grant.until) : null,
@@ -162,6 +170,7 @@ export async function platformStats(db: Firestore, now = new Date()): Promise<Pl
       id: d.id, name: String(d.data().name ?? d.id), with_main: d.data().deleted_with_main === true,
       deleted_at: d.data().deleted_at instanceof Timestamp ? d.data().deleted_at.toDate().toISOString() : null,
     })).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at))),
+    leftovers: await leftoverClinics(db, new Set(clinics.docs.map((d) => d.id))),
     paid_usage: usageCounts(paid.data()),
     paid_configured: paidConfigured(),
   };
@@ -226,4 +235,4 @@ export function createOwnerHandler(dbFactory: () => Firestore = getFirestore, au
   };
 }
 
-export const ownerDashboard = onCall({region: "asia-south1", timeoutSeconds: 60, maxInstances: 2}, createOwnerHandler());
+export const ownerDashboard = onCall({region: "asia-south1", timeoutSeconds: 540, maxInstances: 2}, createOwnerHandler());
