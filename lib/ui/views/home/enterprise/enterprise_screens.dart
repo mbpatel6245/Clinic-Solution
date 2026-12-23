@@ -14,6 +14,7 @@ import '../../../../features/owner/data/owner_dashboard_repository.dart';
 import '../../../../features/owner/presentation/owner_console.dart';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import '../../../../features/data_export/presentation/clinic_export_card.dart';
 import '../../../../features/waiting_room/presentation/token_display_screen.dart';
@@ -247,62 +248,31 @@ class ClinicSetupScreen extends StatelessWidget {
                   title: isOwner
                       ? context.tr('admin', 'modules')
                       : context.tr('admin', 'purchasedModules'),
-                  child: SizedBox(
-                    height: 470,
-                    child: ListView.separated(
-                      itemCount: ClinicModule.values.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final module = ClinicModule.values[index];
-                        final core =
-                            module == ClinicModule.patients ||
-                            module == ClinicModule.clinical;
-                        final platformEnabled = session.platformEnabledModules
-                            .contains(module);
-                        return SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          secondary: CircleAvatar(
-                            backgroundColor: AppColors.soft,
-                            child: Icon(
-                              _moduleIcon(module),
-                              color: AppColors.ink,
-                            ),
-                          ),
-                          title: Text(module.displayName),
-                          subtitle: Text(
-                            !platformEnabled
-                                ? context.tr('admin', 'disabledPlatformWide')
-                                : core
-                                ? context.tr('admin', 'coreClinicalModule')
-                                : context.tr(
-                                    'admin',
-                                    'optionalEnableWhenThisClinic',
-                                  ),
-                          ),
-                          value:
-                              platformEnabled &&
-                              (core ||
-                                  selectedClinic!.enabledModules.contains(
-                                    module,
-                                  )),
-                          onChanged: core || !isOwner || !platformEnabled
-                              ? null
-                              : (enabled) async {
-                                  final modules = {
-                                    ...selectedClinic!.enabledModules,
-                                  };
-                                  enabled
-                                      ? modules.add(module)
-                                      : modules.remove(module);
-                                  await service.saveClinic(
-                                    selectedClinic.copyWith(
-                                      enabledModules: modules,
-                                    ),
-                                  );
-                                },
-                        );
-                      },
+                  child: ModuleSwitchList(
+                    key: ValueKey('modules-${selectedClinic.id}'),
+                    enabled: {
+                      ...selectedClinic.enabledModules,
+                      ..._coreModules,
+                    }.intersection(session.platformEnabledModules),
+                    locked: (module) =>
+                        !isOwner ||
+                        _coreModules.contains(module) ||
+                        !session.platformEnabledModules.contains(module),
+                    subtitle: (module, _) => context.tr(
+                      'admin',
+                      !session.platformEnabledModules.contains(module)
+                          ? 'disabledPlatformWide'
+                          : _coreModules.contains(module)
+                          ? 'coreClinicalModule'
+                          : 'optionalEnableWhenThisClinic',
                     ),
+                    onChanged: (module, on) {
+                      final modules = {...selectedClinic!.enabledModules};
+                      on ? modules.add(module) : modules.remove(module);
+                      return service.saveClinic(
+                        selectedClinic.copyWith(enabledModules: modules),
+                      );
+                    },
                   ),
                 ),
                 if (session.roles.any(
@@ -672,34 +642,104 @@ class _PlatformModulesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppSection(
     title: context.tr('admin', 'platformModules'),
-    child: Column(
-      children: ClinicModule.values
-          .map(
-            (module) => SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(_moduleIcon(module)),
-              title: Text(module.displayName),
-              subtitle: Text(
-                enabledModules.contains(module)
-                    ? context.tr('admin', 'availableToClinicsThatPurchased')
-                    : context.tr('admin', 'hiddenAndBlockedForEvery'),
-              ),
-              value: enabledModules.contains(module),
-              onChanged: (enabled) async {
-                final next = ClinicModule.values.toSet()
-                  ..removeAll(enabledModules);
-                enabled ? next.remove(module) : next.add(module);
-                await context
-                    .read<FirebaseFireStore>()
-                    .savePlatformModuleSettings(
-                      PlatformModuleSettings(disabledModules: next),
-                    );
-              },
-            ),
-          )
-          .toList(),
+    child: ModuleSwitchList(
+      enabled: enabledModules,
+      subtitle: (_, on) => context.tr(
+        'admin',
+        on ? 'availableToClinicsThatPurchased' : 'hiddenAndBlockedForEvery',
+      ),
+      onChanged: (module, on) {
+        final disabled = ClinicModule.values.toSet()..removeAll(enabledModules);
+        on ? disabled.remove(module) : disabled.add(module);
+        return context.read<FirebaseFireStore>().savePlatformModuleSettings(
+          PlatformModuleSettings(disabledModules: disabled),
+        );
+      },
     ),
   );
+}
+
+const _coreModules = {ClinicModule.patients, ClinicModule.clinical};
+
+/// One switch per module. A tapped switch moves at once and the list waits for
+/// the save, because each save sends the whole set and a second one started
+/// early would undo the first. A failed save moves the switch back and says so.
+class ModuleSwitchList extends StatefulWidget {
+  const ModuleSwitchList({
+    super.key,
+    required this.enabled,
+    required this.subtitle,
+    required this.onChanged,
+    this.locked,
+  });
+
+  final Set<ClinicModule> enabled;
+  final bool Function(ClinicModule module)? locked;
+  final String Function(ClinicModule module, bool on) subtitle;
+  final Future<void> Function(ClinicModule module, bool on) onChanged;
+
+  @override
+  State<ModuleSwitchList> createState() => _ModuleSwitchListState();
+}
+
+class _ModuleSwitchListState extends State<ModuleSwitchList> {
+  bool _saving = false;
+
+  /// The last tapped switch, shown as tapped until the saved set arrives.
+  (ClinicModule, bool)? _tapped;
+
+  @override
+  void didUpdateWidget(ModuleSwitchList old) {
+    super.didUpdateWidget(old);
+    if (!setEquals(old.enabled, widget.enabled)) _tapped = null;
+  }
+
+  Future<void> _change(ClinicModule module, bool on) async {
+    setState(() {
+      _saving = true;
+      _tapped = (module, on);
+    });
+    try {
+      await widget.onChanged(module, on);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _tapped = null);
+        _notice(context, context.tr('admin', 'couldNotSaveCheckYour'));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (index, module) in ClinicModule.values.indexed) ...[
+        if (index > 0) const Divider(height: 1),
+        _tile(module),
+      ],
+    ],
+  );
+
+  Widget _tile(ClinicModule module) {
+    final on = _tapped?.$1 == module
+        ? _tapped!.$2
+        : widget.enabled.contains(module);
+    return SwitchListTile(
+      key: ValueKey('module-${module.name}'),
+      contentPadding: EdgeInsets.zero,
+      secondary: CircleAvatar(
+        backgroundColor: AppColors.soft,
+        child: Icon(_moduleIcon(module), color: AppColors.ink),
+      ),
+      title: Text(module.displayName),
+      subtitle: Text(widget.subtitle(module, on)),
+      value: on,
+      onChanged: _saving || (widget.locked?.call(module) ?? false)
+          ? null
+          : (value) => _change(module, value),
+    );
+  }
 }
 
 class _GlobalNotificationSettingsCard extends StatelessWidget {

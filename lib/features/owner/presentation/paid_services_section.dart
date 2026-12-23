@@ -221,10 +221,13 @@ class _OwnerPaidServicesSectionState extends State<OwnerPaidServicesSection> {
                     ],
                   ),
                 ),
-                Switch(
-                  key: ValueKey('paid-$key-switch'),
-                  value: on,
-                  onChanged: _busy ? null : (v) => _toggle(key, v),
+                Semantics(
+                  label: t('name_$key'),
+                  child: Switch(
+                    key: ValueKey('paid-$key-switch'),
+                    value: on,
+                    onChanged: _busy ? null : (v) => _toggle(key, v),
+                  ),
                 ),
               ],
             ),

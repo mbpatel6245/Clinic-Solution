@@ -402,7 +402,11 @@ class _PortalProfileSectionState extends State<PortalProfileSection> {
             contentPadding: EdgeInsets.zero,
             title: Text(portalText(context, key)),
             value: on,
-            onChanged: _saving ? null : (v) => change(next(v)),
+            // Changing one before the saved choices arrive would save the
+            // others as off.
+            onChanged: _saving || !snapshot.hasData
+                ? null
+                : (v) => change(next(v)),
           );
       return AppSection(
         title: portalText(context, 'profileAndConsent'),
@@ -417,6 +421,7 @@ class _PortalProfileSectionState extends State<PortalProfileSection> {
             ),
             const AppNotificationsControl(),
             const SizedBox(height: AppSpacing.sm),
+            if (snapshot.hasError) Text(portalError(context, snapshot.error!)),
             toggle('consentSms', value.sms, (v) => value.copyWith(sms: v)),
             toggle(
               'consentWhatsapp',
