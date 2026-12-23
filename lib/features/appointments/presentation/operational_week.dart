@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/design/app_theme.dart';
 import 'package:intl/intl.dart';
+import '../../../core/design/revamp_labels.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/enterprise_models.dart';
@@ -141,7 +142,9 @@ class OperationalWeek extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        a.status,
+                                        RevampLabels.of(
+                                          context,
+                                        ).appointmentStatus(a.status),
                                         style: const TextStyle(
                                           fontSize: AppFontSize.micro,
                                           color: UviloTheme.muted,

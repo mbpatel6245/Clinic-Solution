@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -5,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:provider/provider.dart';
 import '../../../core/auth/app_role.dart';
+import '../../../core/design/revamp_labels.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/enterprise_models.dart';
@@ -13,9 +15,12 @@ import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
+import '../../front_desk/presentation/complete_booking_dialog.dart';
+import '../../patients/presentation/patient_picker.dart';
 import '../data/operational_repository.dart';
 import 'operational_week.dart';
 import '../../../core/design/app_theme.dart';
+import '../../../l10n/ui_text.dart';
 import 'durable_booking_workspace.dart';
 import '../application/booking_sync.dart';
 import '../../patients/data/registration_draft_store.dart';
@@ -30,8 +35,19 @@ DateTime clinicInstant(String zone, DateTime day, int minute) => tz.TZDateTime(
 ).toUtc();
 
 class OperationalSchedule extends StatefulWidget {
-  const OperationalSchedule({super.key, required this.clinic});
+  const OperationalSchedule({
+    super.key,
+    required this.clinic,
+    this.initialPatient,
+    this.onComplete,
+  });
   final ClinicProfile clinic;
+
+  /// Links an online request to a patient record and a doctor.
+  final ValueChanged<AppointmentModel>? onComplete;
+
+  /// Already chosen on the patient's page, so nobody has to look twice.
+  final PatientModel? initialPatient;
   @override
   State<OperationalSchedule> createState() => _OperationalScheduleState();
 }
@@ -81,6 +97,8 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
       repository: repository,
       patients: patients,
       ownDoctorId: own ? ClinicAuth.instance.currentUser?.uid : null,
+      initialPatient: widget.initialPatient,
+      onComplete: widget.onComplete,
     );
   }
 }
@@ -93,12 +111,20 @@ class OperationalScheduleView extends StatefulWidget {
     required this.patients,
     this.ownDoctorId,
     this.sync,
+    this.initialPatient,
+    this.onComplete,
+    this.onWorkOffline,
   });
   final ClinicProfile clinic;
   final OperationalRepository repository;
   final Stream<List<PatientModel>> patients;
   final String? ownDoctorId;
   final BookingSync? sync;
+  final PatientModel? initialPatient;
+  final ValueChanged<AppointmentModel>? onComplete;
+
+  /// Opens the optional offline booking list for places without internet.
+  final VoidCallback? onWorkOffline;
   @override
   State<OperationalScheduleView> createState() =>
       _OperationalScheduleViewState();
@@ -108,10 +134,12 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
   late Future<List<Practitioner>> _roster = widget.repository.practitioners();
   late final Stream<List<AppointmentModel>> _appointments = widget.repository
       .appointments(doctorId: widget.ownDoctorId);
-  late DateTime _day = ClinicSchedule.day(widget.clinic, DateTime.now());
-  String? _doctor, _patient, _error;
+  late DateTime _day = _firstDay();
+  String? _doctor, _error;
+  late String? _patient = widget.initialPatient?.id;
   int _duration = 20;
-  TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
+  late TimeOfDay _time = _firstTime(_day);
+  bool _timeChosen = false;
   final _reason = TextEditingController();
   Map<String, Object?>? _pending;
   bool _busy = false, _unknown = false;
@@ -130,6 +158,61 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
     // five-minute boundary without depending on the device timezone.
     final midnight = ClinicSchedule.location(widget.clinic);
     return clinicInstant(midnight.name, _day, _time.hour * 60 + _time.minute);
+  }
+
+  static int _clock(String time) {
+    final parts = time.split(':').map(int.tryParse).toList();
+    return parts.length == 2 && !parts.contains(null)
+        ? parts[0]! * 60 + parts[1]!
+        : 9 * 60;
+  }
+
+  /// Minutes into the clinic's day, on the next quarter hour.
+  int _nextQuarter() {
+    final now = ClinicSchedule.local(widget.clinic, DateTime.now());
+    return ((now.hour * 60 + now.minute) ~/ 15 + 1) * 15;
+  }
+
+  /// Today, or the next working day once the clinic has closed.
+  DateTime _firstDay() {
+    final today = ClinicSchedule.day(widget.clinic, DateTime.now());
+    if (widget.clinic.workingDays.isEmpty) return today;
+    var day = today;
+    if (_nextQuarter() + _duration > _clock(widget.clinic.closingTime)) {
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+    while (!widget.clinic.workingDays.contains(day.weekday)) {
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+    return day;
+  }
+
+  /// Opening time, or for today the next quarter hour, so the form never
+  /// starts on a time that has already passed.
+  TimeOfDay _firstTime(DateTime day) {
+    var minutes = _clock(widget.clinic.openingTime);
+    if (ClinicSchedule.sameDay(widget.clinic, DateTime.now(), day)) {
+      minutes = math.max(minutes, _nextQuarter());
+    }
+    minutes = math.min(minutes, 23 * 60 + 45);
+    return TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+  }
+
+  void _openDay(DateTime day) => setState(() {
+    _day = day;
+    _error = null;
+    if (!_timeChosen) _time = _firstTime(day);
+  });
+
+  /// Ready for the next booking: a second tap must not repeat this one.
+  void _booked() {
+    _pending = null;
+    _unknown = false;
+    _error = null;
+    _patient = null;
+    _timeChosen = false;
+    _time = _firstTime(_day);
+    _reason.clear();
   }
 
   Future<void> _book() async {
@@ -151,10 +234,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
       if (widget.sync != null) {
         await widget.sync!.queue(_pending!);
         if (!mounted) return;
-        setState(() {
-          _pending = null;
-          _unknown = false;
-        });
+        setState(_booked);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(PatientLabels.of(context)('bookingQueued'))),
         );
@@ -162,18 +242,20 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
       }
       await widget.repository.command(_pending!);
       if (!mounted) return;
-      setState(() {
-        _pending = null;
-        _unknown = false;
-        _error = null;
-      });
+      setState(_booked);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(PatientLabels.of(context)('bookingConfirmed'))),
       );
     } on OperationalFailure catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.unknown ? 'statusUnknown' : 'bookingRejected';
+          _error = e.unknown
+              ? 'statusUnknown'
+              : switch (e.code.toLowerCase().replaceAll('_', '-')) {
+                  'already-exists' => 'bookingTaken',
+                  'invalid-argument' => 'bookingPast',
+                  _ => 'bookingRejected',
+                };
           _unknown = e.unknown;
           if (!e.unknown) _pending = null;
         });
@@ -385,11 +467,23 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (own)
-                        OutlinedButton(
-                          onPressed: locked ? null : _availability,
-                          child: Text(l('availability')),
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (own)
+                            OutlinedButton(
+                              onPressed: locked ? null : _availability,
+                              child: Text(l('availability')),
+                            ),
+                          if (widget.onWorkOffline != null)
+                            TextButton.icon(
+                              onPressed: locked ? null : widget.onWorkOffline,
+                              icon: const Icon(Icons.cloud_off_outlined),
+                              label: Text(l('workOffline')),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -427,12 +521,8 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                         tooltip: l('previous'),
                         onPressed: locked
                             ? null
-                            : () => setState(
-                                () => _day = DateTime(
-                                  _day.year,
-                                  _day.month,
-                                  _day.day - 1,
-                                ),
+                            : () => _openDay(
+                                DateTime(_day.year, _day.month, _day.day - 1),
                               ),
                         icon: const Icon(Icons.chevron_left),
                       ),
@@ -451,7 +541,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                                   ),
                                 );
                                 if (d != null && mounted) {
-                                  setState(() => _day = d);
+                                  _openDay(d);
                                 }
                               },
                         child: Text(
@@ -464,12 +554,8 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                         tooltip: l('next'),
                         onPressed: locked
                             ? null
-                            : () => setState(
-                                () => _day = DateTime(
-                                  _day.year,
-                                  _day.month,
-                                  _day.day + 1,
-                                ),
+                            : () => _openDay(
+                                DateTime(_day.year, _day.month, _day.day + 1),
                               ),
                         icon: const Icon(Icons.chevron_right),
                       ),
@@ -482,7 +568,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                     const LinearProgressIndicator()
                   else
                     AppSection(
-                      title: l(own ? 'myAppointments' : 'appointments'),
+                      title: l(own ? 'myAppointments' : 'bookedThisDay'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -492,11 +578,18 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                               contentPadding: EdgeInsets.zero,
                               title: Text(a.patientName),
                               subtitle: Text(
-                                '${DateFormat.jm(Localizations.localeOf(context).toString()).format(ClinicSchedule.local(widget.clinic, a.scheduledAt))} · ${a.durationMinutes} ${l('minutes')}\n${a.status}',
+                                '${DateFormat.jm(Localizations.localeOf(context).toString()).format(ClinicSchedule.local(widget.clinic, a.scheduledAt))} · ${a.durationMinutes} ${l('minutes')}\n${RevampLabels.of(context).appointmentStatus(a.status)}',
                               ),
-                              trailing: a.practitionerId.isEmpty
+                              trailing: !bookingIncomplete(a)
+                                  ? null
+                                  : widget.onComplete == null
                                   ? Text(l('unassigned'))
-                                  : null,
+                                  : OutlinedButton(
+                                      onPressed: () => widget.onComplete!(a),
+                                      child: Text(
+                                        context.tr('desk', 'completeTitle'),
+                                      ),
+                                    ),
                             ),
                         ],
                       ),
@@ -523,9 +616,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                                 (!own && a.practitionerId.isEmpty),
                           )
                           .toList(),
-                      onDay: locked
-                          ? null
-                          : (day) => setState(() => _day = day),
+                      onDay: locked ? null : _openDay,
                     ),
                   const SizedBox(height: 16),
                   Text(
@@ -542,37 +633,17 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (patients.hasError) Text(l('loadError')),
-                      DropdownButtonFormField<String>(
+                      PatientPickerField(
                         key: const ValueKey('operational-patient'),
-                        initialValue: _patient,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: l('patients')),
-                        items: [
-                          if (_patient != null &&
-                              !(patients.data ?? <PatientModel>[]).any(
-                                (p) => p.id == _patient,
-                              ))
-                            DropdownMenuItem(
-                              value: _patient,
-                              enabled: false,
-                              child: Text(l('noMatch')),
-                            ),
-                          for (final p in patients.data ?? <PatientModel>[])
-                            DropdownMenuItem(
-                              value: p.id,
-                              child: Text(
-                                '${p.fullName} · ${p.id}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: locked
-                            ? null
-                            : (v) => setState(() => _patient = v),
+                        patients: patients.data ?? const [],
+                        selectedId: _patient,
+                        enabled: !locked && patients.hasData,
+                        onSelected: (p) => setState(() => _patient = p.id),
                       ),
                       const SizedBox(height: 16),
-                      OutlinedButton(
-                        onPressed: locked
+                      InkWell(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        onTap: locked
                             ? null
                             : () async {
                                 final t = await showTimePicker(
@@ -580,10 +651,23 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                                   initialTime: _time,
                                 );
                                 if (t != null && mounted) {
-                                  setState(() => _time = t);
+                                  setState(() {
+                                    _time = t;
+                                    _timeChosen = true;
+                                    _error = null;
+                                  });
                                 }
                               },
-                        child: Text(_time.format(context)),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            enabled: !locked,
+                            labelText: l('visitTime'),
+                            suffixIcon: const Icon(Icons.schedule),
+                          ),
+                          child: Text(
+                            '${DateFormat.MMMEd(Localizations.localeOf(context).toString()).format(_day)}, ${_time.format(context)}',
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<int>(
@@ -613,7 +697,10 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(l(_error!)),
+                          child: Text(
+                            l(_error!),
+                            style: const TextStyle(color: AppColors.danger),
+                          ),
                         ),
                       FilledButton(
                         key: const ValueKey('operational-confirm'),
@@ -644,7 +731,9 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        l('bookingHint'),
+                        l(
+                          _patient == null ? 'pickPatientFirst' : 'bookingHint',
+                        ),
                         style: const TextStyle(
                           fontSize: AppFontSize.label,
                           color: UviloTheme.muted,

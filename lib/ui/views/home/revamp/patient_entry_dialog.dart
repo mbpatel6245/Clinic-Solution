@@ -24,6 +24,7 @@ Future<PatientEntryResult?> showPatientEntry(
   DateTime? slot,
   String? slotLabel,
   PatientModel? initialPatient,
+  PatientModel? prefill,
 }) {
   final service = context.read<FirebaseFireStore>();
   final session = context.read<SessionController>();
@@ -53,6 +54,7 @@ Future<PatientEntryResult?> showPatientEntry(
         slot: slot,
         slotLabel: slotLabel,
         initialPatient: initialPatient,
+        prefill: prefill,
         canQueue: session.can(AppFeature.reception),
         canOpen: session.can(AppFeature.patients),
         patients: service.streamPatients,
@@ -99,6 +101,7 @@ class PatientEntryDialog extends StatefulWidget {
     this.slot,
     this.slotLabel,
     this.initialPatient,
+    this.prefill,
     this.reviewNewPatients = false,
     this.authorizationChanges,
     this.isAuthorized,
@@ -113,6 +116,9 @@ class PatientEntryDialog extends StatefulWidget {
   final DateTime? slot;
   final String? slotLabel;
   final PatientModel? initialPatient;
+
+  /// Contact details already given, such as with an online booking.
+  final PatientModel? prefill;
   final bool canQueue, canOpen;
   final bool reviewNewPatients;
   final Listenable? authorizationChanges;
@@ -172,6 +178,15 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
       _search.text = _query = widget.initialPatient!.fullName;
     }
     if (_existing) _patients = widget.patients();
+    if (widget.prefill case final known?) {
+      _name.text = known.fullName;
+      _email.text = known.email ?? '';
+      final phone = RegExp(
+        r'^(\+\d{1,3})?(\d{10})$',
+      ).firstMatch(known.phone.replaceAll(RegExp(r'[\s()-]'), ''));
+      _phone.text = phone?.group(2) ?? known.phone;
+      if (phone?.group(1) case final code?) _country.text = code;
+    }
   }
 
   @override

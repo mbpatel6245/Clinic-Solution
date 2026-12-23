@@ -90,9 +90,9 @@ final GoRouter router = GoRouter(
   },
   routes: <RouteBase>[
     GoRoute(
+      // One sign-in for everyone; old links and bookmarks still work.
       path: '/staff',
-      pageBuilder: (context, state) =>
-          _page(state, LoginScreen(staffPortal: true)),
+      redirect: (context, state) => '/${Constants.navLogin}',
     ),
     GoRoute(
       path: '/${Constants.navLogin}',
@@ -100,7 +100,8 @@ final GoRouter router = GoRouter(
     ),
     GoRoute(
       path: '/${Constants.navRegister}',
-      pageBuilder: (context, state) => _page(state, RegisterScreen()),
+      pageBuilder: (context, state) =>
+          _page(state, RegisterScreen(kind: state.uri.queryParameters['for'])),
     ),
     GoRoute(
       path: '/${Constants.navForgot}',

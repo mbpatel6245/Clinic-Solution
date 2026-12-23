@@ -4,6 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
+import '../../../../core/auth/team_directory.dart';
+import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
+import '../../../../features/clinic_settings/presentation/getting_started.dart';
+import '../../../../features/payments/presentation/new_invoice_dialog.dart';
 import '../../../../features/front_desk/presentation/front_desk_overview.dart';
 import '../../../../features/doctor/presentation/doctor_my_day.dart';
 import '../../../../core/auth/clinic_auth.dart';
@@ -25,8 +29,10 @@ class PracticeDashboard extends StatefulWidget {
     super.key,
     required this.onOpen,
     this.onStartConsultation,
+    this.onAddPatient,
   });
   final ValueChanged<AppFeature> onOpen;
+  final VoidCallback? onAddPatient;
   final ValueChanged<AppointmentModel>? onStartConsultation;
   @override
   State<PracticeDashboard> createState() => _PracticeDashboardState();
@@ -42,6 +48,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
   List<ClinicInvoice> _invoices = const [];
   List<VaccinationRecord> _vaccines = const [];
   ClinicProfile? _clinic;
+  int? _team;
   String? _scope;
 
   @override
@@ -63,6 +70,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
     _appointments = [];
     _invoices = [];
     _vaccines = [];
+    _team = null;
     final service = context.read<FirebaseFireStore>();
     void listen<T>(String name, Stream<T> stream, void Function(T) assign) {
       _pending.add(name);
@@ -89,6 +97,13 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
     }
 
     listen('clinic', service.streamActiveClinic(), (v) => _clinic = v);
+    if (session.roles.contains(AppRole.clinicAdmin)) {
+      listen('team', service.streamUsers(), (v) {
+        _team = v
+            .where((u) => isTeamMember(u, [session.activeClinicId]))
+            .length;
+      });
+    }
     if (session.can(AppFeature.patients)) {
       listen('patients', service.streamPatients(), (v) => _patients = v);
     }
@@ -138,6 +153,8 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         clinic: _clinic!,
         displayName: session.displayName,
         unavailable: _errors.union(_pending),
+        onRegister: widget.onAddPatient,
+        onInvoice: () => showNewInvoiceDialog(context),
       );
     }
     if (session.roles.contains(AppRole.doctor)) {
@@ -161,7 +178,38 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         unavailable: _errors.union(_pending),
       );
     }
+    final clinic = _clinic;
+    final setUp =
+        session.roles.contains(AppRole.clinicAdmin) &&
+            _pending.isEmpty &&
+            _errors.isEmpty &&
+            clinic != null &&
+            clinic.id == session.activeClinicId
+        ? [
+            StartStep(
+              key: 'details',
+              done: !clinicSetupIncomplete(clinic),
+              onOpen: () => widget.onOpen(AppFeature.clinicSetup),
+            ),
+            StartStep(
+              key: 'team',
+              done: (_team ?? 0) > 1,
+              onOpen: () => widget.onOpen(AppFeature.team),
+            ),
+            StartStep(
+              key: 'patient',
+              done: _patients.isNotEmpty,
+              onOpen: widget.onAddPatient,
+            ),
+            StartStep(
+              key: 'booking',
+              done: _appointments.isNotEmpty,
+              onOpen: () => widget.onOpen(AppFeature.appointments),
+            ),
+          ]
+        : const <StartStep>[];
     return PracticeDashboardView(
+      gettingStarted: setUp,
       patients: _patients,
       visits: _visits,
       appointments: _appointments,
@@ -182,6 +230,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
 class PracticeDashboardView extends StatefulWidget {
   const PracticeDashboardView({
     super.key,
+    this.gettingStarted = const [],
     this.patients = const [],
     this.visits = const [],
     this.appointments = const [],
@@ -195,6 +244,7 @@ class PracticeDashboardView extends StatefulWidget {
     this.now,
     this.displayName = '',
   });
+  final List<StartStep> gettingStarted;
   final List<PatientModel> patients;
   final List<PrescriptionModel> visits;
   final List<AppointmentModel> appointments;
@@ -394,6 +444,7 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
+          GettingStartedCard(steps: widget.gettingStarted),
           const SizedBox(height: 12),
           if (cards.isNotEmpty)
             LayoutBuilder(

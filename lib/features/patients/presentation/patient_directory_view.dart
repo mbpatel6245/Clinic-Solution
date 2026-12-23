@@ -182,23 +182,12 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        l('directory'),
-                        style: const TextStyle(
-                          fontSize: AppFontSize.title,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: widget.onRegister,
-                        child: Text(l('register')),
-                      ),
-                    ],
+                  Text(
+                    l('directory'),
+                    style: const TextStyle(
+                      fontSize: AppFontSize.title,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -242,12 +231,9 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                     horizontal: 4,
                                   ),
                                   title: Text(p.fullName),
-                                  subtitle: Text(
-                                    [
-                                      p.id,
-                                      p.phone,
-                                    ].where((v) => v.isNotEmpty).join(' · '),
-                                  ),
+                                  subtitle: p.phone.isEmpty
+                                      ? null
+                                      : Text(p.phone),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: () => widget.onOpen(p),
                                 ),
@@ -274,7 +260,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                               ),
                               children: [
                                 for (final title in [
-                                  'identity',
+                                  'name',
                                   'ageSex',
                                   'contact',
                                   'registeredOn',
@@ -301,20 +287,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                     style: TextButton.styleFrom(
                                       alignment: Alignment.centerLeft,
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(p.fullName),
-                                        Text(
-                                          p.id,
-                                          style: const TextStyle(
-                                            fontSize: AppFontSize.micro,
-                                            color: UviloTheme.muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    child: Text(p.fullName),
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.all(12),

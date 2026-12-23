@@ -403,4 +403,20 @@ actions.
    longer exist but still have records, for example after a clinic was removed
    in the Firebase console. **Erase records** removes them for good.
 
+## 18. Clinic flows: online bookings, patient visits and clinic settings
+
+Deploy these before or together with the web app. Until then, clinic admins
+cannot rename their clinic, patients do not see their own appointments, and
+reception cannot complete an online booking.
+
+1. Rules and indexes: `firebase deploy --only firestore:rules,firestore:indexes`.
+   Wait until the new `appointments` index (patient, time) shows **Enabled** in
+   the Firebase console; it can take a few minutes.
+2. Functions: `firebase deploy --only functions`. Changed: `operationalCommand`
+   (links an online booking to a patient and a doctor) and `provisionInvitation`
+   (keeps the invited person's name and does not ask for a second password).
+3. Check: as clinic admin, save **Clinic settings**. Book a visit from the
+   public page, then at reception choose it in the queue, complete the booking and check the patient
+   in. Sign in as a patient and check their appointment is listed.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

@@ -363,7 +363,7 @@ class SessionExpiredScreen extends StatelessWidget {
               ),
               FilledButton(
                 key: const ValueKey('expired-work-sign-in'),
-                onPressed: () => go('/staff'),
+                onPressed: () => go('/login'),
                 child: Text(t('expiredWorkSignIn')),
               ),
             ],

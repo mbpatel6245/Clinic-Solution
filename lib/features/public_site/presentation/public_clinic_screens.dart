@@ -97,7 +97,12 @@ class _FindClinicScreenState extends State<FindClinicScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Text(
-                    publicText(context, 'noClinicsFound'),
+                    publicText(
+                      context,
+                      snapshot.data!.isEmpty
+                          ? 'noClinicsYet'
+                          : 'noClinicsFound',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 );
@@ -163,9 +168,19 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Text(
-                    publicText(context, 'clinicNotFound'),
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        publicText(context, 'clinicNotFound'),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      FilledButton(
+                        onPressed: () => context.go('/find'),
+                        child: Text(publicText(context, 'findClinicTitle')),
+                      ),
+                    ],
                   ),
                 ),
               )
@@ -182,7 +197,10 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                       Text(
                         [
                           clinic.address,
-                          clinic.city,
+                          if (!clinic.address.toLowerCase().contains(
+                            clinic.city.toLowerCase(),
+                          ))
+                            clinic.city,
                         ].where((v) => v.isNotEmpty).join(', '),
                       ),
                     if (clinic.about.isNotEmpty) ...[
@@ -210,12 +228,16 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                                 Icons.medical_services_outlined,
                               ),
                               title: Text(d.name),
-                              subtitle: Text(
-                                [
-                                  d.specialty,
-                                  d.qualifications,
-                                ].where((v) => v.isNotEmpty).join(' · '),
-                              ),
+                              subtitle:
+                                  d.specialty.isEmpty &&
+                                      d.qualifications.isEmpty
+                                  ? null
+                                  : Text(
+                                      [
+                                        d.specialty,
+                                        d.qualifications,
+                                      ].where((v) => v.isNotEmpty).join(' · '),
+                                    ),
                             ),
                         ],
                       ),
@@ -228,6 +250,11 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                             context,
                             clinicId: clinic.id,
                             doctors: clinic.doctors,
+                            hours: BookingHours(
+                              opens: clinic.openingTime,
+                              closes: clinic.closingTime,
+                              days: clinic.workingDays,
+                            ),
                           );
                           if (saved == true && mounted) {
                             setState(() => _booked = true);

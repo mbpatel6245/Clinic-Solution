@@ -76,3 +76,27 @@ test('a clock transition cannot move a visit outside its working session',async(
   await db.doc(`clinics/${f.clinicId}`).update({timezone:'America/New_York',opening_time:'01:00',closing_time:'04:00',working_days:[7]});
   await assert.rejects(f.call({start:'2026-11-01T05:50:00Z'}),e=>e.code==='failed-precondition');
 });
+test('reception completes an online request before check-in',async()=>{
+  const f=await setup(),ref=db.doc(`clinics/${f.clinicId}/appointments/web`);
+  await ref.set({patient_id:'',patient_name:'Online Name',phone:'9811122233',scheduled_at:Timestamp.fromDate(new Date(f.input.start)),status:'booked',source:'public_web'});
+  const assign=data=>f.call({kind:'assign',operationId:'assign',appointmentId:'web',...data});
+  await assert.rejects(assign({patientId:'missing'}),e=>e.code==='not-found');
+  const first=await assign({});
+  assert.deepEqual(first,{status:'assigned',appointmentId:'web'});
+  const saved=(await ref.get()).data();
+  assert.equal(saved.patient_id,'patient');assert.equal(saved.practitioner_id,f.doctorId);
+  assert.equal(saved.patient_name,'Synthetic Patient');assert.equal(saved.status,'booked');
+  assert.deepEqual(await assign({}),first);
+  await assert.rejects(assign({operationId:'again'}),e=>e.code==='failed-precondition');
+});
+test('an online request cannot overlap the doctor, but can move the same day',async()=>{
+  const f=await setup(),ref=db.doc(`clinics/${f.clinicId}/appointments/web`);
+  await f.call({});
+  await ref.set({patient_id:'',patient_name:'Online',scheduled_at:Timestamp.fromDate(new Date('2026-11-02T03:40:00Z')),status:'booked'});
+  const assign=data=>f.call({kind:'assign',appointmentId:'web',start:'2026-11-02T03:40:00Z',...data});
+  await assert.rejects(assign({operationId:'a1'}),e=>e.code==='already-exists');
+  await assert.rejects(assign({operationId:'a2',newStart:'2026-11-03T05:00:00Z'}),e=>e.code==='invalid-argument');
+  await assert.rejects(assign({operationId:'a3',newStart:'2026-11-02T12:25:00Z'}),e=>e.code==='out-of-range');
+  await assign({operationId:'a4',newStart:'2026-11-02T05:00:00Z'});
+  assert.equal((await ref.get()).data().scheduled_at.toDate().toISOString(),'2026-11-02T05:00:00.000Z');
+});

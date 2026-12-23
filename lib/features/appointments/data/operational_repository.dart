@@ -209,6 +209,8 @@ class FirebaseOperationalRepository implements OperationalRepository {
         ? 'booked'
         : input['kind'] == 'checkIn'
         ? 'confirmed'
+        : input['kind'] == 'assign'
+        ? 'assigned'
         : 'saved';
     if (result['status'] != expected) {
       throw const OperationalFailure('unknown', unknown: true);

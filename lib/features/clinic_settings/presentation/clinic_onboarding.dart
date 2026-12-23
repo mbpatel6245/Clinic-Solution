@@ -6,6 +6,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../../../ui/widgets/clock_field.dart';
 import '../../../core/design/clinic_brand.dart';
 import 'clinic_settings_panels.dart';
 
@@ -145,6 +146,14 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
         await widget.onInvite(i.email.trim(), i.role);
       }
       if (mounted) Navigator.of(context).pop(true);
+    } on StateError catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error.message == 'clinicNameTaken'
+              ? 'nameTaken'
+              : 'launchFailed',
+        );
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'launchFailed');
     } finally {
@@ -548,8 +557,8 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
           ResponsiveGrid(
             minimumItemWidth: 200,
             children: [
-              _field(_open, _t('opensAt'), required: true, hint: 'HH:MM'),
-              _field(_close, _t('closesAt'), required: true, hint: 'HH:MM'),
+              ClockField(controller: _open, label: '${_t('opensAt')} *', floating: true),
+              ClockField(controller: _close, label: '${_t('closesAt')} *', floating: true),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

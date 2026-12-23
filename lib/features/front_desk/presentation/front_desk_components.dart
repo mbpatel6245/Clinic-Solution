@@ -204,7 +204,7 @@ class DeskAppointmentTable extends StatelessWidget {
           ),
         ),
         Text(
-          '${tokens[a.id] == null ? '' : '#${tokens[a.id]} · '}${a.patientId} · ${a.arrivalAt == null ? l(a.status == 'confirmed' ? 'notRecorded' : 'notArrived') : deskTime(context, clinic, a.arrivalAt!)}',
+          '${tokens[a.id] == null ? '' : '#${tokens[a.id]} · '}${a.phone.isEmpty ? '' : '${a.phone} · '}${a.arrivalAt == null ? l(a.status == 'confirmed' ? 'notRecorded' : 'notArrived') : deskTime(context, clinic, a.arrivalAt!)}',
           style: const TextStyle(
             fontSize: AppFontSize.caption,
             color: UviloTheme.muted,

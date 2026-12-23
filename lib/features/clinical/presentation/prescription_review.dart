@@ -167,7 +167,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 medicines: medicines,
                 headings: (
                   x('medication'),
-                  x('form'),
+                  x('strength'),
                   x('dose'),
                   x('instructions'),
                 ),
@@ -272,6 +272,16 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           ),
           const SizedBox(height: 20),
           if (widget.notice != null) widget.notice!,
+          if (!widget.signed &&
+              !widget.busy &&
+              _checked.length < (widget.signing ? 4 : 3)) ...[
+            Text(
+              l('tickAll'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+          ],
           if (!widget.signed)
             FilledButton.icon(
               key: const ValueKey('clinical-review-confirm'),
@@ -320,7 +330,6 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                   const SizedBox(height: 20),
                   ClinicalPatientBanner(
                     patient: r.patient,
-                    encounter: r.appointmentId,
                     practitioner: clinician,
                     status: widget.signed
                         ? x('signedStatus')

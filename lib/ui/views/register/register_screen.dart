@@ -5,25 +5,34 @@ import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/app_role.dart';
 import '../../../core/constants/locale_key.dart';
+import '../../../l10n/ui_text.dart';
 import '../../widgets/app_design.dart';
 import '../../widgets/auth_layout.dart';
 import 'register_viewmodel.dart';
 
 class RegisterScreen extends StatelessWidget {
-  RegisterScreen({super.key});
+  RegisterScreen({super.key, this.kind});
+
+  /// 'patient' or 'clinic', from the button the person pressed.
+  final String? kind;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => RegisterViewModel(),
+      create: (_) => RegisterViewModel(kind),
       child: AuthLayout(
         child: SafeArea(
           child: Center(
             child: Consumer<RegisterViewModel>(
               builder: (context, viewModel, child) {
+                String t(String key) => context.tr('signup', key);
+                if (viewModel.submitted) {
+                  return _RequestSent(email: viewModel.emailController.text);
+                }
                 return Form(
                   key: _formKey,
                   child: ConstrainedBox(
@@ -33,25 +42,43 @@ class RegisterScreen extends StatelessWidget {
                       physics: const NeverScrollableScrollPhysics(),
                       padding: EdgeInsets.zero,
                       children: [
-                        const Text(
-                          'GET STARTED',
-                          style: TextStyle(
-                            color: authTeal,
-                            fontSize: AppFontSize.label,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 2,
+                        AppPageHeading(
+                          title: t(
+                            viewModel.isPatient
+                                ? 'patientTitle'
+                                : 'clinicTitle',
+                          ),
+                          introduction: t(
+                            viewModel.isPatient ? 'patientHint' : 'clinicHint',
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        AppPageHeading(
-                          title: viewModel.isPatient
-                              ? 'Create patient account'
-                              : 'Request enterprise access',
-                          introduction: viewModel.isPatient
-                              ? 'Register immediately, choose a clinic and book appointments.'
-                              : 'For clinic owners and independent doctors. Your workspace starts after Platform Owner approval.',
+                        const SizedBox(height: 20),
+                        Text(
+                          t('iAm'),
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final role in RegisterViewModel.roles)
+                              ChoiceChip(
+                                label: Text(
+                                  t(switch (role) {
+                                    AppRole.patient => 'aPatient',
+                                    AppRole.doctor => 'aDoctor',
+                                    _ => 'aClinic',
+                                  }),
+                                ),
+                                selected: viewModel.role == role,
+                                onSelected: viewModel.busy
+                                    ? null
+                                    : (_) => viewModel.onRoleChanged(role),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
                         AuthTextField(
                           controller: viewModel.nameController,
                           keyboardType: TextInputType.text,
@@ -93,85 +120,50 @@ class RegisterScreen extends StatelessWidget {
                           validator: Validator().validatePhone,
                         ),
                         const SizedBox(height: 16.0),
-                        DropdownButtonFormField<String>(
-                          initialValue: viewModel.selectedRole,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Request type',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          items: viewModel.roles
-                              .map(
-                                (role) => DropdownMenuItem(
-                                  value: role,
-                                  child: Text(role),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: viewModel.onRoleChanged,
-                          validator: (value) => value == null
-                              ? AppLocalizations.of(context)!.roleRequired
-                              : null,
-                        ),
-                        const SizedBox(height: 16.0),
                         if (!viewModel.isPatient)
                           AuthTextField(
                             controller: viewModel.clinicNameController,
                             keyboardType: TextInputType.text,
-                            labelText: 'Clinic / practice name',
+                            labelText: t('clinicName'),
                             hintText: '',
                             prefixIcon: Icons.local_hospital_outlined,
                             validator: Validator().validateName,
                           ),
                         const SizedBox(height: 20.0),
+                        if (viewModel.error != null) ...[
+                          Semantics(
+                            liveRegion: true,
+                            child: AuthError(t(viewModel.error!)),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         AuthButton(
                           onPressed: () async {
-                            if (viewModel.validateForm(_formKey)) {
-                              try {
-                                await viewModel.registerUser(
-                                  locale: Localizations.localeOf(
-                                    context,
-                                  ).languageCode,
-                                );
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      viewModel.isPatient
-                                          ? 'Patient account created. You can sign in now.'
-                                          : 'Request submitted. Sign-in will work after Platform Owner approval.',
-                                    ),
-                                  ),
-                                );
-                                context.go('/${Constants.navLogin}');
-                              } catch (error) {
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: Theme.of(
-                                      context,
-                                    ).colorScheme.error,
-                                    content: Text(
-                                      'Registration failed: $error',
-                                      style: TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onError,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
+                            if (viewModel.busy ||
+                                !viewModel.validateForm(_formKey)) {
+                              return;
+                            }
+                            final ready = await viewModel.register(
+                              locale: Localizations.localeOf(
+                                context,
+                              ).languageCode,
+                            );
+                            if (ready && context.mounted) {
+                              context.go('/${Constants.navHome}');
                             }
                           },
-                          text: viewModel.isPatient
-                              ? 'Create patient account'
-                              : 'Submit approval request',
+                          text: t(
+                            viewModel.busy
+                                ? 'sending'
+                                : viewModel.isPatient
+                                ? 'createAccount'
+                                : 'sendRequest',
+                          ),
                         ),
                         const SizedBox(height: 12),
                         TextButton(
                           onPressed: () => context.go('/${Constants.navLogin}'),
-                          child: const Text('Back to sign in'),
+                          child: Text(t('haveAccount')),
                         ),
                       ],
                     ),
@@ -184,4 +176,41 @@ class RegisterScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The request is in; says what happens next, so nobody has to guess.
+class _RequestSent extends StatelessWidget {
+  const _RequestSent({required this.email});
+  final String email;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 480),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Icon(
+            Icons.mark_email_read_outlined,
+            size: 48,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(height: 16),
+        AppPageHeading(
+          title: context.tr('signup', 'sentTitle'),
+          introduction: context.tr('signup', 'sentBody'),
+        ),
+        const SizedBox(height: 16),
+        Text(email, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 24),
+        AuthButton(
+          text: context.tr('signup', 'backToSignIn'),
+          onPressed: () => context.go('/${Constants.navLogin}'),
+        ),
+      ],
+    ),
+  );
 }

@@ -85,7 +85,42 @@ void main() {
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
-      expect(find.textContaining('shared phone'), findsOneWidget);
+      expect(find.textContaining('share a phone'), findsOneWidget);
+      // Consent alone is not enough while a possible match is unanswered.
+      final consent = find.widgetWithText(
+        CheckboxListTile,
+        'The patient agrees that the clinic keeps these details for their care.',
+      );
+      await tester.ensureVisible(consent);
+      await tester.tap(consent);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+    },
+  );
+  testWidgets(
+    'with nobody similar registered, the consent tick is enough to save',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          RegistrationReview(
+            patient: patient,
+            patients: Stream.value(const <PatientModel>[]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckboxListTile), findsOneWidget);
+      expect(find.text('Tick the box above to save.'), findsOneWidget);
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNotNull,
+      );
     },
   );
 }

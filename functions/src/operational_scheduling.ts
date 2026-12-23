@@ -51,10 +51,10 @@ export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date(
     if(!request.auth) throw new HttpsError("unauthenticated","Sign in first");
     const uid=request.auth.uid, input=request.data, clinicId=id(input.clinicId), doctorId=id(input.doctorId), operationId=id(input.operationId);
     const kind=String(input.kind);
-    if(!["book","availability","checkIn"].includes(kind)) throw new HttpsError("invalid-argument","Unsupported operation");
+    if(!["book","availability","checkIn","assign"].includes(kind)) throw new HttpsError("invalid-argument","Unsupported operation");
     const instant=new Date(String(input.start));
     if(!Number.isFinite(instant.getTime())) throw new HttpsError("invalid-argument","Invalid appointment date");
-    const digest=createHash("sha256").update(JSON.stringify({kind,doctorId,patientId:input.patientId,start:instant.toISOString(),duration:input.duration,reason:input.reason,sessions:input.sessions,appointmentId:input.appointmentId,identityChecked:input.identityChecked,arrivalConsent:input.arrivalConsent})).digest("hex");
+    const digest=createHash("sha256").update(JSON.stringify({kind,doctorId,patientId:input.patientId,start:instant.toISOString(),duration:input.duration,reason:input.reason,sessions:input.sessions,appointmentId:input.appointmentId,newStart:input.newStart,identityChecked:input.identityChecked,arrivalConsent:input.arrivalConsent})).digest("hex");
     const clinicRef=db.doc(`clinics/${clinicId}`), actorRef=db.doc(`users/${uid}`), doctorRef=db.doc(`users/${doctorId}`);
     const receiptRef=clinicRef.collection("operational_receipts").doc(`${uid}_${operationId}`);
     return db.runTransaction(async tx=>{
@@ -103,6 +103,28 @@ export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date(
         if(localParts(a.scheduled_at.toDate(),zone).day!==localParts(now(),zone).day) throw new HttpsError("failed-precondition","Check-in is available on the appointment day");
         tx.update(doc.ref,{status:"confirmed",arrival_at:a.arrival_at??FieldValue.serverTimestamp(),arrival_by:a.arrival_by??uid,identity_checked:true,updated_at:FieldValue.serverTimestamp()});
         result={status:"confirmed",appointmentId};
+      }else if(kind==="assign"){
+        // An online request arrives without a registered patient, and often
+        // without a doctor. Reception completes it before check-in.
+        const appointmentId=id(input.appointmentId),patientId=id(input.patientId);
+        const doc=existing.docs.find(d=>d.id===appointmentId),a=doc?.data();
+        if(!doc||!a||!["booked","pending"].includes(a.status)) throw new HttpsError("failed-precondition","Review the current appointment state");
+        if((a.patient_id&&a.patient_id!==patientId)||(a.practitioner_id&&a.patient_id)) throw new HttpsError("failed-precondition","This booking is already complete");
+        // The patient agreed on another time the same day.
+        const moved=input.newStart===undefined?null:new Date(String(input.newStart));
+        if(moved&&(!Number.isFinite(moved.getTime())||moved<=now()||localParts(moved,zone).day!==local.day)) throw new HttpsError("invalid-argument","Choose a later time on the same day");
+        const at=moved??a.scheduled_at.toDate() as Date;
+        const start=at.getTime(),length=Number(a.duration_minutes??15),end=start+length*60000,minute=localParts(at,zone).minute;
+        const active=sessions(availability.data()?.sessions??[[open,close]],open,close);
+        if(!active.some(s=>s[0]<=minute&&s[1]>=minute+length)) throw new HttpsError("out-of-range","The doctor is not available at this time");
+        if(appointments.some(other=>{const b=other.data(),from=b.scheduled_at.toMillis();return other.id!==appointmentId&&b.practitioner_id===doctorId&&overlaps(start,end,from,from+Number(b.duration_minutes??15)*60000);})) throw new HttpsError("already-exists","This doctor already has a visit at this time");
+        const patient=await tx.get(clinicRef.collection("patients").doc(patientId));
+        if(!patient.exists) throw new HttpsError("not-found","Register the patient first");
+        const p=patient.data()!;
+        tx.update(doc.ref,{patient_id:patientId,patient_name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(" "),
+          practitioner_id:doctorId,practitioner_name:doctor.data()?.display_name??doctor.data()?.name??doctorId,
+          ...(moved?{scheduled_at:Timestamp.fromDate(moved)}:{}),updated_at:FieldValue.serverTimestamp()});
+        result={status:"assigned",appointmentId};
       }else{
         const patientId=id(input.patientId),duration=Number(input.duration),patientRef=clinicRef.collection("patients").doc(patientId);
         if(!Number.isInteger(duration)||duration<5||duration>120||duration%5!==0||local.minute%5!==0||instant.getUTCSeconds()!==0||instant.getUTCMilliseconds()!==0||instant<=now()||instant.getTime()>now().getTime()+366*86400000) throw new HttpsError("invalid-argument","Choose a future five-minute-aligned interval up to two hours");

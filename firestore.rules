@@ -299,6 +299,13 @@ service cloud.firestore {
 
     match /clinic_name_keys/{keyId} {
       allow read, create, update, delete: if isPlatformOwner();
+      // A clinic administrator can rename their own clinic: look up one name,
+      // reserve a free one and let go of the old one.
+      allow get: if signedIn() && isActiveClinicAdmin();
+      allow create: if isDirectClinicAdmin(request.resource.data.clinic_id);
+      allow update: if resource.data.clinic_id == request.resource.data.clinic_id &&
+        isDirectClinicAdmin(resource.data.clinic_id);
+      allow delete: if isDirectClinicAdmin(resource.data.clinic_id);
     }
 
     match /clinics/{clinicId} {
@@ -314,10 +321,12 @@ service cloud.firestore {
       allow update: if isPlatformOwner() ||
         (isDirectClinicAdmin(clinicId) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'name', 'code', 'phone', 'address', 'currency', 'timezone',
+            'name', 'name_normalized', 'code', 'phone', 'address', 'currency', 'timezone',
             'opening_time', 'closing_time', 'working_days',
             'share_prescriptions_with_patients', 'share_clinical_artifacts_with_patients', 'ai_enabled', 'updated_at'
-          ]));
+          ]) &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'name_normalized']) ||
+            request.resource.data.name_normalized == request.resource.data.name.trim().lower()));
       allow delete: if isPlatformOwner();
 
       match /patients/{patientId} {
@@ -739,6 +748,12 @@ service cloud.firestore {
         'finance_entries', 'invoices', 'vaccinations', 'reminders',
         'laboratory', 'team_invites'
       ];
+      // A patient sees their own visits at every clinic: the ones they booked
+      // and the ones the clinic booked for them.
+      allow read: if signedIn() && globalRole() == 'patient' &&
+        moduleCollection == 'appointments' &&
+        (resource.data.created_by == request.auth.uid ||
+          resource.data.patient_id == request.auth.uid);
     }
 
     // Legacy top-level clinical collections are intentionally read-only for

@@ -19,8 +19,12 @@ class DurableBookingWorkspace extends StatefulWidget {
     required this.authorized,
     required this.authorizationChanges,
     this.ownDoctorId,
+    this.initialPatient,
+    this.onComplete,
   });
   final ClinicProfile clinic;
+  final PatientModel? initialPatient;
+  final ValueChanged<AppointmentModel>? onComplete;
   final String scope;
   final OperationalRepository repository;
   final Stream<List<PatientModel>> patients;
@@ -39,7 +43,11 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
   BookingSync? sync;
   CachedOperationalRepository? cached;
   Stream<List<PatientModel>>? patients;
-  bool busy = false, failed = false;
+  bool busy = false, failed = false, tooShort = false;
+
+  /// The calendar opens straight away. Booking without internet is optional
+  /// and needs a passphrase, because it keeps patient details on the device.
+  bool offline = false;
   @override
   void initState() {
     super.initState();
@@ -47,10 +55,15 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
   }
 
   Future<void> unlock() async {
-    if (busy || password.text.length < 16 || !widget.authorized()) return;
+    if (busy || !widget.authorized()) return;
+    if (password.text.length < 16) {
+      setState(() => tooShort = true);
+      return;
+    }
     setState(() {
       busy = true;
       failed = false;
+      tooShort = false;
     });
     try {
       final vault = await store.unlock(widget.scope, password.text);
@@ -105,6 +118,16 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
       listenable: widget.authorizationChanges,
       builder: (context, _) => !widget.authorized()
           ? Center(child: Text(l('scopeChanged')))
+          : !offline
+          ? OperationalScheduleView(
+              clinic: widget.clinic,
+              repository: widget.repository,
+              patients: widget.patients,
+              ownDoctorId: widget.ownDoctorId,
+              initialPatient: widget.initialPatient,
+              onComplete: widget.onComplete,
+              onWorkOffline: () => setState(() => offline = true),
+            )
           : sync == null
           ? AppPage(
               child: AppSection(
@@ -123,6 +146,7 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
                       enableSuggestions: false,
                       decoration: InputDecoration(
                         labelText: l('draftPassphrase'),
+                        errorText: tooShort ? l('passphraseShort') : null,
                       ),
                       onSubmitted: (_) => unlock(),
                     ),
@@ -131,6 +155,13 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
                     FilledButton(
                       onPressed: busy ? null : unlock,
                       child: Text(l(busy ? 'saving' : 'unlockBookings')),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => setState(() => offline = false),
+                      child: Text(l('backToCalendar')),
                     ),
                   ],
                 ),
@@ -141,6 +172,7 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
               repository: cached!,
               patients: patients!,
               ownDoctorId: widget.ownDoctorId,
+              initialPatient: widget.initialPatient,
               sync: sync,
             ),
     );

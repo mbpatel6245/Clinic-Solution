@@ -33,6 +33,8 @@ import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
 import 'appointment/tab_appointments.dart';
 import 'dashboard/clinic_overview.dart';
+import 'new_prescription/prescription_patient_chooser.dart';
+import 'new_prescription/prescription_history.dart';
 import 'new_prescription/tab_new_prescription.dart';
 import 'prescription_list/tab_prescription_list.dart';
 import 'stock_inward/tab_stock_inward_screen.dart';
@@ -57,7 +59,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
+  /// The open page. Kept by name, not position, so switching a module on or
+  /// off never moves someone to a different page.
+  AppFeature? _selected;
   PatientModel? _workspacePatient;
   PatientModel? _bookingPatient;
   PatientModel? _prescriptionPatient;
@@ -65,6 +69,9 @@ class _HomeScreenState extends State<HomeScreen> {
   PrescriptionTemplate? _prescriptionTemplate;
   String _queueAppointmentId = '';
   int _prescriptionFormVersion = 0;
+
+  /// Counts taps on Book from the patient's home, so the form opens at once.
+  int _bookRequests = 0;
   String? _lastClinicId;
   final _secureData = SecureDataViewModel();
   late final _console = OwnerConsole();
@@ -87,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _workspacePatient = null;
       _bookingPatient = null;
-      _selectedIndex = index;
+      _selected = feature;
       if (feature == AppFeature.createPrescription &&
           (_prescriptionPatient != null ||
               _prescriptionToEdit != null ||
@@ -121,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
         '${ClinicAuth.instance.currentUser?.uid}:${session.activeClinicId}';
     if (_lastClinicId != workspaceScope) {
       _lastClinicId = workspaceScope;
-      _selectedIndex = 0;
+      _selected = null;
       _workspacePatient = null;
       _bookingPatient = null;
       _prescriptionPatient = null;
@@ -179,7 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (index < 0) return;
       setState(() {
-        _selectedIndex = index;
+        _selected = AppFeature.patients;
         _workspacePatient = patient;
       });
     }
@@ -190,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (index < 0) return;
       setState(() {
-        _selectedIndex = index;
+        _selected = AppFeature.appointments;
         _workspacePatient = null;
         _bookingPatient = patient;
       });
@@ -208,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final index = destinations.indexWhere((d) => d.feature == feature);
       if (index < 0) return;
       setState(() {
-        _selectedIndex = index;
+        _selected = feature;
         _workspacePatient = result.action == PatientEntryAction.openRecord
             ? result.patient
             : null;
@@ -234,7 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _prescriptionTemplate = null;
         _prescriptionToEdit = null;
         _prescriptionFormVersion++;
-        _selectedIndex = index;
+        _selected = AppFeature.createPrescription;
       });
     }
 
@@ -249,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _queueAppointmentId = '';
         _prescriptionTemplate = null;
         _prescriptionFormVersion++;
-        _selectedIndex = index;
+        _selected = AppFeature.createPrescription;
       });
     }
 
@@ -272,16 +279,23 @@ class _HomeScreenState extends State<HomeScreen> {
               : session.role == AppRole.patient
               ? PatientPortalScreen(
                   onBook: session.can(AppFeature.appointments)
-                      ? () => _selectFeature(
-                          destinations,
-                          AppFeature.appointments,
-                        )
+                      ? () {
+                          _bookRequests++;
+                          _selectFeature(destinations, AppFeature.appointments);
+                        }
                       : null,
                 )
               : PracticeDashboard(
+                  onAddPatient: addPatient,
                   onOpen: (feature) => _selectFeature(destinations, feature),
-                  onStartConsultation: (appointment) {
-                    final patient = appointment.patient;
+                  onStartConsultation: (appointment) async {
+                    final clinicId = session.activeClinicId;
+                    final patient =
+                        appointment.patient ??
+                        await context.read<FirebaseFireStore>().getPatient(
+                          appointment.patientId,
+                        );
+                    if (!mounted || session.activeClinicId != clinicId) return;
                     if (patient == null) {
                       _selectFeature(destinations, AppFeature.reception);
                       return;
@@ -353,22 +367,44 @@ class _HomeScreenState extends State<HomeScreen> {
           label: strings.newPrescription,
           icon: Icons.note_add_outlined,
           selectedIcon: Icons.note_add,
-          page: TabNewPrescription(
-            key: ValueKey(_prescriptionFormVersion),
-            sourceClinicId: session.activeClinicId,
-            initialPatient: _prescriptionPatient,
-            initialPrescription: _prescriptionToEdit,
-            initialTemplate: _prescriptionTemplate,
-            queueAppointmentId: _queueAppointmentId,
-            onSaved: () {
-              _prescriptionPatient = null;
-              _prescriptionToEdit = null;
-              _prescriptionTemplate = null;
-              _queueAppointmentId = '';
-              _prescriptionFormVersion++;
-              _selectFeature(destinations, AppFeature.prescriptionList);
-            },
-          ),
+          // The server keeps every signed prescription on a patient's
+          // record, so the patient is chosen before anything is written.
+          page:
+              session.clinicalV3 &&
+                  _prescriptionPatient == null &&
+                  _prescriptionToEdit == null
+              ? PrescriptionPatientChooser(
+                  key: ValueKey('choose-${session.activeClinicId}'),
+                  templateName: _prescriptionTemplate?.name,
+                  onSelected: (patient) => setState(() {
+                    _prescriptionPatient = patient;
+                    _prescriptionFormVersion++;
+                  }),
+                )
+              : PrescriptionHistory(
+                  key: ValueKey(_prescriptionFormVersion),
+                  patientId:
+                      _prescriptionToEdit?.patient.id ??
+                      _prescriptionPatient?.id ??
+                      '',
+                  builder: (context, history) => TabNewPrescription(
+                    history: history,
+                    sourceClinicId: session.activeClinicId,
+                    initialPatient: _prescriptionPatient,
+                    initialPrescription: _prescriptionToEdit,
+                    initialTemplate: _prescriptionTemplate,
+                    queueAppointmentId: _queueAppointmentId,
+                    practitionerName: session.displayName,
+                    onSaved: () {
+                      _prescriptionPatient = null;
+                      _prescriptionToEdit = null;
+                      _prescriptionTemplate = null;
+                      _queueAppointmentId = '';
+                      _prescriptionFormVersion++;
+                      _selectFeature(destinations, AppFeature.prescriptionList);
+                    },
+                  ),
+                ),
         ),
       if (session.can(AppFeature.prescriptionList))
         _WorkspaceDestination(
@@ -392,6 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
           page: TabAppointments(
             key: ValueKey(_bookingPatient?.id),
             patientOnly: session.role == AppRole.patient,
+            bookRequests: _bookRequests,
             onOpenMessages: session.can(AppFeature.patientMessages)
                 ? () => _selectFeature(destinations, AppFeature.patientMessages)
                 : null,
@@ -407,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.patientRecords))
         _WorkspaceDestination(
           feature: AppFeature.patientRecords,
-          label: context.tr('portal', 'recordsTitle'),
+          label: context.tr('portal', 'navRecords'),
           icon: Icons.description_outlined,
           selectedIcon: Icons.description,
           page: PatientRecordsPage(
@@ -418,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.patientBilling))
         _WorkspaceDestination(
           feature: AppFeature.patientBilling,
-          label: context.tr('portal', 'billingTitle'),
+          label: context.tr('portal', 'navBills'),
           icon: Icons.receipt_long_outlined,
           selectedIcon: Icons.receipt_long,
           page: const PatientBillingPage(),
@@ -434,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.patientProfile))
         _WorkspaceDestination(
           feature: AppFeature.patientProfile,
-          label: context.tr('portal', 'profileTitle'),
+          label: context.tr('portal', 'navProfile'),
           icon: Icons.person_outline,
           selectedIcon: Icons.person,
           page: const PatientProfilePage(),
@@ -567,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _prescriptionToEdit = null;
                 _prescriptionTemplate = template;
                 _prescriptionFormVersion++;
-                _selectedIndex = index;
+                _selected = AppFeature.createPrescription;
               });
             },
           ),
@@ -633,12 +670,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onSignOut: () => _logOut(context),
       );
     }
-    final selectedIndex = _selectedIndex.clamp(0, destinations.length - 1);
+    final selectedIndex = destinations
+        .indexWhere((d) => d.feature == _selected)
+        .clamp(0, destinations.length - 1);
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.medium;
     final features = destinations.map((d) => d.feature).toList();
     final selectedFeature = destinations[selectedIndex].feature;
     final pages = LazyWorkspacePages(
-      key: ValueKey('$workspaceScope:${features.join(',')}'),
+      key: ValueKey(workspaceScope),
       features: features,
       selected: selectedFeature,
       pages: destinations.map((d) => d.page).toList(),
@@ -723,6 +762,15 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedId: selectedFeature.name,
         onSelect: (id) =>
             _selectFeature(destinations, AppFeature.values.byName(id)),
+        phoneBar: [
+          for (final feature in const [
+            AppFeature.dashboard,
+            AppFeature.reception,
+            AppFeature.appointments,
+            AppFeature.patients,
+          ])
+            feature.name,
+        ],
         title: destinations[selectedIndex].label,
         clinicLabel: session.clinicName,
         actions: [
@@ -1088,7 +1136,11 @@ class _HomeScreenState extends State<HomeScreen> {
       await authUser.verifyBeforeUpdateEmail(requestedEmail);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification sent to $requestedEmail.')),
+          SnackBar(
+            content: Text(
+              '${context.tr('home', 'emailCheck')} $requestedEmail',
+            ),
+          ),
         );
       }
     }
@@ -1098,62 +1150,77 @@ class _HomeScreenState extends State<HomeScreen> {
     final password = TextEditingController();
     final confirmation = TextEditingController();
     final required = context.read<SessionController>().mustChangePassword;
+    String? problem;
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: !required,
-      builder: (dialogContext) => PopScope(
-        canPop: !required,
-        child: AlertDialog(
-          title: Text(
-            required
-                ? context.tr('home', 'setYourNewPassword')
-                : context.tr('home', 'changePassword'),
-          ),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: password,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: context.tr('home', 'newPassword'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: confirmation,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: context.tr('home', 'confirmPassword'),
-                  ),
-                ),
-              ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => PopScope(
+          canPop: !required,
+          child: AlertDialog(
+            title: Text(
+              required
+                  ? context.tr('home', 'setYourNewPassword')
+                  : context.tr('home', 'changePassword'),
             ),
-          ),
-          actions: [
-            if (!required)
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(context.tr('home', 'cancel')),
-              ),
-            FilledButton(
-              onPressed: () {
-                if (password.text.length < 8 ||
-                    password.text != confirmation.text) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text(context.tr('home', 'useAtLeast8Matching')),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr(
+                      'home',
+                      required ? 'passwordRequiredHint' : 'passwordHint',
                     ),
-                  );
-                  return;
-                }
-                Navigator.pop(dialogContext, true);
-              },
-              child: Text(context.tr('home', 'updatePassword')),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: password,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: context.tr('home', 'newPassword'),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: confirmation,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: context.tr('home', 'confirmPassword'),
+                      errorText: problem,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
+            actions: [
+              if (!required)
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.tr('home', 'cancel')),
+                ),
+              FilledButton(
+                onPressed: () {
+                  if (password.text.length < 8 ||
+                      password.text != confirmation.text) {
+                    setLocal(
+                      () => problem = context.tr(
+                        'home',
+                        password.text.length < 8
+                            ? 'passwordShort'
+                            : 'passwordDiffers',
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, true);
+                },
+                child: Text(context.tr('home', 'updatePassword')),
+              ),
+            ],
+          ),
         ),
       ),
     );

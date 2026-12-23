@@ -9,6 +9,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
 import '../../video_consult/presentation/video_buttons.dart';
 import '../../waiting_room/domain/token_board.dart';
+import 'complete_booking_dialog.dart';
 import 'front_desk_components.dart';
 
 class FrontDeskQueue extends StatefulWidget {
@@ -170,7 +171,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               else if (widget.hasError)
                 Text(l.text('loadError'))
               else if (rows.isEmpty)
-                Text(l.text('noQueue'))
+                Text(day.isEmpty ? d('noneToday') : l.text('noQueue'))
               else
                 DeskAppointmentTable(
                   items: rows,
@@ -181,7 +182,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                   actions: (a) => TextButton(
                     onPressed: _busy ? null : () => select(a),
                     child: Text(
-                      "${d('viewArrival')} →",
+                      "${d('choose')} →",
                       style: const TextStyle(
                         fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w600,
@@ -198,11 +199,12 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(d('handoffHint')),
               if (selected != null) ...[
-                const SizedBox(height: 16),
                 Text(
-                  '${selected.patientName} · ${selected.patientId}',
+                  [
+                    selected.patientName,
+                    selected.phone,
+                  ].where((v) => v.isNotEmpty).join(' · '),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
@@ -271,7 +273,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                       if (selected.status == 'confirmed')
                         OutlinedButton(
                           onPressed: () => action(selected, 'completed'),
-                          child: Text(l.text('done')),
+                          child: Text(d('markDone')),
                         ),
                       if ([
                         'booked',
@@ -280,7 +282,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                       ].contains(selected.status))
                         TextButton(
                           onPressed: () => action(selected, 'cancelled'),
-                          child: Text(l.text('cancelled')),
+                          child: Text(d('cancelVisit')),
                         ),
                     ],
                   ),
@@ -289,23 +291,24 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        DeskPanel(
-          title: d('noShow'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(d('noShowHint')),
-              if (selected != null &&
-                  selected.arrivalAt == null &&
-                  ['booked', 'pending'].contains(selected.status))
+        if (selected != null &&
+            selected.arrivalAt == null &&
+            ['booked', 'pending'].contains(selected.status)) ...[
+          const SizedBox(height: 20),
+          DeskPanel(
+            title: d('noShow'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(d('noShowHint')),
                 TextButton(
                   onPressed: _busy ? null : () => action(selected, 'no_show'),
-                  child: Text(l.text('noShow')),
+                  child: Text(d('markNoShow')),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
     final side = Column(
@@ -343,7 +346,6 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                         selected.patientName,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      Text(selected.patientId),
                       Text(selected.phone),
                       Text(
                         deskTime(context, widget.clinic, selected.scheduledAt),
@@ -351,7 +353,19 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     ],
                   ),
                 ),
-                if (['booked', 'pending'].contains(selected.status)) ...[
+                if (widget.clinic.operationalV2 &&
+                    bookingIncomplete(selected)) ...[
+                  const SizedBox(height: 12),
+                  Text(context.tr('desk', 'completeNeeded')),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const ValueKey('desk-complete-booking'),
+                    onPressed: _busy
+                        ? null
+                        : () => action(selected, 'complete'),
+                    child: Text(context.tr('desk', 'completeTitle')),
+                  ),
+                ] else if (['booked', 'pending'].contains(selected.status)) ...[
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _reviewId == identity(selected) && _name,
@@ -438,20 +452,27 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (widget.onAppointments != null)
-                  link(p('appointments'), widget.onAppointments),
-                if (widget.onTokenScreen != null)
-                  link(
-                    context.tr('tokens', 'openScreen'),
-                    widget.onTokenScreen,
-                    icon: const Icon(Icons.tv_outlined, size: 16),
-                  ),
-                if (widget.onRegister != null)
-                  link(
-                    l.text('walkIn'),
-                    widget.onRegister,
-                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
-                  ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    if (widget.onTokenScreen != null)
+                      link(
+                        context.tr('tokens', 'openScreen'),
+                        widget.onTokenScreen,
+                        icon: const Icon(Icons.tv_outlined, size: 16),
+                      ),
+                    if (widget.onRegister != null)
+                      link(
+                        l.text('walkIn'),
+                        widget.onRegister,
+                        icon: const Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 16,
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),

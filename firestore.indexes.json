@@ -67,6 +67,14 @@
       ]
     },
     {
+      "collectionGroup": "appointments",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {"fieldPath": "patient_id", "order": "ASCENDING"},
+        {"fieldPath": "scheduled_at", "order": "DESCENDING"}
+      ]
+    },
+    {
       "collectionGroup": "prescriptions",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

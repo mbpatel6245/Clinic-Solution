@@ -574,10 +574,7 @@ class _ClinicalArtifactReviewScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClinicalPatientBanner(
-                        patient: _artifact.patient,
-                        encounter: _artifact.encounterId,
-                      ),
+                      ClinicalPatientBanner(patient: _artifact.patient),
                       const SizedBox(height: 20),
                       LayoutBuilder(
                         builder: (context, box) => box.maxWidth >= 1000

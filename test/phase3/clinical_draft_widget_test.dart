@@ -64,7 +64,7 @@ void main() {
       await tester.enterText(notes, 'PRIVATE SYNTHETIC RECOVERY NOTE');
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
-      await password(tester, 'Save encrypted draft');
+      await password(tester, 'Finish later');
       expect(repository.saved?['id'], 'synthetic-0');
       expect(
         (repository.saved?['fields'] as Map)['privateNotes'],
@@ -78,7 +78,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpWidget(editor());
       await tester.pumpAndSettle();
-      await password(tester, 'Restore encrypted draft');
+      await password(tester, 'Continue a saved draft');
       await tester.ensureVisible(
         find.widgetWithText(TextFormField, 'Private clinical notes'),
       );

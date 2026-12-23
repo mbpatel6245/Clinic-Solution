@@ -221,7 +221,7 @@ void main() {
       expect(find.text('No records'), findsNothing);
       expect(
         find.text(
-          'Some practice data could not be loaded. Check your connection and access.',
+          'Some information did not load. Check your internet and refresh.',
         ),
         findsOneWidget,
       );

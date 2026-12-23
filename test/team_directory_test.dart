@@ -87,4 +87,36 @@ void main() {
       );
     },
   );
+  test('patients and the platform owner are not part of a clinic team', () {
+    UserModel person(
+      String role, {
+      Map<String, List<String>> lists = const {},
+    }) => UserModel(
+      id: 'u',
+      name: 'Person',
+      email: 'p@example.com',
+      phone: '',
+      role: role,
+      status: 'approved',
+      clinicIds: const ['a'],
+      clinicRoleLists: lists,
+      createdAt: Timestamp.now(),
+    );
+    expect(isTeamMember(person('doctor'), ['a']), isTrue);
+    expect(isTeamMember(person('patient'), ['a']), isFalse);
+    expect(isTeamMember(person('platform_owner'), ['a']), isFalse);
+    // Someone can be a patient elsewhere and work here.
+    expect(
+      isTeamMember(
+        person(
+          'patient',
+          lists: {
+            'a': ['receptionist'],
+          },
+        ),
+        ['a'],
+      ),
+      isTrue,
+    );
+  });
 }

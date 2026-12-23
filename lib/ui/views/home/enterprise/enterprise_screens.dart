@@ -1,3 +1,4 @@
+import '../../../../features/payments/presentation/new_invoice_dialog.dart';
 import '../../../../features/payments/data/payments_repository.dart';
 import '../../../../features/branches/presentation/clinic_branches_section.dart';
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
@@ -41,6 +42,8 @@ import '../../../../data/datasources/enterprise_models.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
+import '../revamp/complete_booking.dart';
+import '../../../widgets/clock_field.dart';
 import 'notification_templates_screen.dart';
 import '../revamp/queue_workspace.dart';
 import '../revamp/patient_registry.dart';
@@ -55,8 +58,18 @@ void _notice(BuildContext context, String message) => ScaffoldMessenger.of(
   context,
 ).showSnackBar(SnackBar(content: Text(message)));
 
-class ClinicSetupScreen extends StatelessWidget {
+/// The parts of Clinic settings, shown one at a time.
+enum _SettingsTab { details, publicPage, features, branches, plan }
+
+class ClinicSetupScreen extends StatefulWidget {
   const ClinicSetupScreen({super.key});
+
+  @override
+  State<ClinicSetupScreen> createState() => _ClinicSetupScreenState();
+}
+
+class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
+  _SettingsTab _tab = _SettingsTab.details;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +86,22 @@ class ClinicSetupScreen extends StatelessWidget {
         for (final clinic in clinics) {
           if (clinic.id == session.activeClinicId) selectedClinic = clinic;
         }
+        final manager = session.roles.any(
+          (r) => const {
+            AppRole.platformOwner,
+            AppRole.clinicAdmin,
+            AppRole.branchManager,
+          }.contains(r),
+        );
+        final tabs = [
+          _SettingsTab.details,
+          if (manager) _SettingsTab.publicPage,
+          _SettingsTab.features,
+          if (manager) _SettingsTab.branches,
+          // A branch shares its main clinic's plan; it is managed there.
+          if (manager && selectedClinic?.isBranch == false) _SettingsTab.plan,
+        ];
+        final tab = tabs.contains(_tab) ? _tab : _SettingsTab.details;
         return AppPage(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,155 +118,172 @@ class ClinicSetupScreen extends StatelessWidget {
                   child: Text(context.tr('admin', 'selectAClinicToEdit')),
                 ),
               ] else ...[
-                const SizedBox(height: AppSpacing.lg),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final clinic = selectedClinic!;
-                    final main = Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (clinicSetupIncomplete(clinic)) ...[
-                          _SetupBanner(
-                            onContinue: () => _openOnboarding(context, clinic),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        ClinicProfileCard(
-                          clinic: clinic,
-                          actions: Wrap(
-                            spacing: AppSpacing.xs,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: () =>
-                                    _editClinic(context, selectedClinic!),
-                                icon: const Icon(Icons.edit_outlined),
-                                label: Text(context.tr('admin', 'editProfile')),
-                              ),
-                              if (isOwner)
-                                TextButton.icon(
-                                  key: const Key('setup-delete-clinic'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: AppColors.danger,
-                                  ),
-                                  onPressed: () =>
-                                      _deleteClinic(context, selectedClinic!),
-                                  icon: const Icon(Icons.delete_outline),
-                                  label: Text(
-                                    context.tr('admin', 'deleteClinic'),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        OperatingHoursCard(
-                          clinic: clinic,
-                          onEdit: () => _editClinic(context, clinic),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        const RoleAccessMatrix(),
-                      ],
-                    );
-                    final side = Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ClinicOverviewCard(
-                          clinic: clinic,
-                          enabledModules: ClinicModule.values
-                              .where(
-                                (m) =>
-                                    session.platformEnabledModules.contains(
-                                      m,
-                                    ) &&
-                                    (m == ClinicModule.patients ||
-                                        m == ClinicModule.clinical ||
-                                        clinic.enabledModules.contains(m)),
-                              )
-                              .length,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        ClinicPrivacyCard(clinic: clinic),
-                        const SizedBox(height: AppSpacing.md),
-                        AppointmentRemindersCard(
-                          key: ValueKey('reminders-${clinic.id}'),
-                          clinicId: clinic.id,
-                          clinicName: clinic.name,
-                        ),
-                      ],
-                    );
-                    if (box.maxWidth < 1000) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          main,
-                          const SizedBox(height: AppSpacing.md),
-                          side,
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: main),
-                        const SizedBox(width: AppSpacing.md),
-                        SizedBox(width: 300, child: side),
-                      ],
-                    );
-                  },
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final t in tabs)
+                      ChoiceChip(
+                        key: ValueKey('settings-tab-${t.name}'),
+                        label: Text(context.tr('settings', 'tab_${t.name}')),
+                        selected: t == tab,
+                        onSelected: (_) => setState(() => _tab = t),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                AppSection(
-                  title: isOwner
-                      ? context.tr('admin', 'modules')
-                      : context.tr('admin', 'purchasedModules'),
-                  child: ModuleSwitchList(
-                    key: ValueKey('modules-${selectedClinic.id}'),
-                    enabled: {
-                      ...selectedClinic.enabledModules,
-                      ..._coreModules,
-                    }.intersection(session.platformEnabledModules),
-                    locked: (module) =>
-                        !isOwner ||
-                        _coreModules.contains(module) ||
-                        !session.platformEnabledModules.contains(module),
-                    subtitle: (module, _) => context.tr(
-                      'admin',
-                      !session.platformEnabledModules.contains(module)
-                          ? 'disabledPlatformWide'
-                          : _coreModules.contains(module)
-                          ? 'coreClinicalModule'
-                          : 'optionalEnableWhenThisClinic',
-                    ),
-                    onChanged: (module, on) {
-                      final modules = {...selectedClinic!.enabledModules};
-                      on ? modules.add(module) : modules.remove(module);
-                      return service.saveClinic(
-                        selectedClinic.copyWith(enabledModules: modules),
+                if (tab == _SettingsTab.details)
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final clinic = selectedClinic!;
+                      final main = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (clinicSetupIncomplete(clinic)) ...[
+                            _SetupBanner(
+                              onContinue: () =>
+                                  _openOnboarding(context, clinic),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                          ],
+                          ClinicProfileCard(
+                            clinic: clinic,
+                            actions: Wrap(
+                              spacing: AppSpacing.xs,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: () =>
+                                      _editClinic(context, selectedClinic!),
+                                  icon: const Icon(Icons.edit_outlined),
+                                  label: Text(
+                                    context.tr('admin', 'editProfile'),
+                                  ),
+                                ),
+                                if (isOwner)
+                                  TextButton.icon(
+                                    key: const Key('setup-delete-clinic'),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppColors.danger,
+                                    ),
+                                    onPressed: () =>
+                                        _deleteClinic(context, selectedClinic!),
+                                    icon: const Icon(Icons.delete_outline),
+                                    label: Text(
+                                      context.tr('admin', 'deleteClinic'),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          OperatingHoursCard(
+                            clinic: clinic,
+                            onEdit: () => _editClinic(context, clinic),
+                          ),
+                        ],
+                      );
+                      final side = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ClinicOverviewCard(
+                            clinic: clinic,
+                            enabledModules: ClinicModule.values
+                                .where(
+                                  (m) =>
+                                      session.platformEnabledModules.contains(
+                                        m,
+                                      ) &&
+                                      (m == ClinicModule.patients ||
+                                          m == ClinicModule.clinical ||
+                                          clinic.enabledModules.contains(m)),
+                                )
+                                .length,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          ClinicPrivacyCard(clinic: clinic),
+                          const SizedBox(height: AppSpacing.md),
+                          AppointmentRemindersCard(
+                            key: ValueKey('reminders-${clinic.id}'),
+                            clinicId: clinic.id,
+                            clinicName: clinic.name,
+                          ),
+                        ],
+                      );
+                      if (box.maxWidth < 1000) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            main,
+                            const SizedBox(height: AppSpacing.md),
+                            side,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: main),
+                          const SizedBox(width: AppSpacing.md),
+                          SizedBox(width: 300, child: side),
+                        ],
                       );
                     },
                   ),
-                ),
-                if (session.roles.any(
-                  (r) => const {
-                    AppRole.platformOwner,
-                    AppRole.clinicAdmin,
-                    AppRole.branchManager,
-                  }.contains(r),
-                )) ...[
-                  const SizedBox(height: AppSpacing.lg),
+                if (tab == _SettingsTab.features)
+                  AppSection(
+                    title: isOwner
+                        ? context.tr('admin', 'modules')
+                        : context.tr('admin', 'purchasedModules'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!isOwner) ...[
+                          Text(context.tr('admin', 'moduleAskUvilo')),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        ModuleSwitchList(
+                          key: ValueKey('modules-${selectedClinic.id}'),
+                          enabled: {
+                            ...selectedClinic.enabledModules,
+                            ..._coreModules,
+                          }.intersection(session.platformEnabledModules),
+                          locked: (module) =>
+                              !isOwner ||
+                              _coreModules.contains(module) ||
+                              !session.platformEnabledModules.contains(module),
+                          subtitle: (module, _) => context.tr(
+                            'admin',
+                            !session.platformEnabledModules.contains(module)
+                                ? 'disabledPlatformWide'
+                                : _coreModules.contains(module)
+                                ? 'coreClinicalModule'
+                                : isOwner
+                                ? 'optionalEnableWhenThisClinic'
+                                : selectedClinic!.enabledModules.contains(
+                                    module,
+                                  )
+                                ? 'moduleOn'
+                                : 'moduleOff',
+                          ),
+                          onChanged: (module, on) {
+                            final modules = {...selectedClinic!.enabledModules};
+                            on ? modules.add(module) : modules.remove(module);
+                            return service.saveClinic(
+                              selectedClinic.copyWith(enabledModules: modules),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                if (tab == _SettingsTab.publicPage) ...[
                   ClinicPagePublisherSection(
                     key: ValueKey('public-${selectedClinic.id}'),
                     clinicId: selectedClinic.id,
+                    clinicName: selectedClinic.name,
                     defaultCode: selectedClinic.code.isEmpty
                         ? selectedClinic.name
                         : selectedClinic.code,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  ClinicBranchesSection(
-                    key: ValueKey('branches-${selectedClinic.id}'),
-                    clinic: selectedClinic,
-                    memberClinicIds: session.clinicIds,
-                    onSwitch: session.selectClinic,
                   ),
                   if (clinicVideoEnabled) ...[
                     const SizedBox(height: AppSpacing.lg),
@@ -246,15 +292,19 @@ class ClinicSetupScreen extends StatelessWidget {
                       clinicId: selectedClinic.id,
                     ),
                   ],
-                  // A branch shares its main clinic's plan; it is managed there.
-                  if (!selectedClinic.isBranch) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    ClinicPlanSection(
-                      key: ValueKey('plan-${selectedClinic.id}'),
-                      clinicId: selectedClinic.id,
-                    ),
-                  ],
                 ],
+                if (tab == _SettingsTab.branches)
+                  ClinicBranchesSection(
+                    key: ValueKey('branches-${selectedClinic.id}'),
+                    clinic: selectedClinic,
+                    memberClinicIds: session.clinicIds,
+                    onSwitch: session.selectClinic,
+                  ),
+                if (tab == _SettingsTab.plan)
+                  ClinicPlanSection(
+                    key: ValueKey('plan-${selectedClinic.id}'),
+                    clinicId: selectedClinic.id,
+                  ),
               ],
             ],
           ),
@@ -359,16 +409,16 @@ class ClinicSetupScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: _field(
-                          openingTime,
-                          context.tr('admin', 'openingTimeHhMm'),
+                        child: ClockField(
+                          controller: openingTime,
+                          label: context.tr('onboard', 'opensAt'),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _field(
-                          closingTime,
-                          context.tr('admin', 'closingTimeHhMm'),
+                        child: ClockField(
+                          controller: closingTime,
+                          label: context.tr('onboard', 'closesAt'),
                         ),
                       ),
                     ],
@@ -481,21 +531,39 @@ class ClinicSetupScreen extends StatelessWidget {
         );
         if (confirmed != true || !context.mounted) return;
       }
-      await context.read<FirebaseFireStore>().saveClinic(
-        clinic.copyWith(
-          name: name.text,
-          code: code.text,
-          phone: phone.text,
-          address: address.text,
-          active: active,
-          openingTime: openingTime.text,
-          closingTime: closingTime.text,
-          workingDays: workingDays,
-          sharePrescriptionsWithPatients: sharePrescriptions,
-          shareClinicalArtifactsWithPatients: shareArtifacts,
-          aiEnabled: aiEnabled,
-        ),
-      );
+      try {
+        await context.read<FirebaseFireStore>().saveClinic(
+          clinic.copyWith(
+            name: name.text,
+            code: code.text,
+            phone: phone.text,
+            address: address.text,
+            active: active,
+            openingTime: openingTime.text,
+            closingTime: closingTime.text,
+            workingDays: workingDays,
+            sharePrescriptionsWithPatients: sharePrescriptions,
+            shareClinicalArtifactsWithPatients: shareArtifacts,
+            aiEnabled: aiEnabled,
+          ),
+        );
+        if (context.mounted) {
+          _notice(context, context.tr('admin', 'clinicSaved'));
+        }
+      } catch (error) {
+        if (context.mounted) {
+          _notice(
+            context,
+            context.tr(
+              'admin',
+              error is StateError &&
+                      error.message == FirebaseFireStore.clinicNameTaken
+                  ? 'clinicNameTaken'
+                  : 'clinicNotSaved',
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -1148,148 +1216,123 @@ class PatientPortalScreen extends StatelessWidget {
         stream: service.streamPublicClinics(),
         builder: (context, clinicSnapshot) {
           final clinics = clinicSnapshot.data ?? const <ClinicProfile>[];
+          final chosen = session.activeClinicId.isNotEmpty;
           final clinicNames = {
             for (final clinic in clinics) clinic.id: clinic.name,
           };
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PortalHeader(name: session.displayName, onBook: onBook),
-              const SizedBox(height: AppSpacing.lg),
-              StreamBuilder<List<PrescriptionModel>>(
-                stream: service.streamPatientPrescriptions(userId),
-                builder: (context, records) =>
-                    StreamBuilder<List<AppointmentModel>>(
-                      stream: service.streamAppointmentsForUser(userId),
-                      builder: (context, visits) {
-                        final shared =
-                            [
-                              ...records.data ?? const <PrescriptionModel>[],
-                            ]..sort(
-                              (a, b) =>
-                                  b.visitTimestamp.compareTo(a.visitTimestamp),
-                            );
-                        final now = DateTime.now();
-                        final upcoming =
-                            (visits.data ?? const <AppointmentModel>[])
-                                .where(
-                                  (v) =>
-                                      v.scheduledAt.isAfter(now) &&
-                                      !{
-                                        'cancelled',
-                                        'no_show',
-                                        'completed',
-                                      }.contains(v.status),
-                                )
-                                .toList()
-                              ..sort(
-                                (a, b) =>
-                                    a.scheduledAt.compareTo(b.scheduledAt),
-                              );
-                        return ClinicalRecordOverview(
-                          patient: shared.isNotEmpty
-                              ? shared.first.patient
-                              : PatientModel(
-                                  id: userId,
-                                  firstName: session.displayName,
-                                ),
-                          visits: shared,
-                          upcoming: upcoming.firstOrNull,
-                        );
-                      },
-                    ),
+              _PortalHeader(
+                name: session.displayName,
+                onBook: chosen ? onBook : null,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              AppSection(
-                title: context.tr('admin', 'clinics'),
-                child: SizedBox(
-                  height: clinics.isEmpty ? 80 : 210,
-                  child: clinics.isEmpty
-                      ? Center(
-                          child: Text(
-                            context.tr('admin', 'noClinicsAreAvailable'),
-                          ),
-                        )
-                      : ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: clinics.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(width: AppSpacing.sm),
-                          itemBuilder: (context, index) {
-                            final clinic = clinics[index];
-                            final open = clinic.isOpenAt(DateTime.now());
-                            final selected =
-                                clinic.id == session.activeClinicId;
-                            return SizedBox(
-                              width: 260,
-                              child: Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(AppSpacing.md),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        clinic.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleMedium,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        open
-                                            ? context.tr('admin', 'openNow')
-                                            : context.tr('admin', 'closedNow'),
-                                        style: TextStyle(
-                                          color: open
-                                              ? AppColors.primary
-                                              : Theme.of(
-                                                  context,
-                                                ).colorScheme.error,
-                                          fontWeight: FontWeight.w600,
+              if (!chosen) ...[
+                const SizedBox(height: AppSpacing.lg),
+                AppSection(
+                  title: context.tr(
+                    'admin',
+                    chosen ? 'yourClinic' : 'chooseYourClinic',
+                  ),
+                  child: SizedBox(
+                    height: clinics.isEmpty ? 80 : 210,
+                    child: clinics.isEmpty
+                        ? Center(
+                            child: Text(
+                              context.tr('admin', 'noClinicsAreAvailable'),
+                            ),
+                          )
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: clinics.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: AppSpacing.sm),
+                            itemBuilder: (context, index) {
+                              final clinic = clinics[index];
+                              final open = clinic.isOpenAt(DateTime.now());
+                              final selected =
+                                  clinic.id == session.activeClinicId;
+                              return SizedBox(
+                                width: 260,
+                                child: Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.md,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          clinic.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
                                         ),
-                                      ),
-                                      Text(
-                                        '${clinic.openingTime}–${clinic.closingTime}',
-                                      ),
-                                      const Spacer(),
-                                      FilledButton.tonal(
-                                        onPressed: selected
-                                            ? null
-                                            : () => service.selectPatientClinic(
-                                                clinic.id,
-                                              ),
-                                        child: Text(
-                                          selected
-                                              ? context.tr(
-                                                  'admin',
-                                                  'selectedClinic',
-                                                )
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          open
+                                              ? context.tr('admin', 'openNow')
                                               : context.tr(
                                                   'admin',
-                                                  'chooseClinic',
+                                                  'closedNow',
                                                 ),
+                                          style: TextStyle(
+                                            color: open
+                                                ? AppColors.primary
+                                                : Theme.of(
+                                                    context,
+                                                  ).colorScheme.error,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                        Text(
+                                          '${clinic.openingTime}–${clinic.closingTime}',
+                                        ),
+                                        const Spacer(),
+                                        FilledButton.tonal(
+                                          onPressed: selected
+                                              ? null
+                                              : () =>
+                                                    service.selectPatientClinic(
+                                                      clinic.id,
+                                                    ),
+                                          child: Text(
+                                            selected
+                                                ? context.tr(
+                                                    'admin',
+                                                    'selectedClinic',
+                                                  )
+                                                : context.tr(
+                                                    'admin',
+                                                    'chooseClinic',
+                                                  ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
-                        ),
+                              );
+                            },
+                          ),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               StreamBuilder<List<AppointmentModel>>(
                 stream: service.streamAppointmentsForUser(userId),
                 builder: (context, snapshot) {
                   final visits = snapshot.data ?? const <AppointmentModel>[];
                   return AppSection(
-                    title: 'All clinic visits (${visits.length})',
-                    child: visits.isEmpty
+                    title: context.tr('admin', 'yourVisits'),
+                    child: snapshot.hasError
+                        ? Text(context.tr('portal', 'loadError'))
+                        : !snapshot.hasData
+                        ? const LinearProgressIndicator()
+                        : visits.isEmpty
                         ? Text(context.tr('admin', 'noClinicVisitsYet'))
                         : Column(
                             children: visits
@@ -1305,7 +1348,7 @@ class PatientPortalScreen extends StatelessWidget {
                                           visit.patientName,
                                     ),
                                     subtitle: Text(
-                                      '${DateFormat.yMMMd().add_jm().format(visit.scheduledAt)} • ${visit.status}',
+                                      '${DateFormat.yMMMd().add_jm().format(visit.scheduledAt)} · ${RevampLabels.of(context).appointmentStatus(visit.status)}',
                                     ),
                                     trailing: PortalVisitChangeButton(
                                       visit: visit,
@@ -1317,6 +1360,150 @@ class PatientPortalScreen extends StatelessWidget {
                   );
                 },
               ),
+              if (chosen) ...[
+                const SizedBox(height: AppSpacing.lg),
+                StreamBuilder<List<PrescriptionModel>>(
+                  stream: service.streamPatientPrescriptions(userId),
+                  builder: (context, records) =>
+                      StreamBuilder<List<AppointmentModel>>(
+                        stream: service.streamAppointmentsForUser(userId),
+                        builder: (context, visits) {
+                          final shared =
+                              [...records.data ?? const <PrescriptionModel>[]]
+                                ..sort(
+                                  (a, b) => b.visitTimestamp.compareTo(
+                                    a.visitTimestamp,
+                                  ),
+                                );
+                          final now = DateTime.now();
+                          final upcoming =
+                              (visits.data ?? const <AppointmentModel>[])
+                                  .where(
+                                    (v) =>
+                                        v.scheduledAt.isAfter(now) &&
+                                        !{
+                                          'cancelled',
+                                          'no_show',
+                                          'completed',
+                                        }.contains(v.status),
+                                  )
+                                  .toList()
+                                ..sort(
+                                  (a, b) =>
+                                      a.scheduledAt.compareTo(b.scheduledAt),
+                                );
+                          // An empty chart says nothing to a new patient.
+                          if (shared.isEmpty) {
+                            return AppSection(
+                              title: context.tr('portal', 'recordsTitle'),
+                              child: Text(
+                                context.tr('portal', 'recordsAfterVisit'),
+                              ),
+                            );
+                          }
+                          return ClinicalRecordOverview(
+                            patient: shared.first.patient,
+                            visits: shared,
+                            upcoming: upcoming.firstOrNull,
+                          );
+                        },
+                      ),
+                ),
+              ],
+              if (chosen && clinics.length > 1) ...[
+                const SizedBox(height: AppSpacing.lg),
+                AppSection(
+                  title: context.tr(
+                    'admin',
+                    chosen ? 'yourClinic' : 'chooseYourClinic',
+                  ),
+                  child: SizedBox(
+                    height: clinics.isEmpty ? 80 : 210,
+                    child: clinics.isEmpty
+                        ? Center(
+                            child: Text(
+                              context.tr('admin', 'noClinicsAreAvailable'),
+                            ),
+                          )
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: clinics.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: AppSpacing.sm),
+                            itemBuilder: (context, index) {
+                              final clinic = clinics[index];
+                              final open = clinic.isOpenAt(DateTime.now());
+                              final selected =
+                                  clinic.id == session.activeClinicId;
+                              return SizedBox(
+                                width: 260,
+                                child: Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.md,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          clinic.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          open
+                                              ? context.tr('admin', 'openNow')
+                                              : context.tr(
+                                                  'admin',
+                                                  'closedNow',
+                                                ),
+                                          style: TextStyle(
+                                            color: open
+                                                ? AppColors.primary
+                                                : Theme.of(
+                                                    context,
+                                                  ).colorScheme.error,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${clinic.openingTime}–${clinic.closingTime}',
+                                        ),
+                                        const Spacer(),
+                                        FilledButton.tonal(
+                                          onPressed: selected
+                                              ? null
+                                              : () =>
+                                                    service.selectPatientClinic(
+                                                      clinic.id,
+                                                    ),
+                                          child: Text(
+                                            selected
+                                                ? context.tr(
+                                                    'admin',
+                                                    'selectedClinic',
+                                                  )
+                                                : context.tr(
+                                                    'admin',
+                                                    'chooseClinic',
+                                                  ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ),
+              ],
               // Messages, bills, profile and records have their own pages
               // once a clinic is chosen; before that, released copies
               // stay reachable here.
@@ -1790,6 +1977,12 @@ class ReceptionScreen extends StatelessWidget {
       await service.recordAppointmentNoShow(appointment.id, reason);
       return;
     }
+    if (action == 'complete') {
+      final clinic = await service.streamActiveClinic().first;
+      if (!context.mounted || clinic.id != clinicId) return;
+      await completeBooking(context, appointment, clinic);
+      return;
+    }
     if (action != 'prescribe') {
       if (action == 'confirmed') {
         if ((!arrivalReviewed &&
@@ -1831,6 +2024,10 @@ class ReceptionScreen extends StatelessWidget {
         await service.recordAppointmentArrival(appointment.id);
         return;
       }
+      if (action == 'cancelled' &&
+          !await _confirmCancel(context, appointment.patientName)) {
+        return;
+      }
       await service.updateAppointmentStatus(appointment.id, action);
       return;
     }
@@ -1844,6 +2041,26 @@ class ReceptionScreen extends StatelessWidget {
     }
     onStartPrescription?.call(patient, appointment);
   }
+
+  static Future<bool> _confirmCancel(BuildContext context, String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.tr('desk', 'cancelVisit')),
+          content: Text('$name\n\n${context.tr('desk', 'cancelAsk')}'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(context.tr('desk', 'keepVisit')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.tr('desk', 'cancelVisit')),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<void> _registerWalkIn(BuildContext context) async {
     final result = await showPatientRegistration(
@@ -1900,7 +2117,7 @@ class BillingScreen extends StatelessWidget {
               introduction: context.tr('admin', 'splitDoctorClinicPharmacyAnd'),
               actions: [
                 FilledButton.icon(
-                  onPressed: () => _invoiceDialog(context),
+                  onPressed: () => showNewInvoiceDialog(context),
                   icon: const Icon(Icons.add, size: 16),
                   label: Text(context.tr('admin', 'newInvoice')),
                 ),
@@ -1956,60 +2173,6 @@ class BillingScreen extends StatelessWidget {
             AppRole.accountant,
           }.contains(r),
         );
-  }
-
-  Future<void> _invoiceDialog(BuildContext context) async {
-    final patient = TextEditingController();
-    final doctor = TextEditingController();
-    final clinic = TextEditingController();
-    final pharmacy = TextEditingController();
-    final paid = TextEditingController();
-    final saved =
-        await _formDialog(context, context.tr('admin', 'newInvoice'), [
-          _field(patient, context.tr('admin', 'patientName')),
-          _field(
-            doctor,
-            context.tr('admin', 'doctorConsultationFee'),
-            number: true,
-          ),
-          _field(clinic, context.tr('admin', 'clinicCaseFee'), number: true),
-          _field(pharmacy, context.tr('admin', 'pharmacyAmount'), number: true),
-          _field(paid, context.tr('admin', 'amountPaid'), number: true),
-        ]);
-    if (saved && context.mounted && patient.text.trim().isNotEmpty) {
-      final lines = <InvoiceLine>[
-        InvoiceLine(
-          type: 'doctor',
-          description: 'Doctor consultation',
-          amount: double.tryParse(doctor.text) ?? 0,
-        ),
-        InvoiceLine(
-          type: 'clinic',
-          description: 'Clinic / case fee',
-          amount: double.tryParse(clinic.text) ?? 0,
-        ),
-        InvoiceLine(
-          type: 'pharmacy',
-          description: 'Pharmacy sale',
-          amount: double.tryParse(pharmacy.text) ?? 0,
-        ),
-      ].where((line) => line.amount > 0).toList();
-      final amountPaid = double.tryParse(paid.text) ?? 0;
-      final total = lines.fold<double>(0, (total, line) => total + line.amount);
-      await context.read<FirebaseFireStore>().saveInvoice(
-        ClinicInvoice(
-          patientName: patient.text,
-          lines: lines,
-          issuedAt: DateTime.now(),
-          amountPaid: amountPaid,
-          status: amountPaid <= 0
-              ? InvoiceStatus.unpaid
-              : amountPaid >= total
-              ? InvoiceStatus.paid
-              : InvoiceStatus.partiallyPaid,
-        ),
-      );
-    }
   }
 }
 

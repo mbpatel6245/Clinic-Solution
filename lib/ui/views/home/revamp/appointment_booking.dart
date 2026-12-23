@@ -11,6 +11,7 @@ import '../../../../data/datasources/patient_intake.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
+import 'complete_booking.dart';
 import 'patient_entry_dialog.dart';
 
 String appointmentSlotLabel(
@@ -71,6 +72,8 @@ class _AppointmentBookingState extends State<AppointmentBooking> {
           return OperationalSchedule(
             key: ValueKey(_clinicId),
             clinic: clinic.data!,
+            initialPatient: widget.initialPatient,
+            onComplete: (a) => completeBooking(context, a, clinic.data!),
           );
         }
         return AppointmentBookingView(

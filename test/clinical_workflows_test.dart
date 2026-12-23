@@ -6,36 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:clinic_solution/ui/views/home/revamp/practice_metrics.dart';
 
 void main() {
-  test(
-    'staff entry accepts assigned active-clinic staff roles without elevating roles',
-    () {
-      expect(
-        acceptsStaffProfile({
-          'role': 'doctor',
-          'active_clinic_id': 'a',
-          'clinic_role_lists': {
-            'a': ['receptionist'],
-          },
-        }),
-        isTrue,
-      );
-      expect(
-        acceptsStaffProfile({'role': 'receptionist', 'status': 'pending'}),
-        isFalse,
-      );
-      expect(
-        acceptsStaffProfile({
-          'role': 'receptionist',
-          'active_clinic_id': 'a',
-          'clinic_roles': {'a': 'doctor'},
-        }),
-        isFalse,
-      );
-      expect(acceptsStaffProfile({'role': 'unknown'}), isFalse);
-      expect(isFrontDeskOnly({AppRole.receptionist}), isTrue);
-      expect(isFrontDeskOnly({AppRole.receptionist, AppRole.doctor}), isFalse);
-    },
-  );
+  test('only someone with no other role gets the front desk pages', () {
+    expect(isFrontDeskOnly({AppRole.receptionist}), isTrue);
+    expect(isFrontDeskOnly({AppRole.receptionist, AppRole.doctor}), isFalse);
+  });
   test('patient age units and demographic fields survive serialization', () {
     const baby = PatientModel(
       id: 'baby',

@@ -627,6 +627,7 @@ async function provisionInvitation(
       ? data.roles.map((value) => asString(value)).filter(Boolean)
       : [role];
     if (!email || asString(data.status, "pending") !== "pending") return;
+    const invitedName = asString(data.name).trim().slice(0, 120) || email.split("@")[0];
 
     let account;
     let isNewAccount = false;
@@ -643,7 +644,7 @@ async function provisionInvitation(
           email,
           password: temporaryPassword,
           emailVerified: false,
-          displayName: email.split("@")[0],
+          displayName: invitedName,
         });
       } else {
         const existingProfile = await db.collection("users").doc(account.uid).get();
@@ -651,7 +652,7 @@ async function provisionInvitation(
       }
       if (isNewAccount) {
         await db.collection("users").doc(account.uid).set({
-          name: account.displayName ?? email.split("@")[0],
+          name: account.displayName || invitedName,
           email,
           email_normalized: email,
           phone: "",
@@ -661,7 +662,9 @@ async function provisionInvitation(
           clinic_role_lists: {},
           active_clinic_id: clinicId,
           status: "pending",
-          must_change_password: true,
+          // The email carries a link where they choose their own password, so
+          // the app must not ask for a second one after they sign in.
+          must_change_password: false,
           invited_account: true,
           createdAt: FieldValue.serverTimestamp(),
           updated_at: FieldValue.serverTimestamp(),

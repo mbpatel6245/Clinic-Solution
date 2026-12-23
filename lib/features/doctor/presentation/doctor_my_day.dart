@@ -167,7 +167,7 @@ class DoctorMyDay extends StatelessWidget {
                             const SizedBox(height: 5),
                             Text(
                               [
-                                if (next.patientId.isNotEmpty) next.patientId,
+                                if (next.phone.isNotEmpty) next.phone,
                                 time(next.scheduledAt),
                                 if (next.reason.isNotEmpty) next.reason,
                                 if (next.arrivalAt != null)
@@ -535,9 +535,9 @@ class _ScheduleTable extends StatelessWidget {
                 fontWeight: FontWeight.w500,
               ),
             ),
-            if (a.patientId.isNotEmpty)
+            if (a.phone.isNotEmpty)
               Text(
-                a.patientId,
+                a.phone,
                 style: const TextStyle(
                   color: AppColors.inkMuted,
                   fontSize: AppFontSize.micro,

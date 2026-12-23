@@ -12,6 +12,7 @@ import '../../../widgets/app_design.dart';
 import 'lab_trend_chart.dart';
 import 'treatment_plan_card.dart';
 import '../../../../core/auth/app_role.dart';
+import '../../../../features/patients/presentation/patient_picker.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_workspace.dart';
 
 class TemplateLibraryScreen extends StatelessWidget {
@@ -554,6 +555,7 @@ class WorkflowPatientPicker extends StatefulWidget {
 
 class _WorkflowPatientPickerState extends State<WorkflowPatientPicker> {
   late final _patients = context.read<FirebaseFireStore>().streamPatients();
+  String? _selectedId;
   @override
   Widget build(BuildContext context) => StreamBuilder<List<PatientModel>>(
     stream: _patients,
@@ -561,21 +563,20 @@ class _WorkflowPatientPickerState extends State<WorkflowPatientPicker> {
       final l = RevampLabels.of(context);
       if (snapshot.hasError) return Text(l.text('loadError'));
       if (!snapshot.hasData) return const LinearProgressIndicator();
-      return DropdownButtonFormField<String>(
-        isExpanded: true,
-        decoration: InputDecoration(labelText: l.text('patients')),
-        items: [
-          for (final p in snapshot.data!)
-            DropdownMenuItem(
-              value: p.id,
-              child: Text(p.fullName, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: (id) => widget.onSelected(
-          snapshot.data!.where((p) => p.id == id).firstOrNull,
+      return FormField<String>(
+        validator: (_) => _selectedId == null
+            ? AppLocalizations.of(context)!.requiredField
+            : null,
+        builder: (state) => PatientPickerField(
+          patients: snapshot.data!,
+          selectedId: _selectedId,
+          errorText: state.errorText,
+          onSelected: (patient) {
+            setState(() => _selectedId = patient.id);
+            state.didChange(patient.id);
+            widget.onSelected(patient);
+          },
         ),
-        validator: (v) =>
-            v == null ? AppLocalizations.of(context)!.requiredField : null,
       );
     },
   );

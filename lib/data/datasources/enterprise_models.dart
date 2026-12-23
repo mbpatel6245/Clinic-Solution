@@ -78,6 +78,8 @@ class ClinicProfile {
   static Set<ClinicModule> get defaultModules => {
     ClinicModule.patients,
     ClinicModule.appointments,
+    // Without it nobody can check a patient in, so a new clinic has it on.
+    ClinicModule.reception,
     ClinicModule.clinical,
     ClinicModule.billing,
     ClinicModule.expenses,
@@ -266,6 +268,7 @@ class TeamInvitation {
   const TeamInvitation({
     required this.id,
     required this.email,
+    this.name = '',
     required this.role,
     this.roles = const [],
     this.status = 'pending',
@@ -281,6 +284,7 @@ class TeamInvitation {
 
   final String id;
   final String email;
+  final String name;
   final AppRole role;
   final List<AppRole> roles;
   final String status;
@@ -300,6 +304,7 @@ class TeamInvitation {
   }) => TeamInvitation(
     id: id,
     email: data['email']?.toString() ?? '',
+    name: data['name']?.toString() ?? '',
     role: AppRole.fromValue(data['role']?.toString()),
     roles:
         (data['roles'] is Iterable
