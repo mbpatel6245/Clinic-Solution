@@ -33,6 +33,7 @@ import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
 import 'appointment/tab_appointments.dart';
 import 'dashboard/clinic_overview.dart';
+import 'new_prescription/prescription_patient_chooser.dart';
 import 'new_prescription/tab_new_prescription.dart';
 import 'prescription_list/tab_prescription_list.dart';
 import 'stock_inward/tab_stock_inward_screen.dart';
@@ -57,7 +58,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
+  /// The open page. Kept by name, not position, so switching a module on or
+  /// off never moves someone to a different page.
+  AppFeature? _selected;
   PatientModel? _workspacePatient;
   PatientModel? _bookingPatient;
   PatientModel? _prescriptionPatient;
@@ -87,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _workspacePatient = null;
       _bookingPatient = null;
-      _selectedIndex = index;
+      _selected = feature;
       if (feature == AppFeature.createPrescription &&
           (_prescriptionPatient != null ||
               _prescriptionToEdit != null ||
@@ -121,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
         '${ClinicAuth.instance.currentUser?.uid}:${session.activeClinicId}';
     if (_lastClinicId != workspaceScope) {
       _lastClinicId = workspaceScope;
-      _selectedIndex = 0;
+      _selected = null;
       _workspacePatient = null;
       _bookingPatient = null;
       _prescriptionPatient = null;
@@ -179,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (index < 0) return;
       setState(() {
-        _selectedIndex = index;
+        _selected = AppFeature.patients;
         _workspacePatient = patient;
       });
     }
@@ -190,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (index < 0) return;
       setState(() {
-        _selectedIndex = index;
+        _selected = AppFeature.appointments;
         _workspacePatient = null;
         _bookingPatient = patient;
       });
@@ -208,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final index = destinations.indexWhere((d) => d.feature == feature);
       if (index < 0) return;
       setState(() {
-        _selectedIndex = index;
+        _selected = feature;
         _workspacePatient = result.action == PatientEntryAction.openRecord
             ? result.patient
             : null;
@@ -234,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _prescriptionTemplate = null;
         _prescriptionToEdit = null;
         _prescriptionFormVersion++;
-        _selectedIndex = index;
+        _selected = AppFeature.createPrescription;
       });
     }
 
@@ -249,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _queueAppointmentId = '';
         _prescriptionTemplate = null;
         _prescriptionFormVersion++;
-        _selectedIndex = index;
+        _selected = AppFeature.createPrescription;
       });
     }
 
@@ -279,6 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       : null,
                 )
               : PracticeDashboard(
+                  onAddPatient: addPatient,
                   onOpen: (feature) => _selectFeature(destinations, feature),
                   onStartConsultation: (appointment) {
                     final patient = appointment.patient;
@@ -353,22 +357,37 @@ class _HomeScreenState extends State<HomeScreen> {
           label: strings.newPrescription,
           icon: Icons.note_add_outlined,
           selectedIcon: Icons.note_add,
-          page: TabNewPrescription(
-            key: ValueKey(_prescriptionFormVersion),
-            sourceClinicId: session.activeClinicId,
-            initialPatient: _prescriptionPatient,
-            initialPrescription: _prescriptionToEdit,
-            initialTemplate: _prescriptionTemplate,
-            queueAppointmentId: _queueAppointmentId,
-            onSaved: () {
-              _prescriptionPatient = null;
-              _prescriptionToEdit = null;
-              _prescriptionTemplate = null;
-              _queueAppointmentId = '';
-              _prescriptionFormVersion++;
-              _selectFeature(destinations, AppFeature.prescriptionList);
-            },
-          ),
+          // The server keeps every signed prescription on a patient's
+          // record, so the patient is chosen before anything is written.
+          page:
+              session.clinicalV3 &&
+                  _prescriptionPatient == null &&
+                  _prescriptionToEdit == null
+              ? PrescriptionPatientChooser(
+                  key: ValueKey('choose-${session.activeClinicId}'),
+                  templateName: _prescriptionTemplate?.name,
+                  onSelected: (patient) => setState(() {
+                    _prescriptionPatient = patient;
+                    _prescriptionFormVersion++;
+                  }),
+                )
+              : TabNewPrescription(
+                  key: ValueKey(_prescriptionFormVersion),
+                  sourceClinicId: session.activeClinicId,
+                  initialPatient: _prescriptionPatient,
+                  initialPrescription: _prescriptionToEdit,
+                  initialTemplate: _prescriptionTemplate,
+                  queueAppointmentId: _queueAppointmentId,
+                  practitionerName: session.displayName,
+                  onSaved: () {
+                    _prescriptionPatient = null;
+                    _prescriptionToEdit = null;
+                    _prescriptionTemplate = null;
+                    _queueAppointmentId = '';
+                    _prescriptionFormVersion++;
+                    _selectFeature(destinations, AppFeature.prescriptionList);
+                  },
+                ),
         ),
       if (session.can(AppFeature.prescriptionList))
         _WorkspaceDestination(
@@ -567,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _prescriptionToEdit = null;
                 _prescriptionTemplate = template;
                 _prescriptionFormVersion++;
-                _selectedIndex = index;
+                _selected = AppFeature.createPrescription;
               });
             },
           ),
@@ -633,12 +652,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onSignOut: () => _logOut(context),
       );
     }
-    final selectedIndex = _selectedIndex.clamp(0, destinations.length - 1);
+    final selectedIndex = destinations
+        .indexWhere((d) => d.feature == _selected)
+        .clamp(0, destinations.length - 1);
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.medium;
     final features = destinations.map((d) => d.feature).toList();
     final selectedFeature = destinations[selectedIndex].feature;
     final pages = LazyWorkspacePages(
-      key: ValueKey('$workspaceScope:${features.join(',')}'),
+      key: ValueKey(workspaceScope),
       features: features,
       selected: selectedFeature,
       pages: destinations.map((d) => d.page).toList(),

@@ -1,3 +1,4 @@
+import '../../../../features/payments/presentation/new_invoice_dialog.dart';
 import '../../../../features/payments/data/payments_repository.dart';
 import '../../../../features/branches/presentation/clinic_branches_section.dart';
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
@@ -1900,7 +1901,7 @@ class BillingScreen extends StatelessWidget {
               introduction: context.tr('admin', 'splitDoctorClinicPharmacyAnd'),
               actions: [
                 FilledButton.icon(
-                  onPressed: () => _invoiceDialog(context),
+                  onPressed: () => showNewInvoiceDialog(context),
                   icon: const Icon(Icons.add, size: 16),
                   label: Text(context.tr('admin', 'newInvoice')),
                 ),
@@ -1956,60 +1957,6 @@ class BillingScreen extends StatelessWidget {
             AppRole.accountant,
           }.contains(r),
         );
-  }
-
-  Future<void> _invoiceDialog(BuildContext context) async {
-    final patient = TextEditingController();
-    final doctor = TextEditingController();
-    final clinic = TextEditingController();
-    final pharmacy = TextEditingController();
-    final paid = TextEditingController();
-    final saved =
-        await _formDialog(context, context.tr('admin', 'newInvoice'), [
-          _field(patient, context.tr('admin', 'patientName')),
-          _field(
-            doctor,
-            context.tr('admin', 'doctorConsultationFee'),
-            number: true,
-          ),
-          _field(clinic, context.tr('admin', 'clinicCaseFee'), number: true),
-          _field(pharmacy, context.tr('admin', 'pharmacyAmount'), number: true),
-          _field(paid, context.tr('admin', 'amountPaid'), number: true),
-        ]);
-    if (saved && context.mounted && patient.text.trim().isNotEmpty) {
-      final lines = <InvoiceLine>[
-        InvoiceLine(
-          type: 'doctor',
-          description: 'Doctor consultation',
-          amount: double.tryParse(doctor.text) ?? 0,
-        ),
-        InvoiceLine(
-          type: 'clinic',
-          description: 'Clinic / case fee',
-          amount: double.tryParse(clinic.text) ?? 0,
-        ),
-        InvoiceLine(
-          type: 'pharmacy',
-          description: 'Pharmacy sale',
-          amount: double.tryParse(pharmacy.text) ?? 0,
-        ),
-      ].where((line) => line.amount > 0).toList();
-      final amountPaid = double.tryParse(paid.text) ?? 0;
-      final total = lines.fold<double>(0, (total, line) => total + line.amount);
-      await context.read<FirebaseFireStore>().saveInvoice(
-        ClinicInvoice(
-          patientName: patient.text,
-          lines: lines,
-          issuedAt: DateTime.now(),
-          amountPaid: amountPaid,
-          status: amountPaid <= 0
-              ? InvoiceStatus.unpaid
-              : amountPaid >= total
-              ? InvoiceStatus.paid
-              : InvoiceStatus.partiallyPaid,
-        ),
-      );
-    }
   }
 }
 

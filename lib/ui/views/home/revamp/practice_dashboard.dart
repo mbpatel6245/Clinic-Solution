@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
+import '../../../../features/payments/presentation/new_invoice_dialog.dart';
 import '../../../../features/front_desk/presentation/front_desk_overview.dart';
 import '../../../../features/doctor/presentation/doctor_my_day.dart';
 import '../../../../core/auth/clinic_auth.dart';
@@ -25,8 +26,10 @@ class PracticeDashboard extends StatefulWidget {
     super.key,
     required this.onOpen,
     this.onStartConsultation,
+    this.onAddPatient,
   });
   final ValueChanged<AppFeature> onOpen;
+  final VoidCallback? onAddPatient;
   final ValueChanged<AppointmentModel>? onStartConsultation;
   @override
   State<PracticeDashboard> createState() => _PracticeDashboardState();
@@ -138,6 +141,8 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         clinic: _clinic!,
         displayName: session.displayName,
         unavailable: _errors.union(_pending),
+        onRegister: widget.onAddPatient,
+        onInvoice: () => showNewInvoiceDialog(context),
       );
     }
     if (session.roles.contains(AppRole.doctor)) {

@@ -21,7 +21,12 @@ class FrontDeskOverview extends StatelessWidget {
     this.unavailable = const {},
     this.displayName = '',
     this.now,
+    this.onRegister,
+    this.onInvoice,
   });
+
+  /// Open the form itself; without them the button opens the page.
+  final VoidCallback? onRegister, onInvoice;
   final List<AppointmentModel> appointments;
   final List<ClinicInvoice> invoices;
   final Set<AppFeature> available;
@@ -49,12 +54,18 @@ class FrontDeskOverview extends StatelessWidget {
     ).format(value);
     String value(String source, String text) =>
         unavailable.contains(source) ? '—' : text;
-    Widget open(String label, AppFeature feature, String icon) =>
-        OutlinedButton.icon(
-          onPressed: available.contains(feature) ? () => onOpen(feature) : null,
-          icon: DeskIcon(icon, size: 16),
-          label: Text(label),
-        );
+    Widget open(
+      String label,
+      AppFeature feature,
+      String icon, {
+      VoidCallback? action,
+    }) => OutlinedButton.icon(
+      onPressed: available.contains(feature)
+          ? action ?? () => onOpen(feature)
+          : null,
+      icon: DeskIcon(icon, size: 16),
+      label: Text(label),
+    );
     final main = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -72,7 +83,7 @@ class FrontDeskOverview extends StatelessWidget {
               if (unavailable.contains('appointments'))
                 Text(l.text('loadError'))
               else if (rows.isEmpty)
-                Text(l.text('noQueue'))
+                Text(d('noneToday'))
               else
                 DeskAppointmentTable(
                   items: rows,
@@ -166,31 +177,31 @@ class FrontDeskOverview extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         DeskPanel(
-          title: d('tasks'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (available.contains(AppFeature.reception))
-                open(d('reviewArrivals'), AppFeature.reception, 'imgSquare'),
-              if (available.contains(AppFeature.billing))
-                open(d('reviewBalance'), AppFeature.billing, 'imgSquare'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        DeskPanel(
           title: d('quick'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (available.contains(AppFeature.patients))
-                open(d('register'), AppFeature.patients, 'imgUserPlus'),
+                open(
+                  d('register'),
+                  AppFeature.patients,
+                  'imgUserPlus',
+                  action: onRegister,
+                ),
               const SizedBox(height: 12),
               if (available.contains(AppFeature.billing))
-                open(d('invoice'), AppFeature.billing, 'imgReceiptIndianRupee'),
+                open(
+                  d('invoice'),
+                  AppFeature.billing,
+                  'imgReceiptIndianRupee',
+                  action: onInvoice,
+                ),
               const SizedBox(height: 12),
               if (available.contains(AppFeature.appointments))
                 open(d('schedule'), AppFeature.appointments, 'imgCalendar'),
+              const SizedBox(height: 12),
+              if (available.contains(AppFeature.billing))
+                open(d('reviewBalance'), AppFeature.billing, 'imgArrowRight'),
             ],
           ),
         ),
@@ -214,8 +225,6 @@ class FrontDeskOverview extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (available.contains(AppFeature.appointments))
-                  open(d('schedule'), AppFeature.appointments, 'imgPlus'),
               ],
             ),
             const SizedBox(height: 8),

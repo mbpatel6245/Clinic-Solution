@@ -16,4 +16,15 @@ class RevampLabels {
     );
     return LabelCatalog.text('revamp', key, language);
   }
+
+  /// An appointment status as people say it, never the stored code.
+  String appointmentStatus(String status) {
+    final key = switch (status) {
+      'booked' || 'pending' => 'scheduled',
+      'confirmed' => 'live',
+      'no_show' => 'noShow',
+      _ => status,
+    };
+    return LabelCatalog.has('revamp', key) ? text(key) : status;
+  }
 }

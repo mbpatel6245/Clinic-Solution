@@ -78,6 +78,8 @@ class ClinicProfile {
   static Set<ClinicModule> get defaultModules => {
     ClinicModule.patients,
     ClinicModule.appointments,
+    // Without it nobody can check a patient in, so a new clinic has it on.
+    ClinicModule.reception,
     ClinicModule.clinical,
     ClinicModule.billing,
     ClinicModule.expenses,

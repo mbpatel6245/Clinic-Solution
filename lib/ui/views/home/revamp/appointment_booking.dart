@@ -71,6 +71,7 @@ class _AppointmentBookingState extends State<AppointmentBooking> {
           return OperationalSchedule(
             key: ValueKey(_clinicId),
             clinic: clinic.data!,
+            initialPatient: widget.initialPatient,
           );
         }
         return AppointmentBookingView(

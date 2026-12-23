@@ -170,7 +170,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               else if (widget.hasError)
                 Text(l.text('loadError'))
               else if (rows.isEmpty)
-                Text(l.text('noQueue'))
+                Text(day.isEmpty ? d('noneToday') : l.text('noQueue'))
               else
                 DeskAppointmentTable(
                   items: rows,
@@ -198,9 +198,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(d('handoffHint')),
               if (selected != null) ...[
-                const SizedBox(height: 16),
                 Text(
                   '${selected.patientName} · ${selected.patientId}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -271,7 +269,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                       if (selected.status == 'confirmed')
                         OutlinedButton(
                           onPressed: () => action(selected, 'completed'),
-                          child: Text(l.text('done')),
+                          child: Text(d('markDone')),
                         ),
                       if ([
                         'booked',
@@ -280,7 +278,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                       ].contains(selected.status))
                         TextButton(
                           onPressed: () => action(selected, 'cancelled'),
-                          child: Text(l.text('cancelled')),
+                          child: Text(d('cancelVisit')),
                         ),
                     ],
                   ),
@@ -289,23 +287,24 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        DeskPanel(
-          title: d('noShow'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(d('noShowHint')),
-              if (selected != null &&
-                  selected.arrivalAt == null &&
-                  ['booked', 'pending'].contains(selected.status))
+        if (selected != null &&
+            selected.arrivalAt == null &&
+            ['booked', 'pending'].contains(selected.status)) ...[
+          const SizedBox(height: 20),
+          DeskPanel(
+            title: d('noShow'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(d('noShowHint')),
                 TextButton(
                   onPressed: _busy ? null : () => action(selected, 'no_show'),
-                  child: Text(l.text('noShow')),
+                  child: Text(d('markNoShow')),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
     final side = Column(
@@ -392,6 +391,17 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     icon: const DeskIcon('imgCheck', queue: true, size: 16),
                     label: Text(p('checkIn')),
                   ),
+                  if (_reviewId != identity(selected) ||
+                      !_name ||
+                      !_contact ||
+                      !_consent)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        d('tickAll'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                 ],
               ],
             ],
