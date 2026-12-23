@@ -153,6 +153,10 @@ void main() {
           isEmpty,
         );
         expect(AppRole.patient.features, containsAll(patientPortalFeatures));
+        expect(
+          AppRole.clinicAdmin.features.intersection(ownerFeatures),
+          isEmpty,
+        );
         expect(AppRole.clinicAdmin.can(AppFeature.dashboard), isTrue);
         expect(AppRole.clinicAdmin.can(AppFeature.clinicSetup), isTrue);
         expect(

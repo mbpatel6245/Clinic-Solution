@@ -1,7 +1,7 @@
 import {FieldValue, type DocumentData, type Firestore} from "firebase-admin/firestore";
 import {HttpsError} from "firebase-functions/v2/https";
 import {billingClinicId} from "./branches.js";
-import {FREE_PLAN, planInEffect, usageMonth} from "./entitlements.js";
+import {FREE_PLAN, effectivePlanCode, usageMonth} from "./entitlements.js";
 import type {AiTask} from "./clinical_ai.js";
 
 /**
@@ -89,9 +89,7 @@ export function allowanceFor(settings: CreditSettings, planCode: string): number
 
 /** The code of the plan that applies now; a clinic without a paid plan is on Free. */
 export function planCodeFor(billing: DocumentData | undefined, subscription: DocumentData | undefined, nowMs = Date.now()): string {
-  const code = String(subscription?.plan_code ?? "");
-  if (subscription && planInEffect(subscription, nowMs) && billing?.plans?.[code]) return code;
-  return FREE_PLAN;
+  return effectivePlanCode(billing, subscription, nowMs) ?? FREE_PLAN;
 }
 
 export interface Charge {fromAllowance: number; fromTopup: number}

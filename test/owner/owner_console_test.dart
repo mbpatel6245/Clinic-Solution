@@ -1,0 +1,272 @@
+import 'package:clinic_solution/core/auth/app_role.dart';
+import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
+import 'package:clinic_solution/features/announcements/platform_announcement.dart';
+import 'package:clinic_solution/features/owner/data/owner_dashboard_repository.dart';
+import 'package:clinic_solution/features/owner/presentation/owner_accounts_page.dart';
+import 'package:clinic_solution/features/owner/presentation/owner_clinics_page.dart';
+import 'package:clinic_solution/features/owner/presentation/owner_overview_page.dart';
+import 'package:clinic_solution/features/owner/presentation/owner_plans_page.dart';
+import 'package:clinic_solution/features/payments/data/payments_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'owner_fixtures.dart';
+
+Future<void> _pump(WidgetTester tester, Widget page) async {
+  await tester.binding.setSurfaceSize(const Size(1400, 2600));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: page)));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('statistics parse, with old servers too', () {
+    final s = OwnerStats.fromMap(ownerStatsFixture);
+    expect(s.clinics.first.usage, 0.9);
+    expect(s.clinics[1].paymentDue, isTrue);
+    expect(s.trash.single.name, 'Old Clinic');
+    expect(OwnerStats.fromMap(const {}).trash, isEmpty);
+    expect(s.clinics.last.grantUntil, isNull);
+  });
+
+  testWidgets('the overview shows income and what needs attention', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer();
+    final opened = <AppFeature>[];
+    await _pump(
+      tester,
+      OwnerOverviewPage(
+        console: server.console,
+        onOpen: opened.add,
+        announcement: Stream.value(null),
+      ),
+    );
+    expect(find.text('₹4,998'), findsOneWidget);
+    expect(find.text('New sign-ups to approve: 1'), findsOneWidget);
+    expect(
+      find.text('Maruti Clinic: 90 of 100 records used this month'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Open').first);
+    expect(opened, [AppFeature.ownerClinics]);
+    expect(server.console.clinicId, 'c1');
+
+    await tester.tap(find.byKey(const Key('owner-announce')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('owner-announce-text')),
+      'Maintenance tonight',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('owner-announce-save')));
+    await tester.pumpAndSettle();
+    expect(server.last('setAnnouncement')!['message'], 'Maintenance tonight');
+  });
+
+  testWidgets('a clinic is deleted from its page after confirming', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer();
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        billing: Stream.value(billingFixture),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const Key('owner-clinic-search')),
+      'maru',
+    );
+    await tester.pump();
+    expect(find.text('Shanti Clinic'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('clinic-c1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('owner-delete-clinic')));
+    await tester.pumpAndSettle();
+    expect(server.last('trashClinic'), isNull);
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('trashClinic')!['clinicId'], 'c1');
+    // Back on the list, where it can be restored.
+    expect(find.text('Deleted clinics'), findsOneWidget);
+  });
+
+  testWidgets('a refused delete says why and stays on the clinic', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer()
+      ..refuse['trashClinic'] = const ClinicCallableFailure(
+        'failed-precondition',
+        message: 'subscription-active',
+      );
+    server.console.openClinic('c1');
+    await _pump(
+      tester,
+      OwnerClinicsPage(console: server.console, onEnter: (_) {}),
+    );
+    await tester.tap(find.byKey(const Key('owner-delete-clinic')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Razorpay still charges'), findsOneWidget);
+    expect(server.console.clinicId, 'c1');
+  });
+
+  testWidgets('deleting for good needs the clinic name typed', (tester) async {
+    final server = FakeOwnerServer();
+    await _pump(
+      tester,
+      OwnerClinicsPage(console: server.console, onEnter: (_) {}),
+    );
+    await tester.tap(find.byKey(const ValueKey('purge-t1')));
+    await tester.pumpAndSettle();
+    FilledButton confirm() =>
+        tester.widget(find.byKey(const Key('owner-confirm')));
+    expect(confirm().onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('owner-confirm-field')),
+      'old clinic',
+    );
+    await tester.pump();
+    expect(confirm().onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('purgeClinic')!['confirmName'], 'old clinic');
+  });
+
+  testWidgets('a clinic gets a free plan with its own limits', (tester) async {
+    final server = FakeOwnerServer();
+    server.console.openClinic('c1');
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        billing: Stream.value(billingFixture),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('owner-grant')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Solo').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('limit-doctors')).last,
+      '3',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('grant-save')));
+    await tester.pumpAndSettle();
+    final sent = server.last('setPlanOverride')!;
+    expect(sent['planCode'], 'solo_monthly');
+    expect(sent['limits'], {'doctors': 3});
+    expect(sent['until'], isNull);
+  });
+
+  testWidgets('plans are edited and limits applied after confirming', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer();
+    await _pump(
+      tester,
+      OwnerPlansPage(
+        console: server.console,
+        onOpenClinic: (_) {},
+        billing: Stream.value(billingFixture),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('owner-enforce')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('setEnforcePlans')!['on'], isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('plan-edit-solo_monthly')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('limit-staff')), '');
+    await tester.tap(find.byKey(const Key('plan-save')));
+    await tester.pumpAndSettle();
+    final sent = server.last('savePlan')!;
+    expect(sent['amountPaise'], 149900);
+    expect((sent['limits'] as Map)['staff'], isNull);
+    expect((sent['limits'] as Map)['doctors'], 1);
+  });
+
+  testWidgets('accounts can be suspended; owner accounts cannot', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer();
+    await _pump(
+      tester,
+      OwnerAccountsPage(console: server.console, onApprove: () {}),
+    );
+    expect(find.byKey(const ValueKey('account-menu-o')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('account-menu-u1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suspend'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('owner-confirm-field')),
+      'Left',
+    );
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('setAccountSuspended'), containsPair('reason', 'Left'));
+    await tester.tap(find.byKey(const ValueKey('owner-delete-u9')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('deleteAccount')!['uid'], 'u9');
+  });
+
+  testWidgets('a notice shows to staff until closed, not to patients', (
+    tester,
+  ) async {
+    const notice = PlatformAnnouncement(id: '7', message: 'Back at 9 PM');
+    Widget banner(bool patient) => PlatformAnnouncementBanner(
+      key: ValueKey(patient),
+      patient: patient,
+      stream: Stream.value(notice),
+    );
+    await _pump(tester, banner(true));
+    expect(find.text('Back at 9 PM'), findsNothing);
+    await _pump(tester, banner(false));
+    expect(find.text('Back at 9 PM'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text('Back at 9 PM'), findsNothing);
+  });
+
+  test('the clinic app picks the better of the paid and the given plan', () {
+    final plans = plansFrom(billingFixture);
+    final soon = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    ClinicSubscription sub(Map<String, dynamic> m) =>
+        ClinicSubscription.fromMap(m);
+    expect(currentPlan(plans, null)!.code, 'free');
+    expect(
+      currentPlan(
+        plans,
+        sub({
+          'override': {'plan_code': 'solo_monthly', 'until': soon},
+        }),
+      )!.code,
+      'solo_monthly',
+    );
+    expect(
+      currentPlan(
+        plans,
+        sub({
+          'override': {'plan_code': 'solo_monthly', 'until': 5},
+        }),
+      )!.code,
+      'free',
+    );
+  });
+}

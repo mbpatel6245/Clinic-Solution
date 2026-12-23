@@ -356,10 +356,17 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
   late final Stream<List<PlanPayment>> _payments = _repo.planPayments();
   String? _interval;
 
-  bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) {
-    final paidActive = sub?.active == true;
-    if (plan.isFree) return !paidActive;
-    return paidActive && sub!.planCode == plan.code;
+  bool _isCurrent(BillingPlan plan, ClinicSubscription? sub) =>
+      currentPlan(_lastPlans, sub)?.code == plan.code;
+
+  /// On a plan Uvilo gave without payment.
+  bool _isGift(ClinicSubscription? sub) {
+    final code = currentPlan(_lastPlans, sub)?.code;
+    return code != null &&
+        sub != null &&
+        sub.granted &&
+        code == sub.grantPlanCode &&
+        !(sub.active && sub.planCode == code);
   }
 
   /// The status pill on the "Your plan" card.
@@ -394,6 +401,12 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
         : DateFormat.yMMMd().format(sub!.currentEnd!);
     if (sub != null && sub.awaitingCheckout) {
       return '${sub.planName}: ${_t('checkoutPending')}';
+    }
+    if (_isGift(sub)) {
+      final end = sub!.grantUntil;
+      return end == null
+          ? _t('giftPlan')
+          : '${_t('giftPlan')} · ${_t('accessUntil')} ${DateFormat.yMMMd().format(end)}';
     }
     if (sub != null && sub.active) {
       if (sub.status == 'pending') return _t('renewalFailed');
@@ -436,7 +449,11 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
             if (p.isFree || (p.interval == 'yearly') == (interval == 'yearly'))
               p,
         ];
-        final recordLimit = current?.limits['clinical_records_per_month'];
+        const records = 'clinical_records_per_month';
+        final recordLimit =
+            sub != null && sub.granted && sub.grantLimits.containsKey(records)
+            ? sub.grantLimits[records]
+            : current?.limits[records];
         final theme = Theme.of(context);
         final canBuy = widget.purchasesAllowed ?? inAppPlanPurchasesAllowed;
         return AppSection(
@@ -451,7 +468,7 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                         ? sub.planName
                         : _t('noPlan')),
                 // Store builds never show prices (Apple 3.1.1, Play Payments).
-                price: !canBuy
+                price: !canBuy || _isGift(sub)
                     ? ''
                     : current != null
                     ? _price(current)
@@ -495,7 +512,9 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
               const SizedBox(height: AppSpacing.md),
               AiCreditsCard(
                 clinicId: widget.clinicId,
-                planCode: sub != null && sub.active ? sub.planCode : 'free',
+                planCode:
+                    current?.code ??
+                    (sub != null && sub.active ? sub.planCode : 'free'),
                 canBuy: canBuy,
                 payments: _repo,
                 repository: widget.aiCredits,

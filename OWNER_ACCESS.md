@@ -5,7 +5,7 @@ Deleting Firestore does not delete Firebase Authentication users. Do not re-regi
 
 A trusted Firebase project administrator must locate the intended account in Authentication, copy its UID, and recreate or update `users/{UID}` with `role: platform_owner`, `status: approved`, its existing Auth email and `email_normalized`. A new profile also needs `name`, `phone`, empty `clinic_ids`, `clinic_roles` and `clinic_role_lists`, empty `active_clinic_id`, and timestamp fields `createdAt`/`updated_at`. Preserve clinic memberships if the profile already exists. Use privileged Firebase administration; normal users must never be able to promote themselves through public registration.
 
-Sign out and sign back in after restoring the profile. Product Owner opens the All clinics platform workspace.
+Sign out and sign back in after restoring the profile. Product Owner opens the All clinics platform workspace: Overview, Clinics, Accounts, Plans & income, Paid services, Activity log and All data. Choose **Open workspace** on a clinic to work inside it, and the back button to return. Every opening is logged. See section 17 of `docs/release/deploy-checklist.md`.
 
 ## Approve new clinic users
 Open **Team & roles**. Pending requests display **Access: awaiting owner approval**. Select the check icon (**Approve request**), choose an existing clinic or create the requested clinic, select the approved role, and confirm **Approve & activate**. This sets approved access and clinic membership. The cancel icon rejects/removes the registration; use it only when rejecting the request intentionally.

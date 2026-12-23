@@ -67,7 +67,24 @@ enum AppFeature {
   patientBilling,
   patientMessages,
   patientProfile,
+  // Platform pages; only the product owner has them, in "All clinics".
+  ownerClinics,
+  ownerAccounts,
+  ownerPlans,
+  ownerServices,
+  ownerActivity,
+  ownerData,
 }
+
+/// Pages for running the whole platform.
+const ownerFeatures = {
+  AppFeature.ownerClinics,
+  AppFeature.ownerAccounts,
+  AppFeature.ownerPlans,
+  AppFeature.ownerServices,
+  AppFeature.ownerActivity,
+  AppFeature.ownerData,
+};
 
 /// Pages that exist only in the patient portal.
 const patientPortalFeatures = {
@@ -77,8 +94,9 @@ const patientPortalFeatures = {
   AppFeature.patientProfile,
 };
 
-Set<AppFeature> get _staffFeatures =>
-    AppFeature.values.toSet().difference(patientPortalFeatures);
+Set<AppFeature> get _staffFeatures => AppFeature.values.toSet()
+  ..removeAll(patientPortalFeatures)
+  ..removeAll(ownerFeatures);
 
 enum AppPermission {
   view,
@@ -154,7 +172,7 @@ enum AppRole {
   };
 
   Set<AppFeature> get features => switch (this) {
-    platformOwner => _staffFeatures,
+    platformOwner => {..._staffFeatures, ...ownerFeatures},
     clinicAdmin => _staffFeatures,
     branchManager =>
       _staffFeatures
@@ -261,7 +279,13 @@ ClinicModule? moduleForFeature(AppFeature feature) => switch (feature) {
   AppFeature.patientInbox ||
   AppFeature.patientRecords ||
   AppFeature.patientMessages ||
-  AppFeature.patientProfile => null,
+  AppFeature.patientProfile ||
+  AppFeature.ownerClinics ||
+  AppFeature.ownerAccounts ||
+  AppFeature.ownerPlans ||
+  AppFeature.ownerServices ||
+  AppFeature.ownerActivity ||
+  AppFeature.ownerData => null,
   AppFeature.patientBilling => ClinicModule.billing,
   AppFeature.prescriptionTemplates ||
   AppFeature.treatmentPlans => ClinicModule.clinical,

@@ -6,7 +6,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../owner/data/owner_dashboard_repository.dart';
 import '../data/video_fee_repository.dart';
 
-/// Owner dashboard: the switch for paid video consults across all clinics,
+/// Paid services page: the switch for paid video consults across all clinics,
 /// Uvilo's commission, and each clinic's Razorpay Route payout account.
 class OwnerVideoFeesSection extends StatefulWidget {
   const OwnerVideoFeesSection({

@@ -18,7 +18,7 @@ const _icons = <String, IconData>{
   'invoice_payments': Icons.payments_outlined,
 };
 
-/// Owner dashboard: one place to switch every paid service on or off for all
+/// Paid services page: one place to switch every paid service on or off for all
 /// clinics, cap what one clinic may use each month, and stop a service for
 /// chosen clinics. The server enforces all of it (paid_services.ts).
 class OwnerPaidServicesSection extends StatefulWidget {

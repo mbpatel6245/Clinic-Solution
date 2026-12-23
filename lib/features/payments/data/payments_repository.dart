@@ -80,6 +80,26 @@ List<BillingPlan> plansFrom(Map<String, dynamic>? data) {
   return result;
 }
 
+double _monthly(BillingPlan p) =>
+    p.amountPaise / (p.interval == 'yearly' ? 12 : 1);
+
+/// The plan that applies now, by the server's rule (entitlements.ts): the
+/// better of the paid plan and one Uvilo gave, otherwise Free.
+BillingPlan? currentPlan(List<BillingPlan> plans, ClinicSubscription? sub) {
+  BillingPlan? find(String code) =>
+      plans.where((p) => p.code == code).firstOrNull;
+  final paid = sub != null && sub.active ? find(sub.planCode) : null;
+  final given = sub != null && sub.granted && sub.grantPlanCode.isNotEmpty
+      ? find(sub.grantPlanCode)
+      : null;
+  if (given != null && (paid == null || _monthly(given) >= _monthly(paid))) {
+    return given;
+  }
+  // A paid plan that is no longer offered still applies.
+  if (paid != null || sub?.active == true) return paid;
+  return plans.where((p) => p.isFree).firstOrNull;
+}
+
 /// One Razorpay renewal charge, recorded by the server webhook.
 @immutable
 class PlanPayment {
@@ -115,9 +135,15 @@ class ClinicSubscription {
     this.checkoutUrl = '',
     this.currentEnd,
     this.cancelAtCycleEnd = false,
+    this.grantPlanCode = '',
+    this.grantUntil,
+    this.grantLimits = const {},
   });
   factory ClinicSubscription.fromMap(Map<String, dynamic> m) {
     final end = _int(m['current_end']);
+    final grant = m['override'] is Map ? m['override'] as Map : const {};
+    final until = _int(grant['until']);
+    final limits = grant['limits'];
     return ClinicSubscription(
       status: '${m['status'] ?? ''}',
       planCode: '${m['plan_code'] ?? ''}',
@@ -128,8 +154,24 @@ class ClinicSubscription {
           ? DateTime.fromMillisecondsSinceEpoch(end * 1000)
           : null,
       cancelAtCycleEnd: m['cancel_at_cycle_end'] == true,
+      grantPlanCode: '${grant['plan_code'] ?? ''}',
+      grantUntil: until > 0
+          ? DateTime.fromMillisecondsSinceEpoch(until * 1000)
+          : null,
+      grantLimits: {
+        if (limits is Map)
+          for (final l in limits.entries)
+            '${l.key}': l.value is num ? (l.value as num).toInt() : null,
+      },
     );
   }
+
+  /// A plan (and limits; null means no limit) Uvilo gave this clinic without
+  /// payment, until [grantUntil] when that is set.
+  final String grantPlanCode;
+  final DateTime? grantUntil;
+  final Map<String, int?> grantLimits;
+  bool get granted => grantUntil == null || grantUntil!.isAfter(DateTime.now());
   final String status, planCode, planName, checkoutUrl;
   final int amountPaise;
   final DateTime? currentEnd;

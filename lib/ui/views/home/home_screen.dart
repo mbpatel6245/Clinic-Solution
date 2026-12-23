@@ -1,6 +1,14 @@
 import '../../../shared/presentation/adaptive_workspace.dart';
 import 'package:clinic_solution/core/platform/push_notifications.dart';
 import '../../../core/design/uvilo_theme.dart';
+import '../../../features/announcements/platform_announcement.dart';
+import '../../../features/owner/presentation/owner_accounts_page.dart';
+import '../../../features/owner/presentation/owner_activity_page.dart';
+import '../../../features/owner/presentation/owner_clinics_page.dart';
+import '../../../features/owner/presentation/owner_console.dart';
+import '../../../features/owner/presentation/owner_overview_page.dart';
+import '../../../features/owner/presentation/owner_plans_page.dart';
+import '../../../features/owner/presentation/owner_services_page.dart';
 import '../../../features/front_desk/presentation/front_desk_components.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/store/store.dart';
@@ -59,11 +67,13 @@ class _HomeScreenState extends State<HomeScreen> {
   int _prescriptionFormVersion = 0;
   String? _lastClinicId;
   final _secureData = SecureDataViewModel();
+  late final _console = OwnerConsole();
   bool _passwordDialogShown = false;
 
   @override
   void dispose() {
     _secureData.dispose();
+    _console.dispose();
     super.dispose();
   }
 
@@ -123,6 +133,23 @@ class _HomeScreenState extends State<HomeScreen> {
       _passwordDialogShown = true;
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _changePassword(context),
+      );
+    }
+    final otherClinic = session.clinicIds
+        .where((id) => id != session.activeClinicId)
+        .firstOrNull;
+    if (session.accountSuspended || session.clinicSuspended) {
+      return RestrictedWorkspaceScreen(
+        reason: session.accountSuspended
+            ? RestrictedReason.accountSuspended
+            : RestrictedReason.clinicSuspended,
+        name: session.displayName,
+        clinicName: '',
+        roles: session.roles,
+        onReturnToClinic: session.accountSuspended || otherClinic == null
+            ? null
+            : () => session.selectClinic(otherClinic),
+        onSignOut: () => _logOut(context),
       );
     }
     // Figma 55: the active clinic is no longer one of this account's
@@ -237,7 +264,10 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icons.space_dashboard_outlined,
           selectedIcon: Icons.space_dashboard,
           page: session.isAllClinics
-              ? const PlatformOverviewScreen()
+              ? OwnerOverviewPage(
+                  console: _console,
+                  onOpen: (feature) => _selectFeature(destinations, feature),
+                )
               : session.role == AppRole.patient
               ? PatientPortalScreen(
                   onBook: session.can(AppFeature.appointments)
@@ -259,6 +289,50 @@ class _HomeScreenState extends State<HomeScreen> {
                     setState(() => _queueAppointmentId = appointment.id);
                   },
                 ),
+        ),
+      if (session.can(AppFeature.ownerClinics))
+        _WorkspaceDestination(
+          feature: AppFeature.ownerClinics,
+          label: context.tr('console', 'nav_ownerClinics'),
+          icon: Icons.apartment_outlined,
+          selectedIcon: Icons.apartment,
+          page: OwnerClinicsPage(
+            console: _console,
+            onEnter: session.selectClinic,
+          ),
+        ),
+      if (session.can(AppFeature.ownerAccounts))
+        _WorkspaceDestination(
+          feature: AppFeature.ownerAccounts,
+          label: context.tr('console', 'nav_ownerAccounts'),
+          icon: Icons.manage_accounts_outlined,
+          selectedIcon: Icons.manage_accounts,
+          page: OwnerAccountsPage(
+            console: _console,
+            onApprove: () => _selectFeature(destinations, AppFeature.team),
+          ),
+        ),
+      if (session.can(AppFeature.ownerPlans))
+        _WorkspaceDestination(
+          feature: AppFeature.ownerPlans,
+          label: context.tr('console', 'nav_ownerPlans'),
+          icon: Icons.currency_rupee,
+          selectedIcon: Icons.currency_rupee,
+          page: OwnerPlansPage(
+            console: _console,
+            onOpenClinic: (id) {
+              _console.openClinic(id);
+              _selectFeature(destinations, AppFeature.ownerClinics);
+            },
+          ),
+        ),
+      if (session.can(AppFeature.ownerServices))
+        _WorkspaceDestination(
+          feature: AppFeature.ownerServices,
+          label: context.tr('console', 'nav_ownerServices'),
+          icon: Icons.tune_outlined,
+          selectedIcon: Icons.tune,
+          page: OwnerServicesPage(console: _console),
         ),
       if (session.can(AppFeature.patients))
         _WorkspaceDestination(
@@ -454,6 +528,22 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedIcon: Icons.settings_suggest,
           page: const ClinicSetupScreen(),
         ),
+      if (session.can(AppFeature.ownerActivity))
+        _WorkspaceDestination(
+          feature: AppFeature.ownerActivity,
+          label: context.tr('console', 'nav_ownerActivity'),
+          icon: Icons.history_outlined,
+          selectedIcon: Icons.history,
+          page: OwnerActivityPage(console: _console),
+        ),
+      if (session.can(AppFeature.ownerData))
+        _WorkspaceDestination(
+          feature: AppFeature.ownerData,
+          label: context.tr('console', 'nav_ownerData'),
+          icon: Icons.storage_outlined,
+          selectedIcon: Icons.storage,
+          page: PlatformDataScreen(console: _console),
+        ),
       if (session.can(AppFeature.prescriptionTemplates))
         _WorkspaceDestination(
           feature: AppFeature.prescriptionTemplates,
@@ -626,6 +716,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: destinations[selectedIndex].label,
         clinicLabel: session.clinicName,
         actions: [
+          if (session.role == AppRole.platformOwner && !session.isAllClinics)
+            TextButton.icon(
+              key: const Key('owner-back'),
+              onPressed: session.showAllClinics,
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: Text(context.tr('home', 'allClinics')),
+            ),
           if (session.can(AppFeature.patients))
             IconButton(
               tooltip: labels.text('addPatient'),
@@ -732,21 +829,30 @@ class _HomeScreenState extends State<HomeScreen> {
             onSelected: _logOut,
           ),
         ],
-        child: Stack(
+        child: Column(
           children: [
-            Offstage(offstage: _workspacePatient != null, child: pages),
-            if (_workspacePatient != null)
-              PatientWorkspace(
-                key: ValueKey(
-                  '${session.activeClinicId}:${_workspacePatient!.id}',
-                ),
-                patient: _workspacePatient!,
-                embedded: true,
-                onBack: () => setState(() => _workspacePatient = null),
-                onBook: session.can(AppFeature.appointments)
-                    ? () => bookPatient(_workspacePatient!)
-                    : null,
+            PlatformAnnouncementBanner(
+              patient: session.role == AppRole.patient,
+            ),
+            Expanded(
+              child: Stack(
+                children: [
+                  Offstage(offstage: _workspacePatient != null, child: pages),
+                  if (_workspacePatient != null)
+                    PatientWorkspace(
+                      key: ValueKey(
+                        '${session.activeClinicId}:${_workspacePatient!.id}',
+                      ),
+                      patient: _workspacePatient!,
+                      embedded: true,
+                      onBack: () => setState(() => _workspacePatient = null),
+                      onBook: session.can(AppFeature.appointments)
+                          ? () => bookPatient(_workspacePatient!)
+                          : null,
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

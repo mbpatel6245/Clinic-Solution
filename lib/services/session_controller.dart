@@ -56,6 +56,7 @@ class SessionController extends ChangeNotifier {
   bool _clinicalArtifactsV1 = false;
   bool _shareClinicalArtifactsWithPatients = false;
   bool _aiEnabled = false;
+  bool _clinicSuspended = false, _accountSuspended = false;
   bool _hadUser = false, _signingOut = false, _sessionExpired = false;
 
   AppRole get role => _role;
@@ -91,6 +92,14 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The product owner suspended (or deleted) the active clinic. Staff see
+  /// why instead of pages that cannot load; the owner can still open it.
+  bool get clinicSuspended =>
+      _clinicSuspended && _role != AppRole.platformOwner;
+
+  /// The product owner suspended this account.
+  bool get accountSuspended => _accountSuspended;
+
   /// The clinic opted in to AI drafts. The server decides each request.
   bool get aiEnabled => _aiEnabled;
   bool can(AppFeature feature) {
@@ -100,8 +109,10 @@ class SessionController extends ChangeNotifier {
     if (isAllClinics) {
       return feature == AppFeature.dashboard ||
           feature == AppFeature.team ||
-          feature == AppFeature.clinicSetup;
+          feature == AppFeature.clinicSetup ||
+          ownerFeatures.contains(feature);
     }
+    if (ownerFeatures.contains(feature)) return false;
     if (!_roles.any((role) => role.can(feature))) return false;
     final module = moduleForFeature(feature);
     return module == null || _enabledModules.contains(module);
@@ -195,6 +206,7 @@ class SessionController extends ChangeNotifier {
                   : null;
               final globalRole = AppRole.fromValue(data['role']?.toString());
               _mustChangePassword = data['must_change_password'] == true;
+              _accountSuspended = data['status'] == 'suspended';
               _role = globalRole == AppRole.platformOwner
                   ? globalRole
                   : AppRole.fromValue(clinicRole ?? data['role']?.toString());
@@ -235,6 +247,7 @@ class SessionController extends ChangeNotifier {
 
   void _listenToClinic() {
     _clinicSubscription?.cancel();
+    _clinicSuspended = false;
     if (_activeClinicId.isEmpty) {
       _clinicName = 'Choose a clinic';
       _clinicEnabledModules = ClinicModule.values.toSet();
@@ -283,9 +296,17 @@ class SessionController extends ChangeNotifier {
             _sharePrescriptionsWithPatients =
                 clinic.sharePrescriptionsWithPatients;
           }
+          _clinicSuspended = data != null && data['active'] == false;
           _refreshEffectiveModules();
           notifyListeners();
-        });
+        }, onError: _clinicUnreadable);
+  }
+
+  /// The rules stop members reading a clinic that is not active.
+  void _clinicUnreadable(Object error) {
+    if (error is! StoreException || error.code != 'permission-denied') return;
+    _clinicSuspended = _clinicIds.contains(_activeClinicId);
+    notifyListeners();
   }
 
   void _listenToPlatformModules() {
@@ -310,9 +331,13 @@ class SessionController extends ChangeNotifier {
         .collection('clinics')
         .snapshots()
         .listen((snapshot) {
-          _clinicIds = snapshot.docs.map((doc) => doc.id).toList()..sort();
+          // Deleted clinics stay in the owner's trash until removed for good.
+          final kept = snapshot.docs.where(
+            (doc) => doc.data()['deleted_at'] == null,
+          );
+          _clinicIds = kept.map((doc) => doc.id).toList()..sort();
           _clinicNames = {
-            for (final doc in snapshot.docs)
+            for (final doc in kept)
               doc.id: doc.data()['name']?.toString() ?? doc.id,
           };
           if (_activeClinicId != allClinicsId &&

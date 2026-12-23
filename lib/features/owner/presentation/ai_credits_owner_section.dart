@@ -9,7 +9,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../ai_credits/data/ai_credits_repository.dart';
 import '../data/owner_dashboard_repository.dart';
 
-/// Owner dashboard: AI credits. Monthly credits per plan, what each AI task
+/// Paid services page: AI credits. Monthly credits per plan, what each AI task
 /// costs, the top-up packs clinics can buy, and each clinic's credits this
 /// month with a way to give free credits. The server enforces it all
 /// (functions/src/ai_credits.ts).
