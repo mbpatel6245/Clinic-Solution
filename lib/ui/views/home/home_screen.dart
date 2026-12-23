@@ -83,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final index = destinations.indexWhere((item) => item.feature == feature);
     if (index < 0) return;
+    if (context.read<SessionController>().isAllClinics) _console.pageOpened();
     setState(() {
       _workspacePatient = null;
       _bookingPatient = null;

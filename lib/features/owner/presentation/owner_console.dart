@@ -25,6 +25,12 @@ class OwnerConsole extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The pages stay alive while hidden, so opening one loads what changed
+  /// since, such as a sign-up approved on the Team page.
+  void pageOpened() {
+    if (_stats != null) refresh();
+  }
+
   /// Which clinics the Clinics page lists.
   String clinicFilter = 'all';
 
@@ -250,7 +256,10 @@ class OwnerLoader<T> extends StatelessWidget {
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: future,
     builder: (context, snap) {
-      if (snap.connectionState != ConnectionState.done) {
+      final loading = snap.connectionState != ConnectionState.done;
+      // While it reloads, the last answer stays on screen.
+      if (loading && snap.hasData) return builder(context, snap.data as T);
+      if (loading) {
         return const Padding(
           padding: EdgeInsets.all(AppSpacing.lg),
           child: Center(child: CircularProgressIndicator()),

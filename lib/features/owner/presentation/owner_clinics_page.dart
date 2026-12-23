@@ -198,7 +198,8 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              if (shown.isEmpty) Text(t('noClinics')),
+              if (shown.isEmpty)
+                Text(t(s.clinics.isEmpty ? 'noClinicsYet' : 'noClinics')),
               for (final c in shown)
                 ListTile(
                   key: ValueKey('clinic-${c.id}'),
@@ -335,12 +336,16 @@ class _ClinicDetail extends StatefulWidget {
 class _ClinicDetailState extends State<_ClinicDetail> {
   late Future<Map<String, dynamic>> _detail = _load();
   final _note = TextEditingController();
+  String _savedNote = '';
   String t(String key) => ownerText(context, key);
   OwnerDashboardRepository get _repo => widget.console.repository;
 
   Future<Map<String, dynamic>> _load() async {
     final d = await _repo.run('clinicDetail', {'clinicId': widget.clinicId});
-    if (mounted) _note.text = '${d['note'] ?? ''}';
+    final stored = '${d['note'] ?? ''}';
+    // A reload must not wipe a note that is still being typed.
+    if (mounted && _note.text == _savedNote) _note.text = stored;
+    _savedNote = stored;
     return d;
   }
 

@@ -99,6 +99,23 @@ void main() {
     expect(find.text('Deleted clinics'), findsOneWidget);
   });
 
+  testWidgets('opening a page again shows what changed since', (tester) async {
+    final server = FakeOwnerServer()..statsAnswer = const {'clinics': []};
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+      ),
+    );
+    expect(find.textContaining('No clinics yet'), findsOneWidget);
+    server.statsAnswer = ownerStatsFixture;
+    server.console.pageOpened();
+    await tester.pumpAndSettle();
+    expect(find.text('Maruti Clinic'), findsOneWidget);
+  });
+
   testWidgets('a clinic is deleted straight from the list', (tester) async {
     final server = FakeOwnerServer();
     var created = 0;

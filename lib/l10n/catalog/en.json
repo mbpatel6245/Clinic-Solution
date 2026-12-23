@@ -839,6 +839,7 @@
   "console.neverSignedIn": "Never signed in",
   "console.noAccounts": "No accounts match.",
   "console.noClinics": "No clinics match.",
+  "console.noClinicsYet": "No clinics yet. Add one with New clinic, or approve a sign-up on the Team page.",
   "console.noEndDate": "No end date",
   "console.noPayments": "No plan payments yet.",
   "console.noPlan": "No plan",

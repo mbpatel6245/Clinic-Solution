@@ -839,6 +839,7 @@
   "console.neverSignedIn": "कभी साइन इन नहीं किया",
   "console.noAccounts": "कोई खाता नहीं मिला।",
   "console.noClinics": "कोई क्लिनिक नहीं मिला।",
+  "console.noClinicsYet": "अभी कोई क्लिनिक नहीं है। नया क्लिनिक जोड़ें, या टीम पेज पर साइन-अप मंज़ूर करें।",
   "console.noEndDate": "कोई अंतिम तिथि नहीं",
   "console.noPayments": "अभी तक कोई प्लान भुगतान नहीं।",
   "console.noPlan": "कोई प्लान नहीं",
