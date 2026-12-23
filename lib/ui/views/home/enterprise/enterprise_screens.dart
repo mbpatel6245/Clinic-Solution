@@ -1832,6 +1832,10 @@ class ReceptionScreen extends StatelessWidget {
         await service.recordAppointmentArrival(appointment.id);
         return;
       }
+      if (action == 'cancelled' &&
+          !await _confirmCancel(context, appointment.patientName)) {
+        return;
+      }
       await service.updateAppointmentStatus(appointment.id, action);
       return;
     }
@@ -1845,6 +1849,26 @@ class ReceptionScreen extends StatelessWidget {
     }
     onStartPrescription?.call(patient, appointment);
   }
+
+  static Future<bool> _confirmCancel(BuildContext context, String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.tr('desk', 'cancelVisit')),
+          content: Text('$name\n\n${context.tr('desk', 'cancelAsk')}'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(context.tr('desk', 'keepVisit')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.tr('desk', 'cancelVisit')),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<void> _registerWalkIn(BuildContext context) async {
     final result = await showPatientRegistration(

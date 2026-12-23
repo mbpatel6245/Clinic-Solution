@@ -5,7 +5,7 @@ import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 
 import '../../../main.dart';
 import '../../../services/auth_services.dart';
-import '../../../core/auth/login_portal.dart';
+import '../../../l10n/ui_text.dart';
 import '../../../core/design/revamp_labels.dart';
 import '../../../services/local/secure_data_viewmodel.dart';
 
@@ -22,12 +22,14 @@ class LoginViewModel with ChangeNotifier {
   bool _disposed = false;
   bool get signingIn => _signingIn;
 
-  Future<void> signIn(
-    Function(User?) signInCallback, {
-    bool staffPortal = false,
-  }) async {
+  /// Shown on the form, where the person is looking.
+  String? _error;
+  String? get error => _error;
+
+  Future<void> signIn(Function(User?) signInCallback) async {
     if (_signingIn) return;
     _signingIn = true;
+    _error = null;
     notifyListeners();
     try {
       UserCredential userCredential = await _authService.login(
@@ -56,15 +58,7 @@ class LoginViewModel with ChangeNotifier {
           await ClinicAuth.instance.signOut();
           throw AuthException(
             code: 'approval-pending',
-            message: 'Your account is waiting for platform owner approval.',
-          );
-        }
-        if (staffPortal && !acceptsStaffProfile(profile.data()!)) {
-          await ClinicAuth.instance.signOut();
-          throw AuthException(
-            code: 'wrong-portal',
-            message:
-                'Use the clinic login for this account. Staff access is assigned by your clinic administrator.',
+            message: 'Your account is waiting for approval by Uvilo.',
           );
         }
         if (user.email != null && profile.data()?['email'] != user.email) {
@@ -92,34 +86,16 @@ class LoginViewModel with ChangeNotifier {
       await _secureDataViewModel.clearData();
       if (_disposed || navigatorKey.currentContext?.mounted != true) return;
 
-      final message =
-          e is AuthException &&
-              [
-                'approval-pending',
-                'profile-missing',
-                'wrong-portal',
-              ].contains(e.code)
-          ? RevampLabels.of(navigatorKey.currentContext!).text(switch (e.code) {
-              'wrong-portal' => 'wrongPortal',
-              'profile-missing' => 'profileMissing',
-              _ => 'approvalPending',
-            })
-          : AppLocalizations.of(
-              navigatorKey.currentContext!,
-            )!.userAuthenticationFailed;
-      ScaffoldMessenger.of(navigatorKey.currentContext!).showSnackBar(
-        SnackBar(
-          backgroundColor: Theme.of(
-            navigatorKey.currentContext!,
-          ).colorScheme.error,
-          content: Text(
-            message,
-            style: TextStyle(
-              color: Theme.of(navigatorKey.currentContext!).colorScheme.onError,
-            ),
-          ),
-        ),
-      );
+      final context = navigatorKey.currentContext!;
+      final strings = AppLocalizations.of(context)!;
+      _error = switch (e is AuthException ? e.code : '') {
+        'approval-pending' => RevampLabels.of(context).text('approvalPending'),
+        'profile-missing' => RevampLabels.of(context).text('profileMissing'),
+        'network-request-failed' => context.tr('signin', 'offline'),
+        'too-many-requests' => context.tr('signin', 'tooMany'),
+        'user-disabled' => context.tr('signin', 'disabled'),
+        _ => strings.userAuthenticationFailed,
+      };
     } finally {
       _signingIn = false;
       if (!_disposed) notifyListeners();

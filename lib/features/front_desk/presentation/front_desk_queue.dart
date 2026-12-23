@@ -181,7 +181,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                   actions: (a) => TextButton(
                     onPressed: _busy ? null : () => select(a),
                     child: Text(
-                      "${d('viewArrival')} →",
+                      "${d('choose')} →",
                       style: const TextStyle(
                         fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w600,
@@ -391,17 +391,6 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     icon: const DeskIcon('imgCheck', queue: true, size: 16),
                     label: Text(p('checkIn')),
                   ),
-                  if (_reviewId != identity(selected) ||
-                      !_name ||
-                      !_contact ||
-                      !_consent)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        d('tickAll'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
                 ],
               ],
             ],
@@ -448,20 +437,27 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (widget.onAppointments != null)
-                  link(p('appointments'), widget.onAppointments),
-                if (widget.onTokenScreen != null)
-                  link(
-                    context.tr('tokens', 'openScreen'),
-                    widget.onTokenScreen,
-                    icon: const Icon(Icons.tv_outlined, size: 16),
-                  ),
-                if (widget.onRegister != null)
-                  link(
-                    l.text('walkIn'),
-                    widget.onRegister,
-                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
-                  ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    if (widget.onTokenScreen != null)
+                      link(
+                        context.tr('tokens', 'openScreen'),
+                        widget.onTokenScreen,
+                        icon: const Icon(Icons.tv_outlined, size: 16),
+                      ),
+                    if (widget.onRegister != null)
+                      link(
+                        l.text('walkIn'),
+                        widget.onRegister,
+                        icon: const Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 16,
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),

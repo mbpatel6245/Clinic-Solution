@@ -182,6 +182,22 @@ class _WelcomePanel extends StatelessWidget {
   );
 }
 
+/// Why signing in or signing up did not work, next to the button.
+class AuthError extends StatelessWidget {
+  const AuthError(this.message, {super.key});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    decoration: BoxDecoration(
+      color: AppColors.dangerSoft,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    ),
+    child: Text(message, style: const TextStyle(color: AppColors.danger)),
+  );
+}
+
 class AuthTextField extends StatefulWidget {
   const AuthTextField({
     super.key,

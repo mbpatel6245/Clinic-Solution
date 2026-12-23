@@ -20,8 +20,7 @@ import '../../../core/design/revamp_labels.dart';
 class LoginScreen extends StatelessWidget {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  LoginScreen({super.key, this.staffPortal = false});
-  final bool staffPortal;
+  LoginScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -51,46 +50,11 @@ class LoginScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'WELCOME BACK',
-                          style: TextStyle(
-                            color: authTeal,
-                            fontSize: AppFontSize.label,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
                         AppPageHeading(
-                          title: RevampLabels.of(
-                            context,
-                          ).text(staffPortal ? 'staffLogin' : 'clinicLogin'),
-                          introduction: RevampLabels.of(context).text(
-                            staffPortal ? 'staffLoginHint' : 'clinicLoginHint',
-                          ),
+                          title: context.tr('signin', 'title'),
+                          introduction: context.tr('signin', 'hint'),
                         ),
-                        const SizedBox(height: 30),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: Text(
-                                RevampLabels.of(context).text('clinicLogin'),
-                              ),
-                              selected: !staffPortal,
-                              onSelected: (_) => context.go('/login'),
-                            ),
-                            ChoiceChip(
-                              label: Text(
-                                RevampLabels.of(context).text('staffLogin'),
-                              ),
-                              selected: staffPortal,
-                              onSelected: (_) => context.go('/staff'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 28),
                         AuthTextField(
                           controller: viewModel.emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -119,6 +83,14 @@ class LoginScreen extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (viewModel.error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: AuthError(viewModel.error!),
+                            ),
+                          ),
                         const SizedBox(height: 12),
                         AuthButton(
                           text: viewModel.signingIn
@@ -131,52 +103,44 @@ class LoginScreen extends StatelessWidget {
                               viewModel.signIn((user) {
                                 if (!context.mounted) return;
                                 context.go('/${Constants.navHome}');
-                              }, staffPortal: staffPortal);
+                              });
                             }
                           },
                         ),
-                        const SizedBox(height: 8),
-                        if (!staffPortal)
-                          TextButton.icon(
-                            onPressed: () {
-                              context.go('/${Constants.navRegister}');
-                            },
-                            icon: const Icon(Icons.add_business_outlined),
-                            label: Text(
-                              context.tr('account', 'requestClinicAccess'),
-                            ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: Divider(),
+                        ),
+                        Text(
+                          context.tr('signin', 'newHere'),
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => context.go(
+                            '/${Constants.navRegister}?for=patient',
                           ),
+                          icon: const Icon(Icons.person_add_alt_outlined),
+                          label: Text(context.tr('signin', 'createPatient')),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => context.go(
+                            '/${Constants.navRegister}?for=clinic',
+                          ),
+                          icon: const Icon(Icons.add_business_outlined),
+                          label: Text(context.tr('signin', 'registerClinic')),
+                        ),
+                        const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: () => context.go('/invite'),
                           icon: const Icon(Icons.mark_email_unread_outlined),
-                          label: Text(
-                            context.tr('account', 'answerInvitation'),
-                          ),
-                        ),
-                        if (staffPortal)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Text(
-                              RevampLabels.of(context).text('staffInviteHint'),
-                            ),
-                          ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Divider(),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            context.go('/${Constants.navAppointment}');
-                          },
-                          icon: const Icon(Icons.calendar_month_outlined),
-                          label: Text(
-                            AppLocalizations.of(context)!.bookAppointment,
-                          ),
+                          label: Text(context.tr('signin', 'haveInvite')),
                         ),
                         TextButton.icon(
                           onPressed: () => context.go('/find'),
                           icon: const Icon(Icons.search),
-                          label: Text(context.tr('public', 'findClinicTitle')),
+                          label: Text(context.tr('signin', 'findOrBook')),
                         ),
                         const SizedBox(height: 24),
                         languageBar(localeProvider),
