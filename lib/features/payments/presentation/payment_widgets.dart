@@ -944,7 +944,7 @@ class _UsageCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
             child: LinearProgressIndicator(
               value: limit == 0 ? 1 : (used / limit).clamp(0, 1).toDouble(),
               minHeight: 6,

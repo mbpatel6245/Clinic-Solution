@@ -1,6 +1,7 @@
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../widgets/app_design.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../data/datasources/notification_template.dart';
@@ -64,12 +65,10 @@ class _NotificationTemplatesScreenState
               return ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(
-                    context.tr('admin', 'messageLibrary'),
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+                  AppPageHeading(
+                    title: context.tr('admin', 'messageLibrary'),
+                    introduction: context.tr('admin', 'editTheMessagesSentBy'),
                   ),
-                  const SizedBox(height: 8),
-                  Text(context.tr('admin', 'editTheMessagesSentBy')),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _locale,

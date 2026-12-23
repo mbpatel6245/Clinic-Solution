@@ -45,7 +45,7 @@ class PracticeNavigation extends StatelessWidget {
               selectedColor: AppColors.primary,
               selectedTileColor: AppColors.soft,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               leading: Icon(link.icon, size: 20),
               title: Text(link.label),
@@ -57,12 +57,12 @@ class PracticeNavigation extends StatelessWidget {
             child: Semantics(
               selected: selected == link.feature,
               child: InkWell(
-                borderRadius: BorderRadius.circular(40),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
                 onTap: () => onSelected(link.feature),
                 child: Container(
                   decoration: BoxDecoration(
                     color: selected == link.feature ? AppColors.primary : null,
-                    borderRadius: BorderRadius.circular(40),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   padding: const EdgeInsets.symmetric(
                     vertical: 10,
@@ -83,7 +83,7 @@ class PracticeNavigation extends StatelessWidget {
                         link.label,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppFontSize.caption,
                           color: selected == link.feature
                               ? Colors.white
                               : AppColors.inkMuted,
@@ -100,7 +100,7 @@ class PracticeNavigation extends StatelessWidget {
       return SizedBox(
         width: 256,
         child: Material(
-          color: const Color(0xFFF7F9FA),
+          color: AppColors.canvas,
           child: ListView(
             children: [
               Padding(
@@ -137,7 +137,10 @@ class PracticeNavigation extends StatelessWidget {
                 padding: EdgeInsets.all(16),
                 child: Text(
                   ClinicBrand.copyright,
-                  style: TextStyle(fontSize: 10, color: AppColors.inkMuted),
+                  style: TextStyle(
+                    fontSize: AppFontSize.micro,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
               ),
             ],
@@ -157,7 +160,7 @@ class PracticeNavigation extends StatelessWidget {
               color: AppColors.surface,
               elevation: 8,
               shadowColor: Colors.black12,
-              borderRadius: BorderRadius.circular(48),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
               child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: Row(children: items),
@@ -293,7 +296,7 @@ class _WorkspaceSidebarState extends State<WorkspaceSidebar> {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: ListTile(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           selected: widget.selected == link.feature,
                           selectedTileColor: AppColors.soft,
@@ -301,7 +304,9 @@ class _WorkspaceSidebarState extends State<WorkspaceSidebar> {
                           leading: Icon(link.icon, size: 22),
                           title: Text(
                             link.label,
-                            style: const TextStyle(fontSize: 14),
+                            style: const TextStyle(
+                              fontSize: AppFontSize.bodyLarge,
+                            ),
                           ),
                           onTap: () => widget.onSelected(link.feature),
                         ),

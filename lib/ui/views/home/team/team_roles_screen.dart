@@ -617,7 +617,7 @@ class _TeamMemberCard extends StatelessWidget {
                             : 'Access: ${user.status}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: user.status == 'pending'
-                              ? const Color(0xFF805300)
+                              ? AppColors.warning
                               : AppColors.primary,
                           fontWeight: FontWeight.w600,
                         ),

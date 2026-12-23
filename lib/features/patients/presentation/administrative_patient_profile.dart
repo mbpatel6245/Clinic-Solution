@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -230,7 +231,10 @@ class _AdministrativePatientProfileViewState
         children: [
           Text(
             title.toUpperCase(),
-            style: const TextStyle(fontSize: 10, color: UviloTheme.muted),
+            style: const TextStyle(
+              fontSize: AppFontSize.micro,
+              color: UviloTheme.muted,
+            ),
           ),
           const SizedBox(height: 7),
           Text(value.isEmpty ? '—' : value),

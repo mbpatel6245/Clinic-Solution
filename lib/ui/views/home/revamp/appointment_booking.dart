@@ -303,7 +303,9 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                                         ),
                                         Text(
                                           DateFormat.MMMd(locale).format(day),
-                                          style: const TextStyle(fontSize: 12),
+                                          style: const TextStyle(
+                                            fontSize: AppFontSize.label,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -475,7 +477,7 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                                               time(slot),
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.w700,
-                                                fontSize: 17,
+                                                fontSize: AppFontSize.title,
                                               ),
                                             ),
                                             const SizedBox(height: 4),
@@ -484,7 +486,7 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
-                                                fontSize: 12,
+                                                fontSize: AppFontSize.label,
                                               ),
                                             ),
                                           ],
@@ -516,7 +518,7 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
               ),
               child: Material(
                 color: AppColors.ink,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Wrap(
@@ -532,7 +534,7 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                             l.text('selectedSlot'),
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontSize: 12,
+                              fontSize: AppFontSize.label,
                             ),
                           ),
                           Text(

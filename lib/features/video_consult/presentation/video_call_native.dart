@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:hmssdk_flutter/hmssdk_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -216,7 +217,10 @@ class _VideoCallScreenState extends State<VideoCallScreen>
                   top: 16,
                   child: Text(
                     _remoteName,
-                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: AppFontSize.title,
+                    ),
                   ),
                 ),
               if (_local != null && _camOn)
@@ -226,7 +230,7 @@ class _VideoCallScreenState extends State<VideoCallScreen>
                   width: 110,
                   height: 160,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                     child: HMSVideoView(
                       track: _local!,
                       setMirror: true,
@@ -266,7 +270,7 @@ class _VideoCallScreenState extends State<VideoCallScreen>
                       Icons.call_end,
                       t('leave'),
                       () => widget.isHost ? _askEnd() : _leave(),
-                      color: Colors.red,
+                      color: AppColors.danger,
                     ),
                   ],
                 ),

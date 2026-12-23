@@ -1,10 +1,12 @@
 import 'package:clinic_solution/core/utils/validator.dart';
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/locale_key.dart';
+import '../../widgets/app_design.dart';
 import '../../widgets/auth_layout.dart';
 import 'register_viewmodel.dart';
 
@@ -35,32 +37,19 @@ class RegisterScreen extends StatelessWidget {
                           'GET STARTED',
                           style: TextStyle(
                             color: authTeal,
-                            fontSize: 12,
+                            fontSize: AppFontSize.label,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 2,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          viewModel.isPatient
+                        AppPageHeading(
+                          title: viewModel.isPatient
                               ? 'Create patient account'
                               : 'Request enterprise access',
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            color: authInk,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          viewModel.isPatient
+                          introduction: viewModel.isPatient
                               ? 'Register immediately, choose a clinic and book appointments.'
                               : 'For clinic owners and independent doctors. Your workspace starts after Platform Owner approval.',
-                          style: const TextStyle(
-                            color: Color(0xFF627C80),
-                            height: 1.5,
-                          ),
                         ),
                         const SizedBox(height: 24),
                         AuthTextField(

@@ -1244,7 +1244,7 @@ class PatientPortalScreen extends StatelessWidget {
                                             : context.tr('admin', 'closedNow'),
                                         style: TextStyle(
                                           color: open
-                                              ? Colors.green.shade700
+                                              ? AppColors.primary
                                               : Theme.of(
                                                   context,
                                                 ).colorScheme.error,
@@ -1366,7 +1366,7 @@ class _PortalHeader extends StatelessWidget {
                 initials.isEmpty ? '?' : initials,
                 style: const TextStyle(
                   color: AppColors.primary,
-                  fontSize: 20,
+                  fontSize: AppFontSize.section,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1382,7 +1382,7 @@ class _PortalHeader extends StatelessWidget {
                     name.isEmpty ? context.tr('admin', 'myCare') : name,
                     style: const TextStyle(
                       color: AppColors.ink,
-                      fontSize: 28,
+                      fontSize: AppFontSize.headline,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -2023,10 +2023,10 @@ class _InvoiceTable extends StatelessWidget {
   Widget build(BuildContext context) {
     const head = TextStyle(
       color: AppColors.inkMuted,
-      fontSize: 10,
+      fontSize: AppFontSize.micro,
       fontWeight: FontWeight.w500,
     );
-    const cell = TextStyle(color: AppColors.ink, fontSize: 12);
+    const cell = TextStyle(color: AppColors.ink, fontSize: AppFontSize.label);
     AppStatusPill pill(ClinicInvoice i) => AppStatusPill(
       switch (i.status) {
         InvoiceStatus.paid => context.tr('admin', 'paid'),
@@ -2514,13 +2514,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       '${sales == 0 ? 0 : (collected / sales * 100).clamp(0, 100).round()}%',
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontSize: 30,
+                        fontSize: AppFontSize.page,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 12),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                       child: LinearProgressIndicator(
                         value: sales == 0 ? 0 : (collected / sales).clamp(0, 1),
                         minHeight: 8,

@@ -62,7 +62,7 @@ class ClinicalRecordOverview extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   color: AppColors.ink,
-                  fontSize: 16,
+                  fontSize: AppFontSize.title,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -83,7 +83,7 @@ class ClinicalRecordOverview extends StatelessWidget {
       child: Text(
         label,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11),
+        style: const TextStyle(fontSize: AppFontSize.caption),
       ),
     );
     Widget panel(Widget child, {Color? color, Color? border}) => Container(
@@ -96,7 +96,10 @@ class ClinicalRecordOverview extends StatelessWidget {
       ),
       child: child,
     );
-    const muted10 = TextStyle(color: AppColors.inkMuted, fontSize: 10);
+    const muted10 = TextStyle(
+      color: AppColors.inkMuted,
+      fontSize: AppFontSize.micro,
+    );
 
     final glance = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,7 +114,7 @@ class ClinicalRecordOverview extends StatelessWidget {
               t('glance'),
               style: const TextStyle(
                 color: AppColors.ink,
-                fontSize: 15,
+                fontSize: AppFontSize.title,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -157,7 +160,7 @@ class ClinicalRecordOverview extends StatelessWidget {
                       d.key,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontSize: 12,
+                        fontSize: AppFontSize.label,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -247,7 +250,7 @@ class ClinicalRecordOverview extends StatelessWidget {
                 size: 17,
                 color: patient.allergies.isEmpty
                     ? AppColors.inkMuted
-                    : const Color(0xFFA45443),
+                    : AppColors.allergy,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -256,8 +259,8 @@ class ClinicalRecordOverview extends StatelessWidget {
                   style: TextStyle(
                     color: patient.allergies.isEmpty
                         ? AppColors.inkMuted
-                        : const Color(0xFFA45443),
-                    fontSize: 12,
+                        : AppColors.allergy,
+                    fontSize: AppFontSize.label,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -270,15 +273,15 @@ class ClinicalRecordOverview extends StatelessWidget {
               patient.allergies.join(', '),
               style: const TextStyle(
                 color: AppColors.ink,
-                fontSize: 13,
+                fontSize: AppFontSize.body,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ],
       ),
-      color: patient.allergies.isEmpty ? Colors.white : const Color(0xFFFAEEE8),
-      border: patient.allergies.isEmpty ? null : const Color(0xFFEEDDD5),
+      color: patient.allergies.isEmpty ? Colors.white : AppColors.allergySoft,
+      border: patient.allergies.isEmpty ? null : AppColors.allergyLine,
     );
 
     final followUp = latest?.followUpDate;
@@ -294,7 +297,7 @@ class ClinicalRecordOverview extends StatelessWidget {
                   next != null ? t('upcomingAppointment') : t('followUp'),
                   style: const TextStyle(
                     color: AppColors.ink,
-                    fontSize: 13,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -369,7 +372,10 @@ class ClinicalRecordOverview extends StatelessWidget {
             Expanded(
               child: Text(
                 t('confidential'),
-                style: const TextStyle(color: AppColors.inkMuted, fontSize: 9),
+                style: const TextStyle(
+                  color: AppColors.inkMuted,
+                  fontSize: AppFontSize.micro,
+                ),
               ),
             ),
           ],
@@ -446,7 +452,10 @@ class _VitalCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.caption,
+            ),
           ),
           const SizedBox(height: 10),
           Text.rich(
@@ -456,7 +465,7 @@ class _VitalCard extends StatelessWidget {
                   text: value.replaceAll(' ', ''),
                   style: const TextStyle(
                     color: AppColors.ink,
-                    fontSize: 27,
+                    fontSize: AppFontSize.headline,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -464,7 +473,7 @@ class _VitalCard extends StatelessWidget {
                   text: ' $unit',
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 10,
+                    fontSize: AppFontSize.micro,
                   ),
                 ),
               ],
@@ -499,7 +508,7 @@ class _VisitRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
               color: AppColors.canvas,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -508,7 +517,7 @@ class _VisitRow extends StatelessWidget {
                   when == null ? '—' : DateFormat('d', locale).format(when),
                   style: const TextStyle(
                     color: AppColors.ink,
-                    fontSize: 16,
+                    fontSize: AppFontSize.title,
                     fontWeight: FontWeight.w600,
                     height: 1.2,
                   ),
@@ -519,7 +528,7 @@ class _VisitRow extends StatelessWidget {
                       : DateFormat('MMM', locale).format(when).toUpperCase(),
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 8,
+                    fontSize: AppFontSize.micro,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -537,7 +546,7 @@ class _VisitRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.ink,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -548,7 +557,7 @@ class _VisitRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.inkMuted,
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                     ),
                   ),
               ],
@@ -579,7 +588,10 @@ class _MedicineTable extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final narrow = box.maxWidth < 560;
-      const head = TextStyle(color: AppColors.inkMuted, fontSize: 9);
+      const head = TextStyle(
+        color: AppColors.inkMuted,
+        fontSize: AppFontSize.micro,
+      );
       Widget name(MedicineLine m) => Row(
         children: [
           const Icon(
@@ -596,7 +608,7 @@ class _MedicineTable extends StatelessWidget {
                   m.name,
                   style: const TextStyle(
                     color: AppColors.ink,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -605,7 +617,7 @@ class _MedicineTable extends StatelessWidget {
                     m.dosage,
                     style: const TextStyle(
                       color: AppColors.inkMuted,
-                      fontSize: 9,
+                      fontSize: AppFontSize.micro,
                     ),
                   ),
               ],
@@ -621,7 +633,7 @@ class _MedicineTable extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
                 color: AppColors.canvas,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
               child: Row(
                 children: [
@@ -662,7 +674,7 @@ class _MedicineTable extends StatelessWidget {
                             ].where((v) => v.isNotEmpty).join(' · '),
                             style: const TextStyle(
                               color: AppColors.inkMuted,
-                              fontSize: 10,
+                              fontSize: AppFontSize.micro,
                             ),
                           ),
                         ),
@@ -680,7 +692,7 @@ class _MedicineTable extends StatelessWidget {
                             ].where((v) => v.isNotEmpty).join(' · '),
                             style: const TextStyle(
                               color: AppColors.ink,
-                              fontSize: 11,
+                              fontSize: AppFontSize.caption,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -691,7 +703,7 @@ class _MedicineTable extends StatelessWidget {
                             m.instructions,
                             style: const TextStyle(
                               color: AppColors.inkMuted,
-                              fontSize: 10,
+                              fontSize: AppFontSize.micro,
                             ),
                           ),
                         ),
@@ -701,7 +713,7 @@ class _MedicineTable extends StatelessWidget {
                             prescribed,
                             style: const TextStyle(
                               color: AppColors.inkMuted,
-                              fontSize: 10,
+                              fontSize: AppFontSize.micro,
                             ),
                           ),
                         ),
@@ -740,15 +752,15 @@ class _DateTile extends StatelessWidget {
               DateFormat('MMM', locale).format(date).toUpperCase(),
               style: const TextStyle(
                 color: AppColors.primary,
-                fontSize: 10,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w600,
               ),
             ),
             Text(
               DateFormat('dd', locale).format(date),
               style: const TextStyle(
-                color: Color(0xFF00565C),
-                fontSize: 26,
+                color: AppColors.primaryDark,
+                fontSize: AppFontSize.headline,
                 fontWeight: FontWeight.w600,
                 height: 1.1,
               ),
@@ -765,14 +777,17 @@ class _DateTile extends StatelessWidget {
               DateFormat('EEEE, d MMM', locale).format(date),
               style: const TextStyle(
                 color: AppColors.ink,
-                fontSize: 13,
+                fontSize: AppFontSize.body,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               detail,
-              style: const TextStyle(color: Color(0xFF00565C), fontSize: 11),
+              style: const TextStyle(
+                color: AppColors.primaryDark,
+                fontSize: AppFontSize.caption,
+              ),
             ),
           ],
         ),

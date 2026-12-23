@@ -465,7 +465,9 @@ class _PatientHeader extends StatelessWidget {
             initials.isEmpty ? '?' : initials,
             style: TextStyle(
               color: AppColors.primary,
-              fontSize: compact ? 18 : 22,
+              fontSize: compact
+                  ? AppFontSize.titleLarge
+                  : AppFontSize.pageCompact,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -484,7 +486,9 @@ class _PatientHeader extends StatelessWidget {
                     patient.fullName,
                     style: TextStyle(
                       color: AppColors.ink,
-                      fontSize: compact ? 22 : 30,
+                      fontSize: compact
+                          ? AppFontSize.pageCompact
+                          : AppFontSize.page,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -502,7 +506,7 @@ class _PatientHeader extends StatelessWidget {
                   identity,
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 13,
+                    fontSize: AppFontSize.body,
                   ),
                 ),
               ],
@@ -542,7 +546,7 @@ class _PatientHeader extends StatelessWidget {
                       label.toUpperCase(),
                       style: const TextStyle(
                         color: AppColors.inkMuted,
-                        fontSize: 10,
+                        fontSize: AppFontSize.micro,
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0.4,
                       ),
@@ -552,7 +556,7 @@ class _PatientHeader extends StatelessWidget {
                       value,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontSize: 13,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

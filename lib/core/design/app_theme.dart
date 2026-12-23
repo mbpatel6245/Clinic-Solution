@@ -4,6 +4,7 @@ import 'app_typography.dart';
 /// Uvilo tokens from the Figma design (file BqZyPrhHeaHEiIBMbfjFJi).
 abstract final class AppColors {
   static const primary = Color(0xFF007C83);
+  static const primaryDark = Color(0xFF005E63);
   static const ink = Color(0xFF1F3A3D);
   static const inkMuted = Color(0xFF536D72);
   static const canvas = Color(0xFFF4FBFB);
@@ -18,6 +19,11 @@ abstract final class AppColors {
   static const warningSoft = Color(0xFFFFF4DE);
   static const danger = Color(0xFF9E2A2B);
   static const dangerSoft = Color(0xFFFBECEC);
+
+  /// Allergy alerts have their own Figma tone, apart from errors.
+  static const allergy = Color(0xFFA45443);
+  static const allergySoft = Color(0xFFFAEEE8);
+  static const allergyLine = Color(0xFFEEDDD5);
   static const inverse = Colors.white;
 
   /// A switch that can't be changed: quieter than a live one, still visible.
@@ -37,6 +43,29 @@ abstract final class AppRadius {
   static const double sm = 8;
   static const double md = 8;
   static const double lg = 12;
+
+  /// Large feature panels, such as the sign-in welcome.
+  static const double xl = 20;
+
+  /// Fully rounded ends.
+  static const double pill = 999;
+}
+
+/// Every text size in the app. Pick the nearest one instead of a new number.
+abstract final class AppFontSize {
+  static const double micro = 10;
+  static const double caption = 11;
+  static const double label = 12;
+  static const double body = 13;
+  static const double bodyLarge = 14;
+  static const double title = 16;
+  static const double titleLarge = 18;
+  static const double section = 20;
+  static const double pageCompact = 22;
+  static const double subheading = 24;
+  static const double headline = 26;
+  static const double page = 30;
+  static const double display = 36;
 }
 
 abstract final class AppBreakpoints {
@@ -82,9 +111,13 @@ abstract final class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       ),
       textTheme: text.copyWith(
-        headlineMedium: text.headlineMedium?.copyWith(fontSize: 22),
-        headlineSmall: text.headlineSmall?.copyWith(fontSize: 20),
-        titleLarge: text.titleLarge?.copyWith(fontSize: 18),
+        headlineMedium: text.headlineMedium?.copyWith(
+          fontSize: AppFontSize.pageCompact,
+        ),
+        headlineSmall: text.headlineSmall?.copyWith(
+          fontSize: AppFontSize.section,
+        ),
+        titleLarge: text.titleLarge?.copyWith(fontSize: AppFontSize.titleLarge),
       ),
     );
   }
@@ -101,7 +134,7 @@ abstract final class AppTheme {
     );
     final button = readable(
       textTheme.labelLarge,
-    )?.copyWith(fontSize: 12, fontWeight: FontWeight.w600);
+    )?.copyWith(fontSize: AppFontSize.label, fontWeight: FontWeight.w600);
     ButtonStyle withText(ButtonStyle? style) => (style ?? const ButtonStyle())
         .copyWith(textStyle: WidgetStatePropertyAll(button));
     TextStyle? family(TextStyle? style) => style?.copyWith(
@@ -142,14 +175,14 @@ abstract final class AppTheme {
         // Figma page titles: 30/600 ink; section titles 24/600.
         headlineMedium: readable(
           textTheme.headlineMedium?.copyWith(
-            fontSize: 30,
+            fontSize: AppFontSize.page,
             fontWeight: FontWeight.w600,
             color: AppColors.ink,
           ),
         ),
         headlineSmall: readable(
           textTheme.headlineSmall?.copyWith(
-            fontSize: 26,
+            fontSize: AppFontSize.headline,
             fontWeight: FontWeight.w600,
             color: AppColors.ink,
           ),
@@ -202,7 +235,7 @@ abstract final class AppTheme {
         ).copyWith(
           primary: AppColors.primary,
           onPrimary: AppColors.inverse,
-          secondary: Color(0xFF005E63),
+          secondary: AppColors.primaryDark,
           onSecondary: AppColors.inverse,
           surface: AppColors.surface,
           onSurface: AppColors.ink,
@@ -228,7 +261,7 @@ abstract final class AppTheme {
         toolbarHeight: 72,
         titleTextStyle: TextStyle(
           color: AppColors.ink,
-          fontSize: 16,
+          fontSize: AppFontSize.title,
           fontWeight: FontWeight.w600,
         ),
         shape: Border(bottom: BorderSide(color: AppColors.line)),
@@ -347,11 +380,14 @@ abstract final class AppTheme {
         headingRowColor: const WidgetStatePropertyAll(AppColors.canvas),
         headingTextStyle: const TextStyle(
           color: AppColors.inkMuted,
-          fontSize: 10,
+          fontSize: AppFontSize.micro,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.2,
         ),
-        dataTextStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+        dataTextStyle: const TextStyle(
+          color: AppColors.inkMuted,
+          fontSize: AppFontSize.label,
+        ),
         dataRowMinHeight: 66,
         dataRowMaxHeight: 80,
         dividerThickness: 1,
@@ -382,7 +418,7 @@ abstract final class AppTheme {
         selectedColor: AppColors.soft,
         labelStyle: TextStyle(
           color: AppColors.ink,
-          fontSize: 11,
+          fontSize: AppFontSize.caption,
           fontWeight: FontWeight.w500,
         ),
         side: BorderSide(color: AppColors.line),

@@ -236,7 +236,7 @@ class ReferralLettersView extends StatelessWidget {
                         ].join(' · '),
                         style: const TextStyle(
                           color: AppColors.inkMuted,
-                          fontSize: 12,
+                          fontSize: AppFontSize.label,
                         ),
                       ),
                     ],
@@ -412,7 +412,7 @@ class _ReferralFormState extends State<_ReferralForm> {
                   t('reviewHint'),
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                   ),
                 ),
               ],

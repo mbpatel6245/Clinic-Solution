@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:intl/intl.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
@@ -64,7 +65,7 @@ class OperationalWeek extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: UviloTheme.canvas,
                             border: Border.all(color: UviloTheme.border),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,7 +73,7 @@ class OperationalWeek extends StatelessWidget {
                               Text(
                                 '${clinic.openingTime}–${clinic.closingTime}',
                                 style: const TextStyle(
-                                  fontSize: 10,
+                                  fontSize: AppFontSize.micro,
                                   color: UviloTheme.muted,
                                 ),
                               ),
@@ -87,7 +88,7 @@ class OperationalWeek extends StatelessWidget {
                                 Text(
                                   l('noAppointments'),
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: AppFontSize.caption,
                                     color: UviloTheme.muted,
                                   ),
                                 ),
@@ -106,7 +107,9 @@ class OperationalWeek extends StatelessWidget {
                                     border: Border.all(
                                       color: UviloTheme.border,
                                     ),
-                                    borderRadius: BorderRadius.circular(5),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.xs,
+                                    ),
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -124,7 +127,7 @@ class OperationalWeek extends StatelessWidget {
                                           ),
                                         ),
                                         style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: AppFontSize.caption,
                                           color: UviloTheme.primary,
                                         ),
                                       ),
@@ -132,7 +135,7 @@ class OperationalWeek extends StatelessWidget {
                                       Text(
                                         a.patientName,
                                         style: const TextStyle(
-                                          fontSize: 12,
+                                          fontSize: AppFontSize.label,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -140,7 +143,7 @@ class OperationalWeek extends StatelessWidget {
                                       Text(
                                         a.status,
                                         style: const TextStyle(
-                                          fontSize: 10,
+                                          fontSize: AppFontSize.micro,
                                           color: UviloTheme.muted,
                                         ),
                                       ),

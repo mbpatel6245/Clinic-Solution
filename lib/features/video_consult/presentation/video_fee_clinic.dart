@@ -170,7 +170,7 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
                   '${entered > 0 ? ' · ${t('youReceive')} ${rupees(((entered - commission) * 100).round())}' : ''}',
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),

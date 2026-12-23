@@ -75,7 +75,7 @@ class DeskPanel extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: AppFontSize.title,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -125,7 +125,7 @@ class DeskMetrics extends StatelessWidget {
                         maxLines: compact ? 2 : null,
                         overflow: compact ? TextOverflow.ellipsis : null,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.label,
                           color: UviloTheme.muted,
                         ),
                       ),
@@ -133,7 +133,9 @@ class DeskMetrics extends StatelessWidget {
                       Text(
                         value.$2,
                         style: TextStyle(
-                          fontSize: compact ? 22 : 30,
+                          fontSize: compact
+                              ? AppFontSize.pageCompact
+                              : AppFontSize.page,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -196,26 +198,33 @@ class DeskAppointmentTable extends StatelessWidget {
       children: [
         Text(
           a.patientName,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+            fontSize: AppFontSize.label,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         Text(
           '${tokens[a.id] == null ? '' : '#${tokens[a.id]} · '}${a.patientId} · ${a.arrivalAt == null ? l(a.status == 'confirmed' ? 'notRecorded' : 'notArrived') : deskTime(context, clinic, a.arrivalAt!)}',
-          style: const TextStyle(fontSize: 11, color: UviloTheme.muted),
+          style: const TextStyle(
+            fontSize: AppFontSize.caption,
+            color: UviloTheme.muted,
+          ),
         ),
         if (withDoctor && a.practitionerName.isNotEmpty)
           Text(
             a.practitionerName,
-            style: const TextStyle(fontSize: 11, color: UviloTheme.muted),
+            style: const TextStyle(
+              fontSize: AppFontSize.caption,
+              color: UviloTheme.muted,
+            ),
           ),
       ],
     );
     Widget badge(AppointmentModel a) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: a.status == 'confirmed'
-            ? const Color(0xFFEDF2F8)
-            : UviloTheme.soft,
-        borderRadius: BorderRadius.circular(5),
+        color: a.status == 'confirmed' ? AppColors.infoSoft : UviloTheme.soft,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(
         p.text(
@@ -229,7 +238,10 @@ class DeskAppointmentTable extends StatelessWidget {
               ? 'noShow'
               : a.status,
         ),
-        style: const TextStyle(fontSize: 11, color: UviloTheme.primary),
+        style: const TextStyle(
+          fontSize: AppFontSize.caption,
+          color: UviloTheme.primary,
+        ),
       ),
     );
     return LayoutBuilder(
@@ -258,7 +270,7 @@ class DeskAppointmentTable extends StatelessWidget {
                           child: Text(
                             deskTime(context, clinic, a.scheduledAt),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSize.label,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -299,20 +311,20 @@ class DeskAppointmentTable extends StatelessWidget {
                     width: 85,
                     child: Text(
                       l('time'),
-                      style: const TextStyle(fontSize: 10),
+                      style: const TextStyle(fontSize: AppFontSize.micro),
                     ),
                   ),
                   Expanded(
                     child: Text(
                       l('patient'),
-                      style: const TextStyle(fontSize: 10),
+                      style: const TextStyle(fontSize: AppFontSize.micro),
                     ),
                   ),
                   SizedBox(
                     width: 125,
                     child: Text(
                       l('status'),
-                      style: const TextStyle(fontSize: 10),
+                      style: const TextStyle(fontSize: AppFontSize.micro),
                     ),
                   ),
                   if (actions == null)
@@ -320,7 +332,7 @@ class DeskAppointmentTable extends StatelessWidget {
                       width: 140,
                       child: Text(
                         l('practitioner'),
-                        style: const TextStyle(fontSize: 10),
+                        style: const TextStyle(fontSize: AppFontSize.micro),
                       ),
                     ),
                   if (actions != null)
@@ -328,7 +340,7 @@ class DeskAppointmentTable extends StatelessWidget {
                       width: 105,
                       child: Text(
                         l('action'),
-                        style: const TextStyle(fontSize: 10),
+                        style: const TextStyle(fontSize: AppFontSize.micro),
                       ),
                     ),
                 ],
@@ -352,7 +364,9 @@ class DeskAppointmentTable extends StatelessWidget {
                             width: 85,
                             child: Text(
                               deskTime(context, clinic, a.scheduledAt),
-                              style: const TextStyle(fontSize: 12),
+                              style: const TextStyle(
+                                fontSize: AppFontSize.label,
+                              ),
                             ),
                           ),
                           Expanded(child: identity(a)),
@@ -369,7 +383,7 @@ class DeskAppointmentTable extends StatelessWidget {
                               child: Text(
                                 a.practitionerName,
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: AppFontSize.label,
                                   color: UviloTheme.muted,
                                 ),
                               ),

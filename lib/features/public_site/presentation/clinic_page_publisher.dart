@@ -180,7 +180,10 @@ class _ClinicPagePublisherSectionState
         children: [
           Text(
             publicText(context, 'publicPageHint'),
-            style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.label,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Align(
@@ -234,14 +237,17 @@ class _ClinicPagePublisherSectionState
             contentPadding: EdgeInsets.zero,
             title: Text(
               publicText(context, 'acceptOnlineBookings'),
-              style: const TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: AppFontSize.body),
             ),
             value: _accepting,
             onChanged: _busy ? null : (v) => setState(() => _accepting = v),
           ),
           Text(
             publicText(context, 'publicFieldsNote'),
-            style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.caption,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Wrap(
@@ -287,7 +293,7 @@ class _ClinicPagePublisherSectionState
               publicText(context, 'bookingQr'),
               style: const TextStyle(
                 color: AppColors.ink,
-                fontSize: 12,
+                fontSize: AppFontSize.label,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -307,7 +313,7 @@ class _ClinicPagePublisherSectionState
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontSize: 20,
+                        fontSize: AppFontSize.section,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -316,8 +322,8 @@ class _ClinicPagePublisherSectionState
                       publicText(context, 'posterHeadline'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Color(0xFF00565C),
-                        fontSize: 22,
+                        color: AppColors.primaryDark,
+                        fontSize: AppFontSize.pageCompact,
                         height: 1.2,
                       ),
                     ),
@@ -340,7 +346,7 @@ class _ClinicPagePublisherSectionState
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppColors.inkMuted,
-                            fontSize: 11,
+                            fontSize: AppFontSize.caption,
                           ),
                         ),
                       ),
@@ -351,7 +357,7 @@ class _ClinicPagePublisherSectionState
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.primary,
-                          fontSize: 11,
+                          fontSize: AppFontSize.caption,
                         ),
                       ),
                     const Divider(height: 28),
@@ -360,7 +366,7 @@ class _ClinicPagePublisherSectionState
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.inkMuted,
-                        fontSize: 10,
+                        fontSize: AppFontSize.micro,
                       ),
                     ),
                   ],

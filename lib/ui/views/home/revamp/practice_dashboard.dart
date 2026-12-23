@@ -682,7 +682,7 @@ class ConsultationChart extends StatelessWidget {
                                       ? AppColors.line
                                       : AppColors.primary,
                                   borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(6),
+                                    top: Radius.circular(AppRadius.xs),
                                   ),
                                 ),
                               ),

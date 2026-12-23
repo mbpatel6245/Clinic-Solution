@@ -92,7 +92,7 @@ class AppSection extends StatelessWidget {
                         title!,
                         style: const TextStyle(
                           color: AppColors.ink,
-                          fontSize: 16,
+                          fontSize: AppFontSize.title,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -135,7 +135,7 @@ class AppPageHeading extends StatelessWidget {
           title,
           style: TextStyle(
             color: AppColors.ink,
-            fontSize: compact ? 22 : 30,
+            fontSize: compact ? AppFontSize.pageCompact : AppFontSize.page,
             fontWeight: FontWeight.w600,
             height: 1.3,
           ),
@@ -146,7 +146,7 @@ class AppPageHeading extends StatelessWidget {
             introduction!,
             style: TextStyle(
               color: AppColors.inkMuted,
-              fontSize: compact ? 12 : 13,
+              fontSize: compact ? AppFontSize.label : AppFontSize.body,
               height: compact ? 1.5 : 1.6,
             ),
           ),
@@ -213,7 +213,7 @@ class AppStatusPill extends StatelessWidget {
           label,
           style: TextStyle(
             color: foreground,
-            fontSize: 11,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -235,14 +235,17 @@ class AppDetail extends StatelessWidget {
     children: [
       Text(
         label.toUpperCase(),
-        style: const TextStyle(color: AppColors.inkMuted, fontSize: 10),
+        style: const TextStyle(
+          color: AppColors.inkMuted,
+          fontSize: AppFontSize.micro,
+        ),
       ),
       const SizedBox(height: 5),
       Text(
         value,
         style: const TextStyle(
           color: AppColors.ink,
-          fontSize: 13,
+          fontSize: AppFontSize.body,
           fontWeight: FontWeight.w500,
           height: 1.5,
         ),
@@ -281,7 +284,7 @@ class AppMetricCard extends StatelessWidget {
               overflow: compact ? TextOverflow.ellipsis : null,
               style: TextStyle(
                 color: AppColors.inkMuted,
-                fontSize: compact ? 11 : 12,
+                fontSize: compact ? AppFontSize.caption : AppFontSize.label,
                 height: compact ? 1.4 : 1.6,
               ),
             ),
@@ -292,7 +295,7 @@ class AppMetricCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: AppColors.ink,
-                fontSize: compact ? 22 : 30,
+                fontSize: compact ? AppFontSize.pageCompact : AppFontSize.page,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -304,7 +307,7 @@ class AppMetricCard extends StatelessWidget {
                 overflow: compact ? TextOverflow.ellipsis : null,
                 style: const TextStyle(
                   color: AppColors.inkMuted,
-                  fontSize: 11,
+                  fontSize: AppFontSize.caption,
                   height: 1.6,
                 ),
               ),
@@ -397,7 +400,7 @@ class WorkspaceTabs extends StatelessWidget {
                       Text(
                         label,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.label,
                           fontWeight: index == selected
                               ? FontWeight.w600
                               : FontWeight.w500,
