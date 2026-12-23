@@ -9,6 +9,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
 import '../../video_consult/presentation/video_buttons.dart';
 import '../../waiting_room/domain/token_board.dart';
+import 'complete_booking_dialog.dart';
 import 'front_desk_components.dart';
 
 class FrontDeskQueue extends StatefulWidget {
@@ -200,7 +201,10 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
             children: [
               if (selected != null) ...[
                 Text(
-                  '${selected.patientName} · ${selected.patientId}',
+                  [
+                    selected.patientName,
+                    selected.phone,
+                  ].where((v) => v.isNotEmpty).join(' · '),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
@@ -342,7 +346,6 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                         selected.patientName,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      Text(selected.patientId),
                       Text(selected.phone),
                       Text(
                         deskTime(context, widget.clinic, selected.scheduledAt),
@@ -350,7 +353,19 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     ],
                   ),
                 ),
-                if (['booked', 'pending'].contains(selected.status)) ...[
+                if (widget.clinic.operationalV2 &&
+                    bookingIncomplete(selected)) ...[
+                  const SizedBox(height: 12),
+                  Text(context.tr('desk', 'completeNeeded')),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const ValueKey('desk-complete-booking'),
+                    onPressed: _busy
+                        ? null
+                        : () => action(selected, 'complete'),
+                    child: Text(context.tr('desk', 'completeTitle')),
+                  ),
+                ] else if (['booked', 'pending'].contains(selected.status)) ...[
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _reviewId == identity(selected) && _name,

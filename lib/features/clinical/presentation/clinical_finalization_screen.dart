@@ -302,9 +302,7 @@ class _ClinicalFinalizationScreenState
                       ),
                     ] else if (widget.sharingEnabled() &&
                         _encounter.record.patient.userId.isNotEmpty) ...[
-                      Text(
-                        '${_encounter.record.patient.fullName} · ${_encounter.record.patient.id}',
-                      ),
+                      Text(_encounter.record.patient.fullName),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(l('releaseAck')),
@@ -324,7 +322,14 @@ class _ClinicalFinalizationScreenState
                               }),
                         child: Text(l('release')),
                       ),
-                    ],
+                    ] else
+                      Text(
+                        l(
+                          widget.sharingEnabled()
+                              ? 'shareNoAccount'
+                              : 'shareOff',
+                        ),
+                      ),
                     const Divider(height: 32),
                     if (widget.onDone != null)
                       TextButton(

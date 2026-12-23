@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../data/datasources/clinical_models.dart';
+import '../../../../data/datasources/enterprise_models.dart';
+import '../../../../services/session_controller.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../core/platform/app_check_setup.dart';
@@ -24,7 +26,11 @@ class TabAppointments extends StatefulWidget {
     this.onManageSchedule,
     this.initialPatient,
     this.onOpenMessages,
+    this.bookRequests = 0,
   });
+
+  /// Opens the booking form each time this number grows.
+  final int bookRequests;
 
   final bool patientOnly;
 
@@ -42,10 +48,52 @@ class TabAppointments extends StatefulWidget {
 class _TabAppointmentsState extends State<TabAppointments> {
   String _filter = 'upcoming';
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.bookRequests > 0) _bookSoon();
+  }
+
+  @override
+  void didUpdateWidget(TabAppointments old) {
+    super.didUpdateWidget(old);
+    if (widget.bookRequests > old.bookRequests) _bookSoon();
+  }
+
+  void _bookSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _openBooking();
+  });
+
   Future<void> _openBooking([AppointmentModel? appointment]) async {
+    final session = context.read<SessionController>();
+    ClinicProfile? clinic;
+    if (appointment == null) {
+      // Without the hours the form still works, it only offers any time.
+      clinic = await context
+          .read<FirebaseFireStore>()
+          .streamActiveClinic()
+          .first
+          .timeout(const Duration(seconds: 3))
+          .then<ClinicProfile?>((c) => c)
+          .catchError((Object _) => null);
+      if (!mounted) return;
+    }
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _AppointmentForm(appointment: appointment),
+      builder: (_) => _AppointmentForm(
+        appointment: appointment,
+        hours: clinic == null
+            ? null
+            : BookingHours(
+                opens: clinic.openingTime,
+                closes: clinic.closingTime,
+                days: clinic.workingDays,
+              ),
+        name: widget.patientOnly ? session.displayName : '',
+        email: widget.patientOnly
+            ? ClinicAuth.instance.currentUser?.email ?? ''
+            : '',
+      ),
     );
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -334,11 +382,61 @@ Future<bool?> showPublicBookingForm(
   BuildContext context, {
   required String clinicId,
   List<PublicDoctor> doctors = const [],
+  BookingHours? hours,
 }) => showDialog<bool>(
   context: context,
-  builder: (_) =>
-      _AppointmentForm(publicClinicId: clinicId, publicDoctors: doctors),
+  builder: (_) => _AppointmentForm(
+    publicClinicId: clinicId,
+    publicDoctors: doctors,
+    hours: hours,
+  ),
 );
+
+/// When a clinic sees patients, so the form only offers times it is open.
+class BookingHours {
+  const BookingHours({
+    required this.opens,
+    required this.closes,
+    required this.days,
+  });
+  final String opens, closes;
+  final Iterable<int> days;
+
+  /// How far ahead the clinic takes online bookings.
+  static const daysAhead = 90;
+  static const _step = 15;
+
+  static int? _minutes(String time) {
+    final parts = time.split(':').map(int.tryParse).toList();
+    return parts.length == 2 && !parts.contains(null)
+        ? parts[0]! * 60 + parts[1]!
+        : null;
+  }
+
+  bool get usable {
+    final from = _minutes(opens), to = _minutes(closes);
+    return from != null && to != null && to - from >= _step && days.isNotEmpty;
+  }
+
+  /// The times a patient can still choose on [day].
+  List<TimeOfDay> times(DateTime day, DateTime now) {
+    if (!usable || !days.contains(day.weekday)) return const [];
+    return [
+      for (var m = _minutes(opens)!; m + _step <= _minutes(closes)!; m += _step)
+        if (DateTime(day.year, day.month, day.day, 0, m).isAfter(now))
+          TimeOfDay(hour: m ~/ 60, minute: m % 60),
+    ];
+  }
+
+  /// The first day from [now] with a time left.
+  DateTime? firstDay(DateTime now) {
+    for (var i = 0; i < daysAhead; i++) {
+      final day = DateTime(now.year, now.month, now.day + i);
+      if (times(day, now).isNotEmpty) return day;
+    }
+    return null;
+  }
+}
 
 /// The booking dialog (Figma 15 and 16) with a stand-in save, for tests.
 @visibleForTesting
@@ -346,9 +444,11 @@ Widget bookingFormForTesting({
   required Future<void> Function(AppointmentModel appointment) submit,
   String clinicId = '',
   List<PublicDoctor> doctors = const [],
+  BookingHours? hours,
 }) => _AppointmentForm(
   publicClinicId: clinicId,
   publicDoctors: doctors,
+  hours: hours,
   submit: submit,
 );
 
@@ -358,7 +458,15 @@ class _AppointmentForm extends StatefulWidget {
     this.publicClinicId = '',
     this.publicDoctors = const [],
     this.submit,
+    this.hours,
+    this.name = '',
+    this.email = '',
   });
+
+  final BookingHours? hours;
+
+  /// What we already know about a signed-in patient.
+  final String name, email;
 
   final AppointmentModel? appointment;
 
@@ -386,6 +494,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
   late TimeOfDay _time;
   String _doctorId = '';
   bool _saving = false;
+  String? _error;
 
   /// A new booking shows the Figma 16 confirmation before closing.
   bool _done = false;
@@ -394,9 +503,9 @@ class _AppointmentFormState extends State<_AppointmentForm> {
   void initState() {
     super.initState();
     final item = widget.appointment;
-    _name = TextEditingController(text: item?.patientName ?? '');
+    _name = TextEditingController(text: item?.patientName ?? widget.name);
     _phone = TextEditingController(text: item?.phone ?? '');
-    _email = TextEditingController(text: item?.email ?? '');
+    _email = TextEditingController(text: item?.email ?? widget.email);
     _notificationConsent = item?.notificationConsent ?? false;
     _reason = TextEditingController(text: item?.reason ?? '');
     _notes = TextEditingController(text: item?.notes ?? '');
@@ -404,6 +513,50 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         item?.scheduledAt ?? DateTime.now().add(const Duration(hours: 1));
     _date = DateTime(scheduled.year, scheduled.month, scheduled.day);
     _time = TimeOfDay.fromDateTime(scheduled);
+    final day = item == null ? _hours?.firstDay(DateTime.now()) : null;
+    if (day != null) {
+      _date = day;
+      _time = _hours!.times(day, DateTime.now()).first;
+    }
+  }
+
+  BookingHours? get _hours =>
+      widget.hours?.usable == true ? widget.hours : null;
+
+  void _setDate(DateTime day) => setState(() {
+    _date = day;
+    final times = _hours?.times(day, DateTime.now()) ?? const [];
+    if (times.isNotEmpty && !times.contains(_time)) _time = times.first;
+  });
+
+  /// The clinic's own times, or the clock when we do not know its hours.
+  Widget _timeField(AppLocalizations strings) {
+    final times = _hours?.times(_date, DateTime.now()) ?? const <TimeOfDay>[];
+    if (times.isEmpty) {
+      return _PickerField(
+        label: strings.time,
+        value: _time.format(context),
+        onTap: () async {
+          final value = await showTimePicker(
+            context: context,
+            initialTime: _time,
+          );
+          if (value != null && mounted) setState(() => _time = value);
+        },
+      );
+    }
+    return DropdownButtonFormField<TimeOfDay>(
+      key: ValueKey(('booking-time', _date)),
+      initialValue: times.contains(_time) ? _time : times.first,
+      isExpanded: true,
+      menuMaxHeight: 320,
+      decoration: InputDecoration(labelText: strings.time),
+      items: [
+        for (final time in times)
+          DropdownMenuItem(value: time, child: Text(time.format(context))),
+      ],
+      onChanged: (value) => setState(() => _time = value ?? _time),
+    );
   }
 
   @override
@@ -417,8 +570,14 @@ class _AppointmentFormState extends State<_AppointmentForm> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _error = _t('bookMissing'));
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final scheduled = DateTime(
       _date.year,
       _date.month,
@@ -483,14 +642,22 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        _error = _t(switch (error) {
+          PublicBookingFailure(code: 'resource-exhausted') => 'bookTooMany',
+          PublicBookingFailure(code: 'failed-precondition') => 'bookClosed',
+          PublicBookingFailure(code: 'invalid-argument') => 'bookCheck',
+          _ => 'bookFailed',
+        });
+      });
     }
   }
 
   String _t(String key) => context.tr('portal', key);
+
+  /// Someone booking from the clinic's public page, without an account.
+  bool get _visitor => widget.publicClinicId.isNotEmpty;
 
   /// The quick visit-reason choices from Figma 15.
   static const _reasonKeys = [
@@ -636,27 +803,25 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                   final value = await showDatePicker(
                     context: context,
                     initialDate: _date,
-                    firstDate: DateTime.now().subtract(const Duration(days: 1)),
-                    lastDate: DateTime.now().add(const Duration(days: 730)),
+                    firstDate: DateTime.now().subtract(
+                      Duration(days: _hours == null ? 1 : 0),
+                    ),
+                    lastDate: DateTime.now().add(
+                      Duration(
+                        days: _hours == null ? 730 : BookingHours.daysAhead - 1,
+                      ),
+                    ),
+                    selectableDayPredicate: _hours == null
+                        ? null
+                        : (day) =>
+                              _hours!.times(day, DateTime.now()).isNotEmpty,
                   );
-                  if (value != null && mounted) setState(() => _date = value);
+                  if (value != null && mounted) _setDate(value);
                 },
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: _PickerField(
-                label: strings.time,
-                value: _time.format(context),
-                onTap: () async {
-                  final value = await showTimePicker(
-                    context: context,
-                    initialTime: _time,
-                  );
-                  if (value != null && mounted) setState(() => _time = value);
-                },
-              ),
-            ),
+            Expanded(child: _timeField(strings)),
           ],
         ),
       ]),
@@ -777,12 +942,19 @@ class _AppointmentFormState extends State<_AppointmentForm> {
           _summaryRows(),
           const SizedBox(height: AppSpacing.md),
           Text(
-            _t('bookSummaryNote'),
+            _t(_visitor ? 'bookVisitorNote' : 'bookSummaryNote'),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
           ),
           const SizedBox(height: AppSpacing.md),
+          if (_error != null) ...[
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           FilledButton(
             onPressed: _saving ? null : _save,
             child: _saving
@@ -821,7 +993,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          _t('bookDoneIntro')
+          _t(_visitor ? 'bookRequestIntro' : 'bookDoneIntro')
               .replaceAll('{date}', DateFormat.yMMMMEEEEd(locale).format(_date))
               .replaceAll('{time}', _time.format(context)),
           style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
@@ -841,13 +1013,14 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                 children: [
                   Expanded(
                     child: Text(
-                      _t('bookDoneCard'),
+                      _t(_visitor ? 'bookRequested' : 'bookDoneCard'),
                       style: text.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  AppStatusPill(strings.booked, tone: AppStatusTone.info),
+                  if (!_visitor)
+                    AppStatusPill(strings.booked, tone: AppStatusTone.info),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),

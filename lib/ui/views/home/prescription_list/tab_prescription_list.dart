@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../features/patients/presentation/patient_picker.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
@@ -193,7 +194,7 @@ class _PrescriptionCard extends StatelessWidget {
                           if (record.patient.phone.isNotEmpty)
                             record.patient.phone,
                           if (record.patient.age != null)
-                            '${record.patient.age} ${strings.age}',
+                            patientAge(context, record.patient),
                           date,
                         ].join(' • '),
                       ),

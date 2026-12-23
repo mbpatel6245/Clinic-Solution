@@ -748,6 +748,12 @@ service cloud.firestore {
         'finance_entries', 'invoices', 'vaccinations', 'reminders',
         'laboratory', 'team_invites'
       ];
+      // A patient sees their own visits at every clinic: the ones they booked
+      // and the ones the clinic booked for them.
+      allow read: if signedIn() && globalRole() == 'patient' &&
+        moduleCollection == 'appointments' &&
+        (resource.data.created_by == request.auth.uid ||
+          resource.data.patient_id == request.auth.uid);
     }
 
     // Legacy top-level clinical collections are intentionally read-only for

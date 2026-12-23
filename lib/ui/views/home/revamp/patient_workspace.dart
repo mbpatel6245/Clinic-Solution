@@ -14,6 +14,7 @@ import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
 import '../enterprise/enterprise_screens.dart';
+import '../new_prescription/prescription_history.dart';
 import '../new_prescription/tab_new_prescription.dart';
 import 'clinical_workspaces.dart';
 import 'prescription_preview.dart';
@@ -103,20 +104,9 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
                 initialPatient: widget.patient,
                 sourceClinicId: _clinic,
                 practitionerName: session.displayName,
-                history:
-                    (snapshot.data ?? const <PrescriptionModel>[])
-                        .where(
-                          (v) =>
-                              widget.patient.id.isNotEmpty &&
-                              v.patient.id == widget.patient.id,
-                        )
-                        .toList()
-                      ..sort(
-                        (a, b) => (b.visitDate ?? b.createdAt ?? DateTime(1970))
-                            .compareTo(
-                              a.visitDate ?? a.createdAt ?? DateTime(1970),
-                            ),
-                      ),
+                history: snapshot.data == null
+                    ? null
+                    : visitsOf(widget.patient.id, snapshot.data!),
               )
             : null,
         treatment: session.can(AppFeature.treatmentPlans)

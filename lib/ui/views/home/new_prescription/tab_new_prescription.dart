@@ -1,6 +1,7 @@
 import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
+import '../../../../features/patients/presentation/patient_picker.dart';
 import '../../../../core/design/uvilo_theme.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../l10n/ui_text.dart';
@@ -37,12 +38,13 @@ class TabNewPrescription extends StatefulWidget {
     this.sourceClinicId,
     this.recoveryScope,
     this.draftRepositoryFactory,
-    this.history = const [],
+    this.history,
     this.practitionerName = '',
   });
 
   /// This patient's earlier visits, newest first, for the history side panel.
-  final List<PrescriptionModel> history;
+  /// Null while they are not known, which must never read as "none".
+  final List<PrescriptionModel>? history;
   final String practitionerName;
 
   final PatientModel? initialPatient;
@@ -839,7 +841,6 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                       if (linkedPatient != null) ...[
                         ClinicalPatientBanner(
                           patient: linkedPatient,
-                          encounter: widget.queueAppointmentId,
                           practitioner: widget.practitionerName,
                           status: _c('inConsultation'),
                         ),
@@ -916,7 +917,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                                           .isNotEmpty)
                                         widget.initialPatient!.phone,
                                       if (widget.initialPatient!.age != null)
-                                        '${widget.initialPatient!.age} ${strings.age}',
+                                        patientAge(context, widget.initialPatient!),
                                       if (widget
                                           .initialPatient!
                                           .address
@@ -1273,7 +1274,9 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
   /// a summary of the last visit.
   Widget _historyPanel(BuildContext context, DateFormat dateFormat) {
     final current = widget.initialPrescription?.id;
-    final past = widget.history.where((v) => v.id != current).toList();
+    final past = (widget.history ?? const <PrescriptionModel>[])
+        .where((v) => v.id != current)
+        .toList();
     final first = <String, DateTime?>{};
     for (final visit in past.reversed) {
       for (final d in visit.diagnoses.where((d) => d.trim().isNotEmpty)) {
@@ -1287,7 +1290,8 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (first.isEmpty) _note(_c('noHistory')),
+          if (first.isEmpty)
+            _note(_c(widget.history == null ? 'historyUnknown' : 'noHistory')),
           for (final entry in first.entries.take(5))
             _historyEntry(
               entry.key,
@@ -1315,7 +1319,9 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
 
   Widget _medicationPanel(BuildContext context, DateFormat dateFormat) {
     final current = widget.initialPrescription?.id;
-    final last = widget.history.where((v) => v.id != current).firstOrNull;
+    final last = (widget.history ?? const <PrescriptionModel>[])
+        .where((v) => v.id != current)
+        .firstOrNull;
     final medicines =
         last?.medicines.where((m) => !m.isEmpty).toList() ?? const [];
     return ClinicalCard(
@@ -1323,7 +1329,10 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (medicines.isEmpty) _note(_c('noMedication')),
+          if (medicines.isEmpty)
+            _note(
+              _c(widget.history == null ? 'historyUnknown' : 'noMedication'),
+            ),
           for (final m in medicines)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -1602,8 +1611,9 @@ class _MedicineRow extends StatelessWidget {
                             onChanged: (value) => controllers.name.text = value,
                             decoration: InputDecoration(
                               labelText: strings.medicine,
-                              helperText:
-                                  'Stock suggestions; free text = outside medicine',
+                              helperText: snapshot.data?.isNotEmpty == true
+                                  ? context.tr('consult', 'stockHint')
+                                  : null,
                             ),
                           );
                         },

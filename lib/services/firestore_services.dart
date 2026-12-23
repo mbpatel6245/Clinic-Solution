@@ -9,6 +9,7 @@ import '../core/auth/app_role.dart';
 import '../core/utils/module_record_path.dart';
 import '../data/datasources/stock_model.dart';
 import '../data/datasources/clinical_models.dart';
+import '../data/datasources/merge_visits.dart';
 import '../data/datasources/enterprise_models.dart';
 import '../data/datasources/user_model.dart';
 import '../data/datasources/workflow_models.dart';
@@ -794,24 +795,24 @@ class FirebaseFireStore with ChangeNotifier {
     });
   }
 
+  /// Every visit of a signed-in patient, newest first: the ones they booked
+  /// and the ones a clinic booked on their patient record.
   Stream<List<AppointmentModel>> streamAppointmentsForUser(String userId) {
-    return _db
+    Stream<List<AppointmentModel>> by(String field) => _db
         .collectionGroup(pathAppointments)
-        .where('created_by', isEqualTo: userId)
+        .where(field, isEqualTo: userId)
         .orderBy('scheduled_at', descending: true)
         .snapshots()
-        .map((snapshot) {
-          final items = snapshot.docs
-              .map(
-                (doc) => AppointmentModel.fromMap({
-                  ...doc.data(),
-                  '_clinic_id': doc.reference.parent.parent?.id ?? '',
-                }, doc.id),
-              )
-              .toList();
-          items.sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
-          return items;
-        });
+        .map(
+          (snapshot) => [
+            for (final doc in snapshot.docs)
+              AppointmentModel.fromMap({
+                ...doc.data(),
+                '_clinic_id': doc.reference.parent.parent?.id ?? '',
+              }, doc.id),
+          ],
+        );
+    return mergeVisits(by('created_by'), by('patient_id'));
   }
 
   Stream<List<PrescriptionModel>> streamPatientPrescriptions(String userId) {

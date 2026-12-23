@@ -20,9 +20,11 @@ class DurableBookingWorkspace extends StatefulWidget {
     required this.authorizationChanges,
     this.ownDoctorId,
     this.initialPatient,
+    this.onComplete,
   });
   final ClinicProfile clinic;
   final PatientModel? initialPatient;
+  final ValueChanged<AppointmentModel>? onComplete;
   final String scope;
   final OperationalRepository repository;
   final Stream<List<PatientModel>> patients;
@@ -123,6 +125,7 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
               patients: widget.patients,
               ownDoctorId: widget.ownDoctorId,
               initialPatient: widget.initialPatient,
+              onComplete: widget.onComplete,
               onWorkOffline: () => setState(() => offline = true),
             )
           : sync == null

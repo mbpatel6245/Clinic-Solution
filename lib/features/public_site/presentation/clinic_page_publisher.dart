@@ -85,10 +85,12 @@ class ClinicPagePublisherSection extends StatefulWidget {
     super.key,
     required this.clinicId,
     required this.defaultCode,
+    this.clinicName,
     this.publisher,
     this.repository,
   });
   final String clinicId, defaultCode;
+  final String? clinicName;
   final ClinicPagePublisher? publisher;
   final PublicClinicRepository? repository;
   @override
@@ -100,9 +102,13 @@ class _ClinicPagePublisherSectionState
     extends State<ClinicPagePublisherSection> {
   late final _publisher =
       widget.publisher ?? ClinicPagePublisher(widget.clinicId);
-  late final _live = (widget.repository ?? PublicClinicRepository()).forClinic(
-    widget.clinicId,
-  );
+  // An unpublished page may not be read, which ends the stream, so listen
+  // again after every publish or unpublish.
+  late Stream<PublicClinic?> _live = _listen();
+  Stream<PublicClinic?> _listen() =>
+      (widget.repository ?? PublicClinicRepository()).forClinic(
+        widget.clinicId,
+      );
   late final _code = TextEditingController(
     text: widget.defaultCode.toLowerCase().replaceAll(
       RegExp(r'[^a-z0-9-]'),
@@ -154,6 +160,7 @@ class _ClinicPagePublisherSectionState
       _busy = false;
       _problems = outcome.problems;
       _status = outcome.status;
+      if (action != 'preview') _live = _listen();
     });
   }
 
@@ -309,7 +316,7 @@ class _ClinicPagePublisherSectionState
                 child: Column(
                   children: [
                     Text(
-                      live?.name ?? widget.defaultCode,
+                      live?.name ?? widget.clinicName ?? widget.defaultCode,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.ink,

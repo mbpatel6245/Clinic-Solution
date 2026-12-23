@@ -850,10 +850,7 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClinicalPatientBanner(
-                        patient: widget.patient,
-                        encounter: _encounter,
-                      ),
+                      ClinicalPatientBanner(patient: widget.patient),
                       const SizedBox(height: 20),
                       ClinicalEditorColumns(
                         sidebar: sidebar,

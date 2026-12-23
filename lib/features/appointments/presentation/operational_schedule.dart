@@ -15,10 +15,12 @@ import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
+import '../../front_desk/presentation/complete_booking_dialog.dart';
 import '../../patients/presentation/patient_picker.dart';
 import '../data/operational_repository.dart';
 import 'operational_week.dart';
 import '../../../core/design/app_theme.dart';
+import '../../../l10n/ui_text.dart';
 import 'durable_booking_workspace.dart';
 import '../application/booking_sync.dart';
 import '../../patients/data/registration_draft_store.dart';
@@ -37,8 +39,12 @@ class OperationalSchedule extends StatefulWidget {
     super.key,
     required this.clinic,
     this.initialPatient,
+    this.onComplete,
   });
   final ClinicProfile clinic;
+
+  /// Links an online request to a patient record and a doctor.
+  final ValueChanged<AppointmentModel>? onComplete;
 
   /// Already chosen on the patient's page, so nobody has to look twice.
   final PatientModel? initialPatient;
@@ -92,6 +98,7 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
       patients: patients,
       ownDoctorId: own ? ClinicAuth.instance.currentUser?.uid : null,
       initialPatient: widget.initialPatient,
+      onComplete: widget.onComplete,
     );
   }
 }
@@ -105,6 +112,7 @@ class OperationalScheduleView extends StatefulWidget {
     this.ownDoctorId,
     this.sync,
     this.initialPatient,
+    this.onComplete,
     this.onWorkOffline,
   });
   final ClinicProfile clinic;
@@ -113,6 +121,7 @@ class OperationalScheduleView extends StatefulWidget {
   final String? ownDoctorId;
   final BookingSync? sync;
   final PatientModel? initialPatient;
+  final ValueChanged<AppointmentModel>? onComplete;
 
   /// Opens the optional offline booking list for places without internet.
   final VoidCallback? onWorkOffline;
@@ -571,9 +580,16 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                               subtitle: Text(
                                 '${DateFormat.jm(Localizations.localeOf(context).toString()).format(ClinicSchedule.local(widget.clinic, a.scheduledAt))} · ${a.durationMinutes} ${l('minutes')}\n${RevampLabels.of(context).appointmentStatus(a.status)}',
                               ),
-                              trailing: a.practitionerId.isEmpty
+                              trailing: !bookingIncomplete(a)
+                                  ? null
+                                  : widget.onComplete == null
                                   ? Text(l('unassigned'))
-                                  : null,
+                                  : OutlinedButton(
+                                      onPressed: () => widget.onComplete!(a),
+                                      child: Text(
+                                        context.tr('desk', 'completeTitle'),
+                                      ),
+                                    ),
                             ),
                         ],
                       ),

@@ -34,6 +34,7 @@ import '../../../services/session_controller.dart';
 import 'appointment/tab_appointments.dart';
 import 'dashboard/clinic_overview.dart';
 import 'new_prescription/prescription_patient_chooser.dart';
+import 'new_prescription/prescription_history.dart';
 import 'new_prescription/tab_new_prescription.dart';
 import 'prescription_list/tab_prescription_list.dart';
 import 'stock_inward/tab_stock_inward_screen.dart';
@@ -68,6 +69,9 @@ class _HomeScreenState extends State<HomeScreen> {
   PrescriptionTemplate? _prescriptionTemplate;
   String _queueAppointmentId = '';
   int _prescriptionFormVersion = 0;
+
+  /// Counts taps on Book from the patient's home, so the form opens at once.
+  int _bookRequests = 0;
   String? _lastClinicId;
   final _secureData = SecureDataViewModel();
   late final _console = OwnerConsole();
@@ -275,17 +279,23 @@ class _HomeScreenState extends State<HomeScreen> {
               : session.role == AppRole.patient
               ? PatientPortalScreen(
                   onBook: session.can(AppFeature.appointments)
-                      ? () => _selectFeature(
-                          destinations,
-                          AppFeature.appointments,
-                        )
+                      ? () {
+                          _bookRequests++;
+                          _selectFeature(destinations, AppFeature.appointments);
+                        }
                       : null,
                 )
               : PracticeDashboard(
                   onAddPatient: addPatient,
                   onOpen: (feature) => _selectFeature(destinations, feature),
-                  onStartConsultation: (appointment) {
-                    final patient = appointment.patient;
+                  onStartConsultation: (appointment) async {
+                    final clinicId = session.activeClinicId;
+                    final patient =
+                        appointment.patient ??
+                        await context.read<FirebaseFireStore>().getPatient(
+                          appointment.patientId,
+                        );
+                    if (!mounted || session.activeClinicId != clinicId) return;
                     if (patient == null) {
                       _selectFeature(destinations, AppFeature.reception);
                       return;
@@ -371,22 +381,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     _prescriptionFormVersion++;
                   }),
                 )
-              : TabNewPrescription(
+              : PrescriptionHistory(
                   key: ValueKey(_prescriptionFormVersion),
-                  sourceClinicId: session.activeClinicId,
-                  initialPatient: _prescriptionPatient,
-                  initialPrescription: _prescriptionToEdit,
-                  initialTemplate: _prescriptionTemplate,
-                  queueAppointmentId: _queueAppointmentId,
-                  practitionerName: session.displayName,
-                  onSaved: () {
-                    _prescriptionPatient = null;
-                    _prescriptionToEdit = null;
-                    _prescriptionTemplate = null;
-                    _queueAppointmentId = '';
-                    _prescriptionFormVersion++;
-                    _selectFeature(destinations, AppFeature.prescriptionList);
-                  },
+                  patientId:
+                      _prescriptionToEdit?.patient.id ??
+                      _prescriptionPatient?.id ??
+                      '',
+                  builder: (context, history) => TabNewPrescription(
+                    history: history,
+                    sourceClinicId: session.activeClinicId,
+                    initialPatient: _prescriptionPatient,
+                    initialPrescription: _prescriptionToEdit,
+                    initialTemplate: _prescriptionTemplate,
+                    queueAppointmentId: _queueAppointmentId,
+                    practitionerName: session.displayName,
+                    onSaved: () {
+                      _prescriptionPatient = null;
+                      _prescriptionToEdit = null;
+                      _prescriptionTemplate = null;
+                      _queueAppointmentId = '';
+                      _prescriptionFormVersion++;
+                      _selectFeature(destinations, AppFeature.prescriptionList);
+                    },
+                  ),
                 ),
         ),
       if (session.can(AppFeature.prescriptionList))
@@ -411,6 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
           page: TabAppointments(
             key: ValueKey(_bookingPatient?.id),
             patientOnly: session.role == AppRole.patient,
+            bookRequests: _bookRequests,
             onOpenMessages: session.can(AppFeature.patientMessages)
                 ? () => _selectFeature(destinations, AppFeature.patientMessages)
                 : null,
@@ -426,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.patientRecords))
         _WorkspaceDestination(
           feature: AppFeature.patientRecords,
-          label: context.tr('portal', 'recordsTitle'),
+          label: context.tr('portal', 'navRecords'),
           icon: Icons.description_outlined,
           selectedIcon: Icons.description,
           page: PatientRecordsPage(
@@ -437,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.patientBilling))
         _WorkspaceDestination(
           feature: AppFeature.patientBilling,
-          label: context.tr('portal', 'billingTitle'),
+          label: context.tr('portal', 'navBills'),
           icon: Icons.receipt_long_outlined,
           selectedIcon: Icons.receipt_long,
           page: const PatientBillingPage(),
@@ -453,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.patientProfile))
         _WorkspaceDestination(
           feature: AppFeature.patientProfile,
-          label: context.tr('portal', 'profileTitle'),
+          label: context.tr('portal', 'navProfile'),
           icon: Icons.person_outline,
           selectedIcon: Icons.person,
           page: const PatientProfilePage(),

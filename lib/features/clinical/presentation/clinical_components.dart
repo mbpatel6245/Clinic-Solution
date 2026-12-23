@@ -102,18 +102,16 @@ class ClinicalCard extends StatelessWidget {
   );
 }
 
-/// Figma consultation banner: initials, identity, encounter, practitioner
+/// Figma consultation banner: initials, identity, practitioner
 /// and the visit status.
 class ClinicalPatientBanner extends StatelessWidget {
   const ClinicalPatientBanner({
     super.key,
     required this.patient,
-    this.encounter,
     this.practitioner = '',
     this.status,
   });
   final PatientModel patient;
-  final String? encounter;
   final String practitioner;
   final String? status;
   @override
@@ -204,7 +202,7 @@ class ClinicalPatientBanner extends StatelessWidget {
                         if (patient.age != null)
                           '${patient.age} ${l.text(patient.ageUnit)}',
                         if (patient.gender.isNotEmpty) l.text(patient.gender),
-                        patient.id,
+                        patient.phone,
                       ].where((s) => s.isNotEmpty).join(' · '),
                       style: const TextStyle(
                         color: AppColors.inkMuted,
@@ -216,7 +214,6 @@ class ClinicalPatientBanner extends StatelessWidget {
               ),
             ],
           ),
-          if (encounter?.isNotEmpty == true) detail(c('encounter'), encounter!),
           if (practitioner.isNotEmpty) detail(c('practitioner'), practitioner),
           if (status != null) AppStatusPill(status!, tone: AppStatusTone.info),
         ],
