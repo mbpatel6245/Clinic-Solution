@@ -79,7 +79,7 @@ class ClinicalCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: AppFontSize.title,
                     fontWeight: FontWeight.w600,
                     color: AppColors.ink,
                   ),
@@ -137,7 +137,7 @@ class ClinicalPatientBanner extends StatelessWidget {
           label.toUpperCase(),
           style: const TextStyle(
             color: AppColors.inkMuted,
-            fontSize: 9,
+            fontSize: AppFontSize.micro,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.3,
           ),
@@ -147,7 +147,7 @@ class ClinicalPatientBanner extends StatelessWidget {
           value,
           style: const TextStyle(
             color: AppColors.ink,
-            fontSize: 12,
+            fontSize: AppFontSize.label,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -180,7 +180,7 @@ class ClinicalPatientBanner extends StatelessWidget {
                   initials.isEmpty ? '?' : initials,
                   style: const TextStyle(
                     color: AppColors.primary,
-                    fontSize: 17,
+                    fontSize: AppFontSize.title,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -194,7 +194,7 @@ class ClinicalPatientBanner extends StatelessWidget {
                       patient.fullName,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontSize: 19,
+                        fontSize: AppFontSize.titleLarge,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -208,7 +208,7 @@ class ClinicalPatientBanner extends StatelessWidget {
                       ].where((s) => s.isNotEmpty).join(' · '),
                       style: const TextStyle(
                         color: AppColors.inkMuted,
-                        fontSize: 11,
+                        fontSize: AppFontSize.caption,
                       ),
                     ),
                   ],
@@ -229,7 +229,7 @@ class ClinicalPatientBanner extends StatelessWidget {
 class ClinicalAllergyBanner extends StatelessWidget {
   const ClinicalAllergyBanner({super.key, required this.allergies});
   final List<String> allergies;
-  static const _ink = Color(0xFFA45443);
+  static const _ink = AppColors.allergy;
   @override
   Widget build(BuildContext context) {
     final l = ClinicalLabels.of(context);
@@ -242,10 +242,10 @@ class ClinicalAllergyBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: known ? const Color(0xFFFAEEE8) : AppColors.infoSoft,
+        color: known ? AppColors.allergySoft : AppColors.infoSoft,
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: known ? const Color(0xFFEEDDD5) : AppColors.softLine,
+          color: known ? AppColors.allergyLine : AppColors.softLine,
         ),
       ),
       child: Row(
@@ -267,7 +267,7 @@ class ClinicalAllergyBanner extends StatelessWidget {
                       : l('unknownAllergies'),
                   style: TextStyle(
                     color: known ? _ink : AppColors.info,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -277,7 +277,7 @@ class ClinicalAllergyBanner extends StatelessWidget {
                     c('reviewBeforePrescribing'),
                     style: const TextStyle(
                       color: AppColors.inkMuted,
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                     ),
                   ),
                 ],

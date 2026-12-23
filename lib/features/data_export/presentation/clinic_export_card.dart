@@ -118,7 +118,10 @@ class _ClinicExportCardState extends State<ClinicExportCard> {
                   ? t('starting')
                   : '${t('fetched')}: ${_progress!.records}'
                         '${_progress!.collection.isEmpty ? '' : ' · ${_progress!.collection}'}',
-              style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+              style: const TextStyle(
+                color: AppColors.inkMuted,
+                fontSize: AppFontSize.label,
+              ),
             ),
           ],
           if (_done != null) ...[

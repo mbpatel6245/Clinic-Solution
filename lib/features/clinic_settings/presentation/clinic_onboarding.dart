@@ -305,7 +305,7 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
               height: 4,
               decoration: BoxDecoration(
                 color: i <= _step ? AppColors.primary : AppColors.line,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
             ),
           ),
@@ -375,7 +375,10 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
                       : AppColors.primary,
                   child: i < _step
                       ? const Icon(Icons.check, size: 14)
-                      : Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                      : Text(
+                          '${i + 1}',
+                          style: const TextStyle(fontSize: AppFontSize.label),
+                        ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(

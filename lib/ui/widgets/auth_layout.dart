@@ -73,7 +73,7 @@ class _Brand extends StatelessWidget {
             Text(
               ClinicBrand.name,
               style: TextStyle(
-                fontSize: 24,
+                fontSize: AppFontSize.subheading,
                 height: 1.1,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.8,
@@ -98,7 +98,7 @@ class _WelcomePanel extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: AppColors.navigation,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,7 +110,7 @@ class _WelcomePanel extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFDDF0F1), Color(0xFFC9E6E8)],
+              colors: [AppColors.soft, AppColors.softLine],
             ),
           ),
           child: const Column(
@@ -118,7 +118,10 @@ class _WelcomePanel extends StatelessWidget {
             children: [
               ClinicLogo(size: 96),
               SizedBox(height: 12),
-              OrbytezaByline(fontSize: 14, prefixKey: 'productOf'),
+              OrbytezaByline(
+                fontSize: AppFontSize.bodyLarge,
+                prefixKey: 'productOf',
+              ),
             ],
           ),
         ),
@@ -136,7 +139,7 @@ class _WelcomePanel extends StatelessWidget {
                 'A familiar place for\nyour next step.',
                 style: TextStyle(
                   color: AppColors.ink,
-                  fontSize: 36,
+                  fontSize: AppFontSize.display,
                   height: 1.3,
                   fontWeight: FontWeight.w600,
                 ),
@@ -147,7 +150,7 @@ class _WelcomePanel extends StatelessWidget {
                 'Sign in to the workspace that\u2019s right for you.',
                 style: TextStyle(
                   color: AppColors.inkMuted,
-                  fontSize: 15,
+                  fontSize: AppFontSize.title,
                   height: 1.6,
                 ),
               ),
@@ -163,7 +166,10 @@ class _WelcomePanel extends StatelessWidget {
                   Flexible(
                     child: Text(
                       'Designed for thoughtful handling of health information',
-                      style: TextStyle(color: AppColors.primary, fontSize: 11),
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: AppFontSize.caption,
+                      ),
                     ),
                   ),
                 ],
@@ -211,7 +217,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
     autocorrect:
         !widget.isPassword && widget.keyboardType != TextInputType.emailAddress,
     enableSuggestions: !widget.isPassword,
-    style: const TextStyle(fontSize: 16, color: authInk),
+    style: const TextStyle(fontSize: AppFontSize.title, color: authInk),
     decoration: InputDecoration(
       labelText: widget.labelText,
       hintText: widget.hintText.isEmpty ? null : widget.hintText,
@@ -241,16 +247,16 @@ class AuthButton extends StatelessWidget {
     width: double.infinity,
     child: FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: authTeal,
-        foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       onPressed: onPressed,
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: AppFontSize.title,
+        ),
       ),
     ),
   );

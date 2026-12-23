@@ -132,7 +132,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
           text,
           style: const TextStyle(
             color: AppColors.ink,
-            fontSize: 15,
+            fontSize: AppFontSize.title,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -936,7 +936,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                             _booking ? s.bookAppointment : l.text('addPatient'),
                             style: const TextStyle(
                               color: AppColors.ink,
-                              fontSize: 24,
+                              fontSize: AppFontSize.subheading,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

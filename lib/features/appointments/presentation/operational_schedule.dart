@@ -646,7 +646,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                       Text(
                         l('bookingHint'),
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.label,
                           color: UviloTheme.muted,
                         ),
                       ),

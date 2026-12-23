@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import '../../../shared/presentation/guarded_dialog_content.dart';
 import 'package:intl/intl.dart';
 import '../../../data/datasources/clinical_models.dart';
@@ -52,7 +53,7 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                       Text(
                         l('review'),
                         style: const TextStyle(
-                          fontSize: 26,
+                          fontSize: AppFontSize.headline,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

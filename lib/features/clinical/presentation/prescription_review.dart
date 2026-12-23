@@ -44,13 +44,13 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
         : DateFormat('d MMM y', locale).format(value);
     const label = TextStyle(
       color: AppColors.inkMuted,
-      fontSize: 9,
+      fontSize: AppFontSize.micro,
       fontWeight: FontWeight.w500,
       letterSpacing: 0.3,
     );
     const value = TextStyle(
       color: AppColors.ink,
-      fontSize: 12,
+      fontSize: AppFontSize.label,
       fontWeight: FontWeight.w500,
       height: 1.4,
     );
@@ -100,7 +100,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                           widget.clinicName,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontSize: 22,
+                        fontSize: AppFontSize.pageCompact,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -114,7 +114,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                           r.clinicalPrintContext['address'].toString(),
                           style: const TextStyle(
                             color: AppColors.inkMuted,
-                            fontSize: 10,
+                            fontSize: AppFontSize.micro,
                           ),
                         ),
                       ),
@@ -125,7 +125,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                     clinician,
                     style: const TextStyle(
                       color: AppColors.ink,
-                      fontSize: 13,
+                      fontSize: AppFontSize.body,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -196,7 +196,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                       clinician,
                       style: const TextStyle(
                         color: AppColors.primary,
-                        fontSize: 14,
+                        fontSize: AppFontSize.bodyLarge,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -204,7 +204,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                     widget.signed ? x('signedOff') : x('awaitingSignoff'),
                     style: const TextStyle(
                       color: AppColors.inkMuted,
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                     ),
                   ),
                 ],
@@ -248,7 +248,10 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 visualDensity: VisualDensity.compact,
                 title: Text(
                   l(['identity', 'medication', 'plan', 'signAck'][i]),
-                  style: const TextStyle(color: AppColors.ink, fontSize: 12),
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: AppFontSize.label,
+                  ),
                 ),
                 value: _checked.contains(i),
                 onChanged: (value) => setState(() {
@@ -262,7 +265,10 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           const SizedBox(height: 12),
           Text(
             l(widget.signing || widget.signed ? 'signHint' : 'saveHint'),
-            style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.caption,
+            ),
           ),
           const SizedBox(height: 20),
           if (widget.notice != null) widget.notice!,
@@ -358,11 +364,17 @@ class _MedicineTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      const head = TextStyle(color: AppColors.inkMuted, fontSize: 9);
-      const cell = TextStyle(color: AppColors.inkMuted, fontSize: 11);
+      const head = TextStyle(
+        color: AppColors.inkMuted,
+        fontSize: AppFontSize.micro,
+      );
+      const cell = TextStyle(
+        color: AppColors.inkMuted,
+        fontSize: AppFontSize.caption,
+      );
       const name = TextStyle(
         color: AppColors.ink,
-        fontSize: 12,
+        fontSize: AppFontSize.label,
         fontWeight: FontWeight.w500,
       );
       if (box.maxWidth < 560) {
@@ -410,7 +422,7 @@ class _MedicineTable extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.canvas,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(AppRadius.xs),
             ),
             child: line([
               Text(headings.$1.toUpperCase(), style: head),

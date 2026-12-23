@@ -664,7 +664,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
                   ? _t('needsReview')
                   : _t('compareSource'),
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.label,
                 color: row.uncertain && !row.reviewed
                     ? AppColors.warning
                     : AppColors.inkMuted,
@@ -674,7 +674,10 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
           if (row.included && !row.valid)
             Text(
               _t('invalidRow'),
-              style: const TextStyle(fontSize: 12, color: AppColors.danger),
+              style: const TextStyle(
+                fontSize: AppFontSize.label,
+                color: AppColors.danger,
+              ),
             ),
         ],
       ),
@@ -748,7 +751,7 @@ class _Steps extends StatelessWidget {
           Text(
             i < current ? '✓ $label' : '${i + 1}  $label',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppFontSize.body,
               fontWeight: i == current ? FontWeight.w600 : FontWeight.w400,
               color: i == current ? AppColors.primary : AppColors.inkMuted,
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/design/app_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/design/app_typography.dart';
 import '../../core/design/clinic_brand.dart';
@@ -48,13 +49,13 @@ class UviloIdentity extends StatelessWidget {
             const Text(
               'Uvilo',
               style: TextStyle(
-                fontSize: 24,
+                fontSize: AppFontSize.subheading,
                 height: 1.1,
                 fontWeight: FontWeight.w600,
                 color: UviloTheme.ink,
               ),
             ),
-            if (showCompany) const OrbytezaByline(fontSize: 10.5),
+            if (showCompany) const OrbytezaByline(fontSize: AppFontSize.micro),
           ],
         ),
       ),
@@ -162,7 +163,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                         ? BoxDecoration(
                             color: UviloTheme.canvas,
                             border: Border.all(color: UviloTheme.border),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           )
                         : null,
                     child: Text(
@@ -171,7 +172,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: figmaNavigation
                           ? const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSize.label,
                               fontWeight: FontWeight.w600,
                             )
                           : null,
@@ -184,7 +185,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                   child: Text(
                     workspaceLabel.toUpperCase(),
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                       color: UviloTheme.muted,
                     ),
                   ),
@@ -209,7 +210,9 @@ class AdaptiveWorkspace extends StatelessWidget {
                                     fontFamily: 'Inter',
                                     // Indian scripts aren't in Inter.
                                     fontFamilyFallback: AppTypography.fallback,
-                                    fontSize: close ? 14 : 12,
+                                    fontSize: close
+                                        ? AppFontSize.bodyLarge
+                                        : AppFontSize.label,
                                     fontWeight: FontWeight.w500,
                                     color: destination.id == selectedId
                                         ? Colors.white
@@ -219,7 +222,9 @@ class AdaptiveWorkspace extends StatelessWidget {
                             tileColor: figmaNavigation ? Colors.white : null,
                             shape: figmaNavigation || close
                                 ? RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.sm,
+                                    ),
                                     side: figmaNavigation
                                         ? BorderSide(
                                             color: destination.id == selectedId
@@ -261,7 +266,7 @@ class AdaptiveWorkspace extends StatelessWidget {
           ),
         );
         final navigationColor = figmaNavigation
-            ? const Color(0xFFEAF7F8)
+            ? AppColors.navigation
             : Colors.white;
         return Scaffold(
           drawer: compact
@@ -401,7 +406,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                             NavigationDestinationLabelBehavior.alwaysShow,
                         labelTextStyle: WidgetStateProperty.resolveWith(
                           (states) => TextStyle(
-                            fontSize: 11,
+                            fontSize: AppFontSize.caption,
                             overflow: TextOverflow.ellipsis,
                             fontWeight: states.contains(WidgetState.selected)
                                 ? FontWeight.w600
@@ -488,14 +493,14 @@ class _WorkspaceRail extends StatelessWidget {
             // From the theme so the rail keeps the locale's font family.
             selectedLabelTextStyle: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(
-                  fontSize: 11,
+                  fontSize: AppFontSize.caption,
                   height: 1.3,
                   fontWeight: FontWeight.w600,
                   color: UviloTheme.primary,
                 ),
             unselectedLabelTextStyle: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(
-                  fontSize: 11,
+                  fontSize: AppFontSize.caption,
                   height: 1.3,
                   fontWeight: FontWeight.w500,
                   color: UviloTheme.ink,

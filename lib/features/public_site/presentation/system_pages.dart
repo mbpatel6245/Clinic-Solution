@@ -123,7 +123,7 @@ class PublicShell extends StatelessWidget {
                                 child: Text(label),
                               ),
                             const OrbytezaByline(
-                              fontSize: 12,
+                              fontSize: AppFontSize.label,
                               prefixKey: 'uviloBy',
                             ),
                           ],
@@ -191,7 +191,7 @@ class NotFoundScreen extends StatelessWidget {
         Text(
           '404',
           style: text.displayLarge?.copyWith(
-            fontSize: 112,
+            fontSize: AppFontSize.display * 3,
             color: AppColors.primary,
             fontWeight: FontWeight.w500,
           ),

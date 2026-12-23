@@ -93,7 +93,7 @@ class _PracticeQueuePanelState extends State<PracticeQueuePanel> {
                               l.text(_recent ? 'noActivity' : 'noQueue'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: AppFontSize.label,
                                 color: AppColors.inkMuted,
                               ),
                             ),

@@ -75,7 +75,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                     maxLines: compact ? 3 : null,
                     overflow: compact ? TextOverflow.ellipsis : null,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                       color: UviloTheme.muted,
                     ),
                   ),
@@ -83,7 +83,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                   Text(
                     value,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: AppFontSize.bodyLarge,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -147,7 +147,10 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
             const SizedBox(height: 8),
             Text(
               l('directoryHint'),
-              style: const TextStyle(color: UviloTheme.muted, fontSize: 13),
+              style: const TextStyle(
+                color: UviloTheme.muted,
+                fontSize: AppFontSize.body,
+              ),
             ),
             SizedBox(height: compact ? 16 : 24),
             LayoutBuilder(
@@ -187,7 +190,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                       Text(
                         l('directory'),
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: AppFontSize.title,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -283,7 +286,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                     child: Text(
                                       l(title).toUpperCase(),
                                       style: const TextStyle(
-                                        fontSize: 10,
+                                        fontSize: AppFontSize.micro,
                                         color: UviloTheme.muted,
                                       ),
                                     ),
@@ -306,7 +309,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                         Text(
                                           p.id,
                                           style: const TextStyle(
-                                            fontSize: 10,
+                                            fontSize: AppFontSize.micro,
                                             color: UviloTheme.muted,
                                           ),
                                         ),
@@ -321,14 +324,18 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                           '${p.ageInYearsAt(now)!.floor()} ${l('years')}',
                                         p.gender,
                                       ].where((v) => v.isNotEmpty).join(' · '),
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.label,
+                                      ),
                                     ),
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.all(12),
                                     child: Text(
                                       p.phone.isEmpty ? '—' : p.phone,
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.label,
+                                      ),
                                     ),
                                   ),
                                   Padding(
@@ -341,7 +348,9 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                                 context,
                                               ).toString(),
                                             ).format(p.createdAt!),
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.label,
+                                      ),
                                     ),
                                   ),
                                   Padding(
@@ -352,7 +361,9 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                           : DateFormat.MMMd().add_jm().format(
                                               next(p)!.scheduledAt,
                                             ),
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.label,
+                                      ),
                                     ),
                                   ),
                                   Padding(
@@ -379,7 +390,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                                               .textTheme
                                               .labelSmall
                                               ?.copyWith(
-                                                fontSize: 10,
+                                                fontSize: AppFontSize.micro,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                         ),
@@ -402,7 +413,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                       Text(
                         '${l('showing')} ${page.total == 0 ? 0 : page.page * 8 + 1}–${page.page * 8 + page.items.length} / ${page.total}',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.label,
                           color: UviloTheme.muted,
                         ),
                       ),
@@ -436,7 +447,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: UviloTheme.soft,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,7 +458,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                     child: Text(
                       l('privacy'),
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.label,
                         color: UviloTheme.muted,
                       ),
                     ),

@@ -306,7 +306,7 @@ class _OwnerAiCreditsSectionState extends State<OwnerAiCreditsSection> {
                   t('ownerFootnote'),
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                   ),
                 ),
               ],

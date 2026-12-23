@@ -1,7 +1,7 @@
 import '../../../l10n/ui_text.dart';
 import 'package:clinic_solution/core/utils/validator.dart';
-import 'package:clinic_solution/ui/widgets/common_text.dart';
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -10,7 +10,8 @@ import '../../../core/constants/locale_key.dart';
 import '../../../core/utils/locale_provider.dart';
 import '../../../l10n/app_languages.dart';
 import '../../../services/local/secure_data_viewmodel.dart';
-import '../../themes/text_styles.dart';
+import '../../../core/design/app_typography.dart';
+import '../../widgets/app_design.dart';
 import '../../widgets/auth_layout.dart';
 import 'login_viewmodel.dart';
 import '../../../features/account/presentation/privacy_screen.dart';
@@ -54,28 +55,18 @@ class LoginScreen extends StatelessWidget {
                           'WELCOME BACK',
                           style: TextStyle(
                             color: authTeal,
-                            fontSize: 12,
+                            fontSize: AppFontSize.label,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 2,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        CommonText(
-                          text: RevampLabels.of(
+                        AppPageHeading(
+                          title: RevampLabels.of(
                             context,
                           ).text(staffPortal ? 'staffLogin' : 'clinicLogin'),
-                          style: AppTextStyles.getBoldTextStyle(
-                            localeProvider.locale,
-                          ).copyWith(fontSize: 32),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          RevampLabels.of(context).text(
+                          introduction: RevampLabels.of(context).text(
                             staffPortal ? 'staffLoginHint' : 'clinicLoginHint',
-                          ),
-                          style: TextStyle(
-                            color: Color(0xFF627C80),
-                            height: 1.5,
                           ),
                         ),
                         const SizedBox(height: 30),
@@ -171,7 +162,7 @@ class LoginScreen extends StatelessWidget {
                           ),
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Divider(color: Color(0xFFE3ECEB)),
+                          child: Divider(),
                         ),
                         OutlinedButton.icon(
                           onPressed: () {
@@ -212,16 +203,25 @@ class LoginScreen extends StatelessWidget {
         children: [
           for (final language in AppLanguages.all)
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => localeProvider.setLocale(Locale(language.code)),
               child: Semantics(
                 button: true,
                 selected: localeProvider.locale.languageCode == language.code,
                 label: language.englishName,
-                child: CommonText(
-                  text: language.nativeName,
-                  style: AppTextStyles.getRegularTextStyle(
-                    Locale(language.code),
-                  ).copyWith(decoration: TextDecoration.underline),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  child: Text(
+                    language.nativeName,
+                    style:
+                        AppTypography.style(
+                          Locale(language.code),
+                          fontSize: AppFontSize.title,
+                        ).copyWith(
+                          color: AppColors.ink,
+                          decoration: TextDecoration.underline,
+                        ),
+                  ),
                 ),
               ),
             ),

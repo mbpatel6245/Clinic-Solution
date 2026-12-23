@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:intl/intl.dart';
 import '../../../core/auth/app_role.dart';
 import '../../../core/design/uvilo_theme.dart';
@@ -106,7 +107,7 @@ class FrontDeskOverview extends StatelessWidget {
                           child: Text(
                             '${deskTime(context, clinic, a.arrivalAt!)} · ${a.patientName} · ${l.text('live')}',
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSize.label,
                               color: UviloTheme.muted,
                             ),
                           ),
@@ -143,7 +144,7 @@ class FrontDeskOverview extends StatelessWidget {
                   Text(
                     a.practitionerName,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.label,
                       color: UviloTheme.muted,
                     ),
                   ),
@@ -152,7 +153,7 @@ class FrontDeskOverview extends StatelessWidget {
                         ? d('notRecorded')
                         : deskTime(context, clinic, a.arrivalAt!),
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.label,
                       color: UviloTheme.muted,
                     ),
                   ),
@@ -255,7 +256,10 @@ class FrontDeskOverview extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               d('footer'),
-              style: const TextStyle(fontSize: 10, color: UviloTheme.muted),
+              style: const TextStyle(
+                fontSize: AppFontSize.micro,
+                color: UviloTheme.muted,
+              ),
             ),
           ],
         ),
