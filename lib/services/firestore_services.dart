@@ -1397,6 +1397,13 @@ class FirebaseFireStore with ChangeNotifier {
     return document.id;
   }
 
+  /// Reasons an invitation is refused, as catalog keys in `team.*`.
+  static const alreadyMember = 'alreadyMember';
+  static const alreadyInvited = 'alreadyInvited';
+
+  /// The clinic name is used by another clinic (catalog key in `admin.*`).
+  static const clinicNameTaken = 'clinicNameTaken';
+
   Future<void> inviteTeamMember(
     String email,
     AppRole role, {
@@ -1409,16 +1416,21 @@ class FirebaseFireStore with ChangeNotifier {
     final normalizedEmail = email.trim().toLowerCase();
     final selectedRoles = (roles ?? [role]).toSet().toList()
       ..sort((a, b) => a.index.compareTo(b.index));
-    final existingUsers = await _db
+    // Clinic admins may only list their own clinic's people, so look for the
+    // address there instead of across every account.
+    final members = await _db
         .collection(pathUser)
-        .where('email_normalized', isEqualTo: normalizedEmail)
-        .limit(1)
+        .where('clinic_ids', arrayContains: targetClinicId)
         .get();
-    if (existingUsers.docs.isNotEmpty &&
-        (existingUsers.docs.first.data()['clinic_ids'] as Iterable? ?? const [])
-            .map((value) => value.toString())
-            .contains(targetClinicId)) {
-      throw StateError('This member already belongs to the selected clinic.');
+    if (members.docs.any(
+      (doc) =>
+          (doc.data()['email_normalized'] ?? doc.data()['email'])
+              ?.toString()
+              .trim()
+              .toLowerCase() ==
+          normalizedEmail,
+    )) {
+      throw StateError(alreadyMember);
     }
     final document = _db
         .collection('clinics')
@@ -1430,7 +1442,7 @@ class FirebaseFireStore with ChangeNotifier {
     final existingInvitation = await document.get();
     if (existingInvitation.exists &&
         existingInvitation.data()?['status'] == 'pending') {
-      throw StateError('A pending invitation already exists for this clinic.');
+      throw StateError(alreadyInvited);
     }
     await _queueWrite(
       document.set({
@@ -1468,7 +1480,7 @@ class FirebaseFireStore with ChangeNotifier {
                       normalized,
             ));
     if (duplicate) {
-      throw StateError('A clinic with this name already exists.');
+      throw StateError(clinicNameTaken);
     }
   }
 
@@ -1479,14 +1491,23 @@ class FirebaseFireStore with ChangeNotifier {
         .get(const GetOptions(source: Source.server));
     final previouslyShared =
         previous.data()?['share_prescriptions_with_patients'] == true;
-    await _ensureUniqueClinicName(clinic.name, excludeClinicId: clinic.id);
+    final owner = await _isPlatformOwner();
+    // Only the owner may search every clinic. A clinic admin's new name is
+    // checked against its reserved name when the clinic is saved.
+    if (owner) {
+      await _ensureUniqueClinicName(clinic.name, excludeClinicId: clinic.id);
+    }
     // Clean up an interrupted withdrawal before enabling sharing again. The
     // rules only permit this administrative cleanup while sharing is disabled.
     if (clinic.shareClinicalArtifactsWithPatients &&
         previous.data()?['share_clinical_artifacts_with_patients'] != true) {
       await _withdrawArtifactCopies(clinic.id);
     }
-    await _saveClinicWithUniqueName(clinic);
+    if (owner) {
+      await _saveClinicWithUniqueName(clinic);
+    } else {
+      await _saveOwnClinic(clinic, previous.data() ?? const {});
+    }
     if (previouslyShared && !clinic.sharePrescriptionsWithPatients) {
       await _revokePatientPrescriptionSharing(clinic.id);
     }
@@ -1547,6 +1568,57 @@ class FirebaseFireStore with ChangeNotifier {
       .encode(utf8.encode(name.trim().toLowerCase()))
       .replaceAll('=', '');
 
+  Future<bool> _isPlatformOwner() async {
+    final uid = ClinicAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    final profile = await _db.collection(pathUser).doc(uid).get();
+    return AppRole.fromValue(profile.data()?['role']?.toString()) ==
+        AppRole.platformOwner;
+  }
+
+  /// Saves the clinic as one of its administrators, who may change only the
+  /// profile, hours and sharing (see `match /clinics` in firestore.rules).
+  Future<void> _saveOwnClinic(
+    ClinicProfile clinic,
+    Map<String, dynamic> previous,
+  ) async {
+    final reference = _db.collection('clinics').doc(clinic.id);
+    final data = clinic.toMap()
+      ..remove('enabled_modules')
+      ..remove('active');
+    final oldName = previous['name']?.toString().trim() ?? '';
+    if (oldName == clinic.name.trim()) {
+      data
+        ..remove('name')
+        ..remove('name_normalized');
+      await _queueWrite(reference.update(data));
+      return;
+    }
+    final keys = _db.collection('clinic_name_keys');
+    final newKey = keys.doc(_clinicNameKey(clinic.name));
+    final oldKey = oldName.isEmpty ? null : keys.doc(_clinicNameKey(oldName));
+    await _db.runTransaction((transaction) async {
+      final taken = await transaction.get(newKey);
+      final previousKey = oldKey == null || oldKey.id == newKey.id
+          ? null
+          : await transaction.get(oldKey);
+      if (taken.exists && taken.data()?['clinic_id'] != clinic.id) {
+        throw StateError(clinicNameTaken);
+      }
+      if (previousKey != null &&
+          previousKey.exists &&
+          previousKey.data()?['clinic_id'] == clinic.id) {
+        transaction.delete(previousKey.reference);
+      }
+      transaction.update(reference, data);
+      transaction.set(newKey, {
+        'clinic_id': clinic.id,
+        'name_normalized': clinic.name.trim().toLowerCase(),
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
   Future<void> _saveClinicWithUniqueName(ClinicProfile clinic) async {
     final clinicReference = _db.collection('clinics').doc(clinic.id);
     final newKey = _clinicNameKey(clinic.name);
@@ -1556,7 +1628,7 @@ class FirebaseFireStore with ChangeNotifier {
       final existingKey = await transaction.get(keyReference);
       if (existingKey.exists &&
           existingKey.data()?['clinic_id']?.toString() != clinic.id) {
-        throw StateError('A clinic with this name already exists.');
+        throw StateError(clinicNameTaken);
       }
       final previousName = existingClinic.data()?['name']?.toString() ?? '';
       final previousKey = previousName.isEmpty
