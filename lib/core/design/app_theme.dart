@@ -19,6 +19,9 @@ abstract final class AppColors {
   static const danger = Color(0xFF9E2A2B);
   static const dangerSoft = Color(0xFFFBECEC);
   static const inverse = Colors.white;
+
+  /// A switch that can't be changed: quieter than a live one, still visible.
+  static const switchLocked = Color(0xFF7F9A9E);
 }
 
 abstract final class AppSpacing {
@@ -163,6 +166,33 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  /// Material draws an "off" switch in the outline colour, and ours is the pale
+  /// panel line, so the switch disappeared on white. Off is a dark outlined
+  /// track, on is solid teal, and a locked switch still shows which one it is.
+  static final _switchTheme = SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? AppColors.inverse
+          : states.contains(WidgetState.disabled)
+          ? AppColors.switchLocked
+          : AppColors.inkMuted,
+    ),
+    trackColor: WidgetStateProperty.resolveWith(
+      (states) => !states.contains(WidgetState.selected)
+          ? AppColors.surface
+          : states.contains(WidgetState.disabled)
+          ? AppColors.switchLocked
+          : AppColors.primary,
+    ),
+    trackOutlineColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? Colors.transparent
+          : states.contains(WidgetState.disabled)
+          ? AppColors.switchLocked
+          : AppColors.inkMuted,
+    ),
+  );
 
   static ThemeData get light {
     final scheme =
@@ -328,6 +358,7 @@ abstract final class AppTheme {
         horizontalMargin: 14,
         columnSpacing: 16,
       ),
+      switchTheme: _switchTheme,
       tabBarTheme: const TabBarThemeData(
         labelColor: AppColors.primary,
         unselectedLabelColor: AppColors.inkMuted,

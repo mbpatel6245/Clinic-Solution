@@ -395,16 +395,19 @@ class _PrescriptionLetterheadFormState
                     maxLines: key == 'footerNote' ? 3 : 1,
                   ),
                 SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: Text(l.text('printDiagnoses')),
                   value: _diagnoses,
                   onChanged: (v) => setState(() => _diagnoses = v),
                 ),
                 SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: Text(l.text('printVitals')),
                   value: _vitals,
                   onChanged: (v) => setState(() => _vitals = v),
                 ),
                 SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: Text(l.text('printPhone')),
                   value: _phone,
                   onChanged: (v) => setState(() => _phone = v),
