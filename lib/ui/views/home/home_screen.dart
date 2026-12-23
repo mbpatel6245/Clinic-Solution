@@ -762,6 +762,15 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedId: selectedFeature.name,
         onSelect: (id) =>
             _selectFeature(destinations, AppFeature.values.byName(id)),
+        phoneBar: [
+          for (final feature in const [
+            AppFeature.dashboard,
+            AppFeature.reception,
+            AppFeature.appointments,
+            AppFeature.patients,
+          ])
+            feature.name,
+        ],
         title: destinations[selectedIndex].label,
         clinicLabel: session.clinicName,
         actions: [

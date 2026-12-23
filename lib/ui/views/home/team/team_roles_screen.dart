@@ -67,6 +67,7 @@ class TeamRolesScreen extends StatelessWidget {
               final members = users
                   .where(
                     (user) =>
+                        isTeamMember(user, clinicNames.keys) &&
                         !waiting.contains(user) &&
                         !(user.status == 'pending' &&
                             pending.any(

@@ -29,3 +29,16 @@ bool invitationAccessIsActive(TeamInvitation invitation, UserModel member) {
 /// the platform owner is not part of any clinic's team.
 bool isStaffRole(AppRole role) =>
     role != AppRole.platformOwner && role != AppRole.patient;
+
+/// Whether [user] works at one of [clinicIds]. Patients who joined a clinic
+/// share the same accounts list, but they are not part of its team.
+bool isTeamMember(UserModel user, Iterable<String> clinicIds) {
+  bool staff(List<String> roles) =>
+      roles.map(AppRole.fromValue).any(isStaffRole);
+  final here = clinicIds.where(user.clinicIds.contains);
+  if (here.isEmpty) return staff([user.role]);
+  return here.any(
+    (id) =>
+        staff(user.clinicRoleLists[id] ?? [user.clinicRoles[id] ?? user.role]),
+  );
+}

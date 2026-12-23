@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
+import '../../../../core/auth/team_directory.dart';
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
 import '../../../../features/clinic_settings/presentation/getting_started.dart';
 import '../../../../features/payments/presentation/new_invoice_dialog.dart';
@@ -97,7 +98,11 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
 
     listen('clinic', service.streamActiveClinic(), (v) => _clinic = v);
     if (session.roles.contains(AppRole.clinicAdmin)) {
-      listen('team', service.streamUsers(), (v) => _team = v.length);
+      listen('team', service.streamUsers(), (v) {
+        _team = v
+            .where((u) => isTeamMember(u, [session.activeClinicId]))
+            .length;
+      });
     }
     if (session.can(AppFeature.patients)) {
       listen('patients', service.streamPatients(), (v) => _patients = v);
