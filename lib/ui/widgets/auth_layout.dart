@@ -208,6 +208,7 @@ class AuthTextField extends StatefulWidget {
     this.validator,
     this.keyboardType = TextInputType.text,
     this.isPassword = false,
+    this.onSubmitted,
   });
   final TextEditingController controller;
   final String labelText;
@@ -216,6 +217,9 @@ class AuthTextField extends StatefulWidget {
   final String? Function(String?)? validator;
   final TextInputType keyboardType;
   final bool isPassword;
+
+  /// Sends the form when Enter is pressed. Without it, Enter moves on.
+  final VoidCallback? onSubmitted;
 
   @override
   State<AuthTextField> createState() => _AuthTextFieldState();
@@ -233,6 +237,12 @@ class _AuthTextFieldState extends State<AuthTextField> {
     autocorrect:
         !widget.isPassword && widget.keyboardType != TextInputType.emailAddress,
     enableSuggestions: !widget.isPassword,
+    textInputAction: widget.onSubmitted == null
+        ? TextInputAction.next
+        : TextInputAction.done,
+    onFieldSubmitted: widget.onSubmitted == null
+        ? null
+        : (_) => widget.onSubmitted!(),
     style: const TextStyle(fontSize: AppFontSize.title, color: authInk),
     decoration: InputDecoration(
       labelText: widget.labelText,

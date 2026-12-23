@@ -40,6 +40,15 @@ class LoginScreen extends StatelessWidget {
         child: Center(
           child: Consumer<LoginViewModel>(
             builder: (context, viewModel, child) {
+              void signIn() {
+                if (viewModel.signingIn || !viewModel.validateForm(_formKey)) {
+                  return;
+                }
+                viewModel.signIn((user) {
+                  if (context.mounted) context.go('/${Constants.navHome}');
+                });
+              }
+
               return Form(
                 key: _formKey,
                 child: SingleChildScrollView(
@@ -72,6 +81,7 @@ class LoginScreen extends StatelessWidget {
                           hintText: "",
                           prefixIcon: Icons.lock,
                           validator: Validator().validatePassword,
+                          onSubmitted: signIn,
                         ),
                         Align(
                           alignment: Alignment.centerRight,
@@ -96,16 +106,7 @@ class LoginScreen extends StatelessWidget {
                           text: viewModel.signingIn
                               ? RevampLabels.of(context).text('signingIn')
                               : AppLocalizations.of(context)!.login,
-                          onPressed: () {
-                            if (viewModel.signingIn) return;
-                            if (viewModel.validateForm(_formKey)) {
-                              //
-                              viewModel.signIn((user) {
-                                if (!context.mounted) return;
-                                context.go('/${Constants.navHome}');
-                              });
-                            }
-                          },
+                          onPressed: signIn,
                         ),
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 20),
