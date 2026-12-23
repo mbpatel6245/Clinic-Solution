@@ -8,7 +8,7 @@ import '../../../ui/widgets/app_design.dart';
 class StartStep {
   const StartStep({required this.key, required this.done, this.onOpen});
 
-  /// Catalog key in "start": the label, and "<key>Hint" for the explanation.
+  /// Catalog key in "start": the label, and "`<key>Hint`" for the explanation.
   final String key;
   final bool done;
   final VoidCallback? onOpen;
