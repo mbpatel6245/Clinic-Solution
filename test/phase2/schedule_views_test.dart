@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:clinic_solution/features/patients/presentation/patient_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
@@ -73,7 +74,7 @@ void main() {
       await tester.ensureVisible(picker);
       await tester.tap(picker);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthetic Patient · patient').last);
+      await tester.tap(find.text('Synthetic Patient').last);
       await tester.pumpAndSettle();
       patients.add(const []);
       await tester.pumpAndSettle();
@@ -115,28 +116,28 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('operational-patient')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthetic Patient · patient').last);
+      await tester.tap(find.text('Synthetic Patient').last);
       await tester.pumpAndSettle();
       final confirm = find.byKey(const ValueKey('operational-confirm'));
       await tester.ensureVisible(confirm);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(repository.calls.length, 1);
-      expect(find.text('Retry same request'), findsOneWidget);
+      expect(find.text('Try the same booking again'), findsOneWidget);
       expect(
         tester
-            .widget<DropdownButtonFormField<String>>(
+            .widget<PatientPickerField>(
               find.byKey(const ValueKey('operational-patient')),
             )
-            .onChanged,
-        isNull,
+            .enabled,
+        isFalse,
       );
       await tester.ensureVisible(confirm);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(repository.calls.length, 2);
       expect(repository.calls[1], repository.calls[0]);
-      expect(find.text('Appointment confirmed by the server.'), findsOneWidget);
+      expect(find.text('Appointment booked.'), findsOneWidget);
     },
   );
   testWidgets(

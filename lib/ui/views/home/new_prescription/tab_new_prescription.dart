@@ -917,7 +917,10 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                                           .isNotEmpty)
                                         widget.initialPatient!.phone,
                                       if (widget.initialPatient!.age != null)
-                                        patientAge(context, widget.initialPatient!),
+                                        patientAge(
+                                          context,
+                                          widget.initialPatient!,
+                                        ),
                                       if (widget
                                           .initialPatient!
                                           .address

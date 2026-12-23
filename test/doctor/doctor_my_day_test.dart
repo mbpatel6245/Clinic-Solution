@@ -40,7 +40,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Your day, focused on care.'), findsOneWidget);
+    expect(find.text('Your patients today'), findsOneWidget);
     expect(find.text('Other doctor patient'), findsNothing);
     expect(find.text('All 8'), findsOneWidget);
     await tester.tap(find.byKey(const Key('doctor-start-consultation')));
@@ -65,6 +65,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('doctor-next-patient')), findsNothing);
-    expect(find.text('No appointments assigned to you today.'), findsOneWidget);
+    expect(find.text('No appointments with you today.'), findsOneWidget);
   });
 }

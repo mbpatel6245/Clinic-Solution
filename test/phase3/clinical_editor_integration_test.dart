@@ -97,7 +97,7 @@ void main() {
       await tester.ensureVisible(done);
       await tester.tap(done);
       await tester.pumpAndSettle();
-      expect(find.text('Consultation workspace'), findsOneWidget);
+      expect(find.text('New prescription'), findsOneWidget);
       expect(find.text('PRIVATE EDITOR NOTE'), findsNothing);
       expect(tester.takeException(), isNull);
     },

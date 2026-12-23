@@ -121,7 +121,7 @@ void main() {
       expect(find.text('Signed prescription'), findsNWidgets(2));
       final release = find.widgetWithText(
         FilledButton,
-        'Release to linked patient account',
+        'Share with the patient',
       );
       expect(tester.widget<FilledButton>(release).onPressed, isNull);
       final consent = find.byType(CheckboxListTile);
@@ -133,7 +133,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.commands.last['kind'], 'release');
       expect(repository.commands.last['recipientId'], 'patient-login');
-      final revoke = find.widgetWithText(TextButton, 'Revoke patient access');
+      final revoke = find.widgetWithText(TextButton, 'Stop sharing');
       await tester.ensureVisible(revoke);
       await tester.tap(revoke);
       await tester.pumpAndSettle();
@@ -141,9 +141,7 @@ void main() {
         find.byType(TextFormField),
         'Synthetic withdrawal reason',
       );
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Revoke patient access'),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Stop sharing'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
@@ -154,7 +152,7 @@ void main() {
       await tester.enterText(reason, 'Synthetic correction reason');
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
-      final amend = find.text('Start an audited amendment');
+      final amend = find.text('Correct this prescription');
       await tester.ensureVisible(amend);
       await tester.tap(amend);
       await tester.pumpAndSettle();
@@ -170,7 +168,7 @@ void main() {
       await tester.pumpWidget(_app(repository, ValueNotifier(true)));
       await acknowledge(tester);
       expect(find.text('Signed prescription'), findsNothing);
-      final reload = find.text('Reload server record');
+      final reload = find.text('Check again');
       await tester.ensureVisible(reload);
       await tester.tap(reload);
       await tester.pumpAndSettle();

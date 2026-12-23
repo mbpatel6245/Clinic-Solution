@@ -43,7 +43,7 @@ jobs:
       - name: Patient portal commands and rules
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-portal --config firebase.rules-test.json "node --test functions/tests/patient_portal.test.cjs functions/tests/access_requests.test.cjs functions/tests/appointment_reminders.test.cjs functions/tests/push.test.cjs functions/tests/notification_delivery.test.cjs functions/test/patient_portal_rules.test.mjs"
       - name: Public clinic pages
-        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-public --config firebase.rules-test.json "node --test functions/tests/public_clinics.test.cjs functions/test/public_clinics_rules.test.mjs"
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-public --config firebase.rules-test.json "node --test functions/tests/public_clinics.test.cjs functions/test/public_clinics_rules.test.mjs functions/test/public_booking_rules.test.mjs"
       - name: Invitation response emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-invites --config firebase.rules-test.json "node --test functions/tests/invitations.test.cjs functions/test/account_rules.test.mjs"
       - name: Uvilo account email emulator tests

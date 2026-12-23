@@ -200,12 +200,12 @@ void main() {
       expect(repo.current.releasedVersion, 0);
       final release = find.widgetWithText(
         FilledButton,
-        'Release to linked patient account',
+        'Share with the patient',
       );
       expect(release, findsOneWidget);
       expect(tester.widget<FilledButton>(release).onPressed, isNull);
-      expect(find.text('Record actual collection'), findsOneWidget);
-      await tester.tap(find.text('Record actual collection'));
+      expect(find.text('Record that the sample was taken'), findsOneWidget);
+      await tester.tap(find.text('Record that the sample was taken'));
       await tester.pumpAndSettle();
       expect(repo.commands.length, 1);
       await tester.tap(find.text('Cancel'));
@@ -213,7 +213,7 @@ void main() {
       await tester.tap(
         find.widgetWithText(
           CheckboxListTile,
-          'I verified the linked patient account and consent to release this reviewed version.',
+          'This is the right patient, and they agree to get it online.',
         ),
       );
       await tester.pump();
@@ -258,9 +258,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('artifact-issue')), findsOneWidget);
       expect(repo.commands.length, 1);
-      await tester.tap(find.text('Reload server record'));
+      await tester.tap(find.text('Check again'));
       await tester.pumpAndSettle();
-      expect(find.text('Record actual collection'), findsOneWidget);
+      expect(find.text('Record that the sample was taken'), findsOneWidget);
       expect(repo.commands.length, 1);
       await tester.pumpWidget(const SizedBox());
       changes.dispose();
