@@ -416,7 +416,7 @@ reception cannot complete an online booking.
    (links an online booking to a patient and a doctor) and `provisionInvitation`
    (keeps the invited person's name and does not ask for a second password).
 3. Check: as clinic admin, save **Clinic settings**. Book a visit from the
-   public page, then at reception use **Complete booking** and check the patient
+   public page, then at reception choose it in the queue, complete the booking and check the patient
    in. Sign in as a patient and check their appointment is listed.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.
