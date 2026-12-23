@@ -48,6 +48,9 @@ const ownerStatsFixture = <String, dynamic>{
       'mrr_paise': 149900,
     },
   ],
+  'leftovers': [
+    {'id': 'ghost', 'name': 'Gone Clinic'},
+  ],
   'trash': [
     {
       'id': 't1',
@@ -160,6 +163,7 @@ const _accounts = <String, dynamic>{
 class FakeOwnerServer {
   final calls = <Map<String, Object?>>[];
   final refuse = <String, Object>{};
+  Map<String, dynamic> statsAnswer = ownerStatsFixture;
 
   late final console = OwnerConsole(
     repository: OwnerDashboardRepository(
@@ -168,7 +172,7 @@ class FakeOwnerServer {
         final action = '${input['action']}';
         if (refuse[action] case final Object error) throw error;
         return switch (action) {
-          'stats' => ownerStatsFixture,
+          'stats' => statsAnswer,
           'clinicDetail' => _detail,
           'accounts' => _accounts,
           _ => {'status': 'saved'},

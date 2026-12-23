@@ -39,6 +39,10 @@
   <FilesMatch "\.(css|js|mjs|wasm|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
+  # The app's icon font changes with each release under the same name.
+  <FilesMatch "^MaterialIcons-Regular\.otf$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
   # App installers save as files instead of opening in the browser.
   <FilesMatch "\.(apk|zip|gz)$">
     Header set Content-Disposition attachment

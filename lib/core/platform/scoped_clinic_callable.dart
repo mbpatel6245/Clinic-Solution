@@ -26,10 +26,14 @@ class ScopedClinicCallable {
     ClinicAuth? auth,
     http.Client? client,
     String? projectId,
+    this.timeout = const Duration(seconds: 20),
   }) : _auth = auth ?? ClinicAuth.instance,
        _user = (auth ?? ClinicAuth.instance).currentUser?.uid,
        _client = client ?? http.Client(),
        _project = projectId ?? AppBackend.projectId;
+
+  /// How long to wait for the reply.
+  final Duration timeout;
   final String clinicId, _project;
   final String? _user;
   final ClinicAuth _auth;
@@ -67,7 +71,7 @@ class ScopedClinicCallable {
               'data': {...input, 'clinicId': clinicId},
             }),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(timeout);
       _check();
       if (response.statusCode >= 500 || response.statusCode == 429) {
         throw const ClinicCallableFailure('unavailable', uncertain: true);

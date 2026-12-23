@@ -83,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final index = destinations.indexWhere((item) => item.feature == feature);
     if (index < 0) return;
+    if (context.read<SessionController>().isAllClinics) _console.pageOpened();
     setState(() {
       _workspacePatient = null;
       _bookingPatient = null;
@@ -299,6 +300,7 @@ class _HomeScreenState extends State<HomeScreen> {
           page: OwnerClinicsPage(
             console: _console,
             onEnter: session.selectClinic,
+            onCreate: () => createClinicFlow(context),
           ),
         ),
       if (session.can(AppFeature.ownerAccounts))
@@ -320,8 +322,8 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedIcon: Icons.currency_rupee,
           page: OwnerPlansPage(
             console: _console,
-            onOpenClinic: (id) {
-              _console.openClinic(id);
+            onShowPaying: () {
+              _console.showClinics('paying');
               _selectFeature(destinations, AppFeature.ownerClinics);
             },
           ),
@@ -523,10 +525,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (session.can(AppFeature.clinicSetup))
         _WorkspaceDestination(
           feature: AppFeature.clinicSetup,
-          label: labels.text('setup'),
+          label: session.isAllClinics
+              ? context.tr('console', 'platformTitle')
+              : labels.text('setup'),
           icon: Icons.settings_suggest_outlined,
           selectedIcon: Icons.settings_suggest,
-          page: const ClinicSetupScreen(),
+          page: session.isAllClinics
+              ? const PlatformSettingsScreen()
+              : const ClinicSetupScreen(),
         ),
       if (session.can(AppFeature.ownerActivity))
         _WorkspaceDestination(
@@ -692,7 +698,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ? Colors.white
               : UviloTheme.muted;
           return icon == null
-              ? Icon(destinations.firstWhere((d) => d.feature.name == id).icon)
+              ? Icon(
+                  destinations.firstWhere((d) => d.feature.name == id).icon,
+                  size: 18,
+                  color: color,
+                )
               : SizedBox(
                   width: 18,
                   height: 18,
@@ -730,8 +740,10 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.person_add_alt_outlined),
             ),
 
-          if (session.role == AppRole.platformOwner ||
-              session.clinicIds.length > 1)
+          // Under All clinics the Clinics page opens them.
+          if (!session.isAllClinics &&
+              (session.role == AppRole.platformOwner ||
+                  session.clinicIds.length > 1))
             PopupMenuButton<String>(
               tooltip: context.tr('home', 'switchClinic'),
               icon: const Icon(Icons.domain_outlined),
@@ -806,8 +818,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
         compactMenu: [
-          if (session.role == AppRole.platformOwner ||
-              session.clinicIds.length > 1)
+          if (!session.isAllClinics &&
+              (session.role == AppRole.platformOwner ||
+                  session.clinicIds.length > 1))
             WorkspaceMenuAction(
               icon: Icons.domain_outlined,
               label: context.tr('home', 'switchClinic'),

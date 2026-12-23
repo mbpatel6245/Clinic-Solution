@@ -19,17 +19,18 @@ void main() {
       announcement: Stream.value(null),
     ),
     'owner-clinics': (s) =>
-        OwnerClinicsPage(console: s.console, onEnter: (_) {}),
+        OwnerClinicsPage(console: s.console, onEnter: (_) {}, onCreate: () {}),
     'owner-clinic': (s) => OwnerClinicsPage(
       console: s.console..openClinic('c1'),
       onEnter: (_) {},
+      onCreate: () {},
       billing: billing,
     ),
     'owner-accounts': (s) =>
         OwnerAccountsPage(console: s.console, onApprove: () {}),
     'owner-plans': (s) => OwnerPlansPage(
       console: s.console,
-      onOpenClinic: (_) {},
+      onShowPaying: () {},
       billing: Stream.value(billingFixture),
     ),
   };
