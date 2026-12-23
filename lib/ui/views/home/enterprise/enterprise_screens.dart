@@ -547,8 +547,9 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
             aiEnabled: aiEnabled,
           ),
         );
-        if (context.mounted)
+        if (context.mounted) {
           _notice(context, context.tr('admin', 'clinicSaved'));
+        }
       } catch (error) {
         if (context.mounted) {
           _notice(
