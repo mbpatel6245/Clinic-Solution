@@ -666,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: AppFontSize.caption,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -674,7 +674,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     session.role.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10),
+                    style: const TextStyle(fontSize: AppFontSize.micro),
                   ),
                 ],
               ),

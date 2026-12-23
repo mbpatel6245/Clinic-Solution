@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import '../../../core/design/uvilo_theme.dart';
@@ -193,7 +194,7 @@ class _ArtifactNotice extends StatelessWidget {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: UviloTheme.soft,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +204,10 @@ class _ArtifactNotice extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: UviloTheme.muted, fontSize: 13),
+            style: const TextStyle(
+              color: UviloTheme.muted,
+              fontSize: AppFontSize.body,
+            ),
           ),
         ),
       ],
@@ -288,7 +292,7 @@ class _ResultTable extends StatelessWidget {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       border: Border.all(color: UviloTheme.border),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

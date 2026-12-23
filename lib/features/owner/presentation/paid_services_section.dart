@@ -167,7 +167,7 @@ class _OwnerPaidServicesSectionState extends State<OwnerPaidServicesSection> {
                     t('footnote'),
                     style: const TextStyle(
                       color: AppColors.inkMuted,
-                      fontSize: 12,
+                      fontSize: AppFontSize.label,
                     ),
                   ),
                 ],
@@ -192,7 +192,7 @@ class _OwnerPaidServicesSectionState extends State<OwnerPaidServicesSection> {
       key: ValueKey('paid-$key'),
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -215,7 +215,7 @@ class _OwnerPaidServicesSectionState extends State<OwnerPaidServicesSection> {
                         t('cost_$key'),
                         style: const TextStyle(
                           color: AppColors.inkMuted,
-                          fontSize: 12,
+                          fontSize: AppFontSize.label,
                         ),
                       ),
                     ],

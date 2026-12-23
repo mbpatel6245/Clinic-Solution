@@ -2,16 +2,12 @@ import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
-import 'package:provider/provider.dart';
 
-import '../../../core/utils/locale_provider.dart';
 import '../../../main.dart';
 import '../../../services/auth_services.dart';
 import '../../../core/auth/login_portal.dart';
 import '../../../core/design/revamp_labels.dart';
 import '../../../services/local/secure_data_viewmodel.dart';
-import '../../themes/text_styles.dart';
-import '../../widgets/common_text.dart';
 
 class LoginViewModel with ChangeNotifier {
   final emailController = TextEditingController();
@@ -33,10 +29,6 @@ class LoginViewModel with ChangeNotifier {
     if (_signingIn) return;
     _signingIn = true;
     notifyListeners();
-    var localeProvider = Provider.of<LocaleProvider>(
-      navigatorKey.currentContext!,
-      listen: false,
-    );
     try {
       UserCredential userCredential = await _authService.login(
         emailController.text.trim(),
@@ -120,17 +112,11 @@ class LoginViewModel with ChangeNotifier {
           backgroundColor: Theme.of(
             navigatorKey.currentContext!,
           ).colorScheme.error,
-          content: CommonText(
-            text: message,
-            style:
-                AppTextStyles.getRegularTextStyle(
-                  localeProvider.locale,
-                  fontSize: 15,
-                ).copyWith(
-                  color: Theme.of(
-                    navigatorKey.currentContext!,
-                  ).colorScheme.onError,
-                ),
+          content: Text(
+            message,
+            style: TextStyle(
+              color: Theme.of(navigatorKey.currentContext!).colorScheme.onError,
+            ),
           ),
         ),
       );

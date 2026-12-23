@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/platform/scoped_clinic_callable.dart';
@@ -228,7 +229,11 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
             icon: const Icon(Icons.videocam, size: 18),
             label: Text(t('join')),
           ),
-        if (early) Text(t('opensSoon'), style: const TextStyle(fontSize: 12)),
+        if (early)
+          Text(
+            t('opensSoon'),
+            style: const TextStyle(fontSize: AppFontSize.label),
+          ),
         // On web and desktop the call runs on the meeting page, so the doctor
         // closes the room here when the visit is over.
         if (!widget.patient && !nativeVideoSupported)
@@ -293,11 +298,14 @@ class VideoBadge extends StatelessWidget {
     key: const ValueKey('video-badge'),
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Icon(Icons.videocam_outlined, size: 14, color: Color(0xFF1565C0)),
+      const Icon(Icons.videocam_outlined, size: 14, color: AppColors.info),
       const SizedBox(width: 4),
       Text(
         context.tr('video', 'badge'),
-        style: const TextStyle(color: Color(0xFF1565C0), fontSize: 11),
+        style: const TextStyle(
+          color: AppColors.info,
+          fontSize: AppFontSize.caption,
+        ),
       ),
     ],
   );

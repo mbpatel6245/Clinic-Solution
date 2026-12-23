@@ -239,7 +239,7 @@ class ReviewField extends StatelessWidget {
             label.toUpperCase(),
             style: text.labelSmall?.copyWith(
               color: AppColors.inkMuted,
-              fontSize: 10,
+              fontSize: AppFontSize.micro,
               letterSpacing: 0.4,
             ),
           ),

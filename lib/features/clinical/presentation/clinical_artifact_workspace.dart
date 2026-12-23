@@ -303,7 +303,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: AppColors.soft,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       child: Wrap(
                         alignment: WrapAlignment.spaceBetween,
@@ -396,7 +396,7 @@ class ClinicalArtifactList extends StatelessWidget {
                           ? AppColors.soft
                           : Colors.transparent,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         side: BorderSide(
                           color: item.id == selectedId
                               ? AppColors.primary
@@ -404,7 +404,7 @@ class ClinicalArtifactList extends StatelessWidget {
                         ),
                       ),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         onTap: () => onOpen(item),
                         child: Padding(
                           padding: const EdgeInsets.all(12),

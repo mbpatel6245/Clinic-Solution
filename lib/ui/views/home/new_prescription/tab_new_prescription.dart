@@ -1044,7 +1044,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                                 textAlign: TextAlign.end,
                                 style: const TextStyle(
                                   color: AppColors.primary,
-                                  fontSize: 11,
+                                  fontSize: AppFontSize.caption,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -1183,7 +1183,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                             _c('draftNote'),
                             style: const TextStyle(
                               color: AppColors.inkMuted,
-                              fontSize: 11,
+                              fontSize: AppFontSize.caption,
                             ),
                           ),
                           Wrap(
@@ -1238,7 +1238,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
     text,
     style: const TextStyle(
       color: AppColors.inkMuted,
-      fontSize: 10,
+      fontSize: AppFontSize.micro,
       height: 1.5,
     ),
   );
@@ -1252,7 +1252,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
           label.toUpperCase(),
           style: const TextStyle(
             color: AppColors.inkMuted,
-            fontSize: 9,
+            fontSize: AppFontSize.micro,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -1261,7 +1261,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
           value,
           style: const TextStyle(
             color: AppColors.ink,
-            fontSize: 12,
+            fontSize: AppFontSize.label,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -1329,7 +1329,10 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 [m.name, if (m.frequency.isNotEmpty) m.frequency].join(' · '),
-                style: const TextStyle(color: AppColors.ink, fontSize: 12),
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontSize: AppFontSize.label,
+                ),
               ),
             ),
           if (medicines.isNotEmpty)
@@ -1548,7 +1551,7 @@ class _MedicineRow extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Padding(

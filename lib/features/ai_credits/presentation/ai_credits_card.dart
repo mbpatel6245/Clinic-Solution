@@ -124,7 +124,7 @@ class _AiCreditsCardState extends State<AiCreditsCard> {
       key: const Key('ai-credits-card'),
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),

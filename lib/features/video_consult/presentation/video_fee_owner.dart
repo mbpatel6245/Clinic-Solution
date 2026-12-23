@@ -161,7 +161,10 @@ class _OwnerVideoFeesSectionState extends State<OwnerVideoFeesSection> {
             const SizedBox(height: AppSpacing.sm),
             Text(
               t('commissionHint'),
-              style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+              style: const TextStyle(
+                color: AppColors.inkMuted,
+                fontSize: AppFontSize.label,
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             if (snap.hasData)

@@ -79,7 +79,10 @@ class DoctorMyDay extends StatelessWidget {
         minimumSize: const Size(0, 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: Text('$label →', style: const TextStyle(fontSize: 11)),
+      child: Text(
+        '$label →',
+        style: const TextStyle(fontSize: AppFontSize.caption),
+      ),
     );
 
     final metrics = AppMetricGrid(
@@ -135,7 +138,7 @@ class DoctorMyDay extends StatelessWidget {
                           _initials(next.patientName),
                           style: const TextStyle(
                             color: AppColors.primary,
-                            fontSize: 18,
+                            fontSize: AppFontSize.titleLarge,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -149,7 +152,7 @@ class DoctorMyDay extends StatelessWidget {
                               t('nextPatient').toUpperCase(),
                               style: const TextStyle(
                                 color: AppColors.primary,
-                                fontSize: 10,
+                                fontSize: AppFontSize.micro,
                               ),
                             ),
                             const SizedBox(height: 5),
@@ -157,7 +160,7 @@ class DoctorMyDay extends StatelessWidget {
                               next.patientName,
                               style: const TextStyle(
                                 color: AppColors.ink,
-                                fontSize: 20,
+                                fontSize: AppFontSize.section,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -172,7 +175,7 @@ class DoctorMyDay extends StatelessWidget {
                               ].join(' · '),
                               style: const TextStyle(
                                 color: AppColors.inkMuted,
-                                fontSize: 12,
+                                fontSize: AppFontSize.label,
                               ),
                             ),
                           ],
@@ -197,7 +200,7 @@ class DoctorMyDay extends StatelessWidget {
                                   '${t('alsoWaiting')}: ${waiting[1].patientName}',
                                   style: const TextStyle(
                                     color: AppColors.ink,
-                                    fontSize: 11,
+                                    fontSize: AppFontSize.caption,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -206,7 +209,7 @@ class DoctorMyDay extends StatelessWidget {
                                   time(waiting[1].scheduledAt),
                                   style: const TextStyle(
                                     color: AppColors.inkMuted,
-                                    fontSize: 11,
+                                    fontSize: AppFontSize.caption,
                                   ),
                                 ),
                               ],
@@ -249,7 +252,7 @@ class DoctorMyDay extends StatelessWidget {
                           '${time(a.scheduledAt)} · ${a.patientName}',
                           style: const TextStyle(
                             color: AppColors.ink,
-                            fontSize: 13,
+                            fontSize: AppFontSize.body,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -300,7 +303,10 @@ class DoctorMyDay extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             '${rows.length} ${t('assigned')} · ${clinic.name}',
-            style: const TextStyle(color: AppColors.inkMuted, fontSize: 10),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.micro,
+            ),
           ),
         ],
       ),
@@ -325,14 +331,17 @@ class DoctorMyDay extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   color: AppColors.ink,
-                  fontSize: 12,
+                  fontSize: AppFontSize.label,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 body,
-                style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
+                style: const TextStyle(
+                  color: AppColors.inkMuted,
+                  fontSize: AppFontSize.caption,
+                ),
               ),
               if (available.contains(feature))
                 link(action, () => onOpen(feature)),
@@ -397,7 +406,7 @@ class DoctorMyDay extends StatelessWidget {
                   t('inboxBody'),
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 12,
+                    fontSize: AppFontSize.label,
                     height: 1.5,
                   ),
                 ),
@@ -412,7 +421,7 @@ class DoctorMyDay extends StatelessWidget {
                   t('inboxRouting'),
                   style: const TextStyle(
                     color: AppColors.inkMuted,
-                    fontSize: 10,
+                    fontSize: AppFontSize.micro,
                   ),
                 ),
               ],
@@ -455,7 +464,10 @@ class DoctorMyDay extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             t('footer'),
-            style: const TextStyle(color: AppColors.inkMuted, fontSize: 10),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.micro,
+            ),
           ),
         ],
       ),
@@ -503,7 +515,10 @@ class _ScheduleTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const head = TextStyle(color: AppColors.inkMuted, fontSize: 10);
+    const head = TextStyle(
+      color: AppColors.inkMuted,
+      fontSize: AppFontSize.micro,
+    );
     return LayoutBuilder(
       builder: (context, box) {
         final narrow =
@@ -516,14 +531,17 @@ class _ScheduleTable extends StatelessWidget {
               a.patientName,
               style: const TextStyle(
                 color: AppColors.ink,
-                fontSize: 12,
+                fontSize: AppFontSize.label,
                 fontWeight: FontWeight.w500,
               ),
             ),
             if (a.patientId.isNotEmpty)
               Text(
                 a.patientId,
-                style: const TextStyle(color: AppColors.inkMuted, fontSize: 10),
+                style: const TextStyle(
+                  color: AppColors.inkMuted,
+                  fontSize: AppFontSize.micro,
+                ),
               ),
             if (a.isVideo) const VideoBadge(),
           ],
@@ -578,7 +596,7 @@ class _ScheduleTable extends StatelessWidget {
                           Text(
                             time(a.scheduledAt),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSize.label,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -596,7 +614,7 @@ class _ScheduleTable extends StatelessWidget {
                               time(a.scheduledAt),
                               style: const TextStyle(
                                 color: AppColors.ink,
-                                fontSize: 12,
+                                fontSize: AppFontSize.label,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -612,7 +630,7 @@ class _ScheduleTable extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: AppColors.inkMuted,
-                                fontSize: 11,
+                                fontSize: AppFontSize.caption,
                               ),
                             ),
                           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../core/design/revamp_labels.dart';
@@ -182,7 +183,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                     child: Text(
                       "${d('viewArrival')} →",
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -333,7 +334,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                   decoration: BoxDecoration(
                     color: UviloTheme.canvas,
                     border: Border.all(color: UviloTheme.border),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,7 +402,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: UviloTheme.soft,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,7 +410,10 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               const DeskIcon('imgShieldCheck', queue: true, size: 16),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(d('scope'), style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  d('scope'),
+                  style: const TextStyle(fontSize: AppFontSize.label),
+                ),
               ),
             ],
           ),
@@ -483,7 +487,10 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
             const SizedBox(height: 24),
             Text(
               d('footer'),
-              style: const TextStyle(fontSize: 10, color: UviloTheme.muted),
+              style: const TextStyle(
+                fontSize: AppFontSize.micro,
+                color: UviloTheme.muted,
+              ),
             ),
           ],
         ),

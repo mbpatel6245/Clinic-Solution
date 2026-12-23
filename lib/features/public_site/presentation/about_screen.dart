@@ -61,7 +61,7 @@ class AboutScreen extends StatelessWidget {
             t('supportTitle'),
             style: const TextStyle(
               color: AppColors.ink,
-              fontSize: 22,
+              fontSize: AppFontSize.pageCompact,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -186,7 +186,7 @@ class _Hero extends StatelessWidget {
           t('eyebrow').toUpperCase(),
           style: const TextStyle(
             color: Colors.white70,
-            fontSize: 11,
+            fontSize: AppFontSize.caption,
             letterSpacing: 1.2,
             fontWeight: FontWeight.w600,
           ),
@@ -196,7 +196,7 @@ class _Hero extends StatelessWidget {
           ClinicBrand.company,
           style: TextStyle(
             color: Colors.white,
-            fontSize: compact ? 28 : 40,
+            fontSize: compact ? AppFontSize.headline : AppFontSize.display,
             height: 1.15,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -207,7 +207,7 @@ class _Hero extends StatelessWidget {
           t('maker'),
           style: TextStyle(
             color: Colors.white,
-            fontSize: compact ? 15 : 18,
+            fontSize: compact ? AppFontSize.title : AppFontSize.titleLarge,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -218,7 +218,7 @@ class _Hero extends StatelessWidget {
             t('tagline'),
             style: const TextStyle(
               color: Colors.white70,
-              fontSize: 14,
+              fontSize: AppFontSize.bodyLarge,
               height: 1.6,
             ),
           ),
@@ -228,11 +228,11 @@ class _Hero extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(compact ? AppSpacing.lg : 40),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF005F65), AppColors.primary, Color(0xFF1C9AA0)],
+          colors: [AppColors.primaryDark, AppColors.primary],
         ),
       ),
       child: compact
@@ -275,7 +275,7 @@ class _Section extends StatelessWidget {
           title,
           style: const TextStyle(
             color: AppColors.ink,
-            fontSize: 18,
+            fontSize: AppFontSize.titleLarge,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -317,7 +317,7 @@ class _ValueTile extends StatelessWidget {
           title,
           style: const TextStyle(
             color: AppColors.ink,
-            fontSize: 14,
+            fontSize: AppFontSize.bodyLarge,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -326,7 +326,7 @@ class _ValueTile extends StatelessWidget {
           body,
           style: const TextStyle(
             color: AppColors.inkMuted,
-            fontSize: 12,
+            fontSize: AppFontSize.label,
             height: 1.5,
           ),
         ),
@@ -399,7 +399,7 @@ class _ContactCard extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   color: AppColors.ink,
-                  fontSize: 15,
+                  fontSize: AppFontSize.title,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -411,7 +411,7 @@ class _ContactCard extends StatelessWidget {
           body,
           style: const TextStyle(
             color: AppColors.inkMuted,
-            fontSize: 12,
+            fontSize: AppFontSize.label,
             height: 1.5,
           ),
         ),
@@ -420,7 +420,7 @@ class _ContactCard extends StatelessWidget {
           email,
           style: const TextStyle(
             color: AppColors.primary,
-            fontSize: 14,
+            fontSize: AppFontSize.bodyLarge,
             fontWeight: FontWeight.w600,
           ),
         ),

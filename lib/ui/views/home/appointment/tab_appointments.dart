@@ -233,7 +233,7 @@ class _AppointmentCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -520,7 +520,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                   child: Text(
                     number,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.label,
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                     ),
