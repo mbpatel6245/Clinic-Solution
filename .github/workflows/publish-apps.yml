@@ -46,6 +46,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - uses: ./.github/actions/gradle-mirror
       - run: flutter pub get
       - name: Use the release signing key when it is configured
         shell: bash

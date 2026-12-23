@@ -1,0 +1,33 @@
+// CI only: ask Google's mirror of Maven Central before Maven Central itself.
+//
+// Maven Central often answers GitHub's shared machines with "429 Too Many
+// Requests", which fails the Android build. The mirror has to be added here,
+// not in android/build.gradle, because Flutter's own Gradle build and the
+// plugins download from Maven Central too. Files the mirror does not have yet
+// still come from the usual places.
+
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def addMirror = { repositories ->
+    repositories.maven {
+        name = 'MavenCentralMirror'
+        url = uri(mirrorUrl)
+    }
+}
+
+beforeSettings { settings ->
+    addMirror(settings.pluginManagement.repositories)
+    // Listing any repository turns off Gradle's default, the plugin portal.
+    settings.pluginManagement.repositories.gradlePluginPortal()
+    addMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+settingsEvaluated { settings ->
+    def mode = settings.dependencyResolutionManagement.repositoriesMode.get().name()
+    settings.gradle.allprojects { project ->
+        addMirror(project.buildscript.repositories)
+        // Flutter's own build forbids repositories declared by a project.
+        if (mode == 'PREFER_PROJECT') {
+            addMirror(project.repositories)
+        }
+    }
+}

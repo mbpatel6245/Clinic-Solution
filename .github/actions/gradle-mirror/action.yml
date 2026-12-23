@@ -1,0 +1,23 @@
+name: Prepare Gradle downloads
+description: >-
+  Keeps Gradle's downloads between runs and asks a mirror of Maven Central
+  first, so an Android build does not fail on "429 Too Many Requests".
+  Run it after the checkout and before the build.
+
+runs:
+  using: composite
+  steps:
+    - name: Reuse earlier Gradle downloads
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+        restore-keys: gradle-${{ runner.os }}-
+
+    - name: Use the Maven Central mirror
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cp tool/ci/maven_mirror.init.gradle ~/.gradle/init.d/

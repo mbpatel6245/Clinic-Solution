@@ -15,6 +15,9 @@ clinic pages, QR posters, email links and email sender.
 - **Firebase Authentication:** `uvilo.in` is an authorized domain.
 - **Deploys:** `.github/workflows/deploy-web.yml` and `publish-apps.yml`
   upload to the folder that serves `https://uvilo.in`.
+  HostGator does not answer some of GitHub's machines. The web deploy then
+  moves to another machine by itself, up to four (`upload-web.yml`). If
+  `publish-apps.yml` times out on `uvilo.in`, press **Re-run failed jobs**.
 
 ## Redirects
 
