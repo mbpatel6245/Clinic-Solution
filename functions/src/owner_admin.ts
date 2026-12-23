@@ -286,6 +286,52 @@ async function purgeClinic(c: OwnerContext) {
   return {status: "purged"};
 }
 
+/**
+ * Erases what is stored under a clinic and takes it off every account.
+ * Safe to run again: an erase that was cut short continues where it stopped.
+ */
+export async function eraseClinicData(db: Firestore, clinicId: string): Promise<void> {
+  const users = await db.collection("users").where("clinic_ids", "array-contains", clinicId).get();
+  await Promise.all(users.docs.map((user) => user.ref.update({
+    clinic_ids: FieldValue.arrayRemove(clinicId),
+    [`clinic_roles.${clinicId}`]: FieldValue.delete(),
+    [`clinic_role_lists.${clinicId}`]: FieldValue.delete(),
+    updated_at: FieldValue.serverTimestamp(),
+  })));
+  await db.recursiveDelete(db.doc(`clinics/${clinicId}`));
+}
+
+/**
+ * Clinics that are gone but still have records, for example because the clinic
+ * was removed in the Firebase console, which leaves everything under it.
+ */
+export async function leftoverClinics(db: Firestore, known: Set<string>): Promise<Array<{id: string; name: string}>> {
+  // listDocuments also returns documents that exist only as a parent of others.
+  const refs = (await db.collection("clinics").listDocuments()).filter((ref) => !known.has(ref.id));
+  if (refs.length === 0) return [];
+  const gone = (await db.getAll(...refs)).filter((doc) => !doc.exists);
+  return Promise.all(gone.map(async ({id: clinicId}) => {
+    const [log, key] = await Promise.all([
+      db.collection("platform_audit").where("target_id", "==", clinicId).limit(1).get(),
+      db.collection("clinic_name_keys").where("clinic_id", "==", clinicId).limit(1).get(),
+    ]);
+    return {id: clinicId, name: String(log.docs[0]?.data().target_name || key.docs[0]?.data().name || clinicId)};
+  }));
+}
+
+async function eraseLeftovers(c: OwnerContext) {
+  const clinicId = id(c.input.clinicId, "clinic");
+  if ((await c.db.doc(`clinics/${clinicId}`).get()).exists) throw new HttpsError("failed-precondition", "clinic-exists");
+  const found = (await leftoverClinics(c.db, new Set())).find((l) => l.id === clinicId);
+  if (!found) return {status: "purged"};
+  if (text(c.input.confirmName, 200).toLowerCase() !== found.name.trim().toLowerCase()) throw bad("name-mismatch");
+  await eraseClinicData(c.db, clinicId);
+  const keys = await c.db.collection("clinic_name_keys").where("clinic_id", "==", clinicId).get();
+  await Promise.all([...keys.docs.map((k) => k.ref.delete()), c.db.doc(`public_clinics/${clinicId}`).delete()]);
+  await platformAudit(c.db, c.uid, "clinic_leftovers_erased", {type: "clinic", id: clinicId, name: found.name});
+  return {status: "purged"};
+}
+
 /** Gives a clinic a plan without payment (a trial, a pilot, a custom deal) and/or its own limits. */
 async function setPlanOverride(c: OwnerContext) {
   const {clinicId, ref, data, target} = await clinicOf(c);
@@ -527,7 +573,8 @@ export function monthlyPaise(subscription: DocumentData | undefined, nowMs = Dat
 }
 
 export const ownerActions: Record<string, (c: OwnerContext) => Promise<Record<string, unknown>>> = {
-  clinicDetail, setClinicActive, trashClinic, restoreClinic, purgeClinic, setPlanOverride, saveClinicNote, openAllData,
+  clinicDetail, setClinicActive, trashClinic, restoreClinic, purgeClinic, eraseLeftovers,
+  setPlanOverride, saveClinicNote, openAllData,
   savePlan, setEnforcePlans, accounts, setAccountSuspended, signOutAccount, deleteAccount, setAnnouncement, activity,
 };
 

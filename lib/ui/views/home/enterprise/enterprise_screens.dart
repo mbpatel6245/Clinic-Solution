@@ -77,76 +77,12 @@ class ClinicSetupScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _heading(
-                      context,
-                      context.tr('settings', 'title'),
-                      context.tr('settings', 'intro'),
-                    ),
-                  ),
-                  if (isOwner)
-                    FilledButton.icon(
-                      onPressed: () => _createClinic(context),
-                      icon: const Icon(Icons.add_business_outlined),
-                      label: Text(context.tr('admin', 'newClinic')),
-                    ),
-                ],
+              _heading(
+                context,
+                context.tr('settings', 'title'),
+                context.tr('settings', 'intro'),
               ),
               const SizedBox(height: AppSpacing.lg),
-              if (isOwner) ...[
-                AppSection(
-                  title: context.tr('admin', 'smsEmailTemplates'),
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.edit_notifications_outlined),
-                    title: Text(context.tr('admin', 'manageMessageTemplates')),
-                    subtitle: Text(
-                      context.tr(
-                        'admin',
-                        'accountInvitationAppointmentReminderAnd',
-                      ),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const NotificationTemplatesScreen(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _PlatformModulesCard(
-                  enabledModules: session.platformEnabledModules,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                StreamBuilder<PlatformNotificationSettings>(
-                  stream: service.streamPlatformNotificationSettings(),
-                  builder: (context, notificationSnapshot) =>
-                      _GlobalNotificationSettingsCard(
-                        settings:
-                            notificationSnapshot.data ??
-                            const PlatformNotificationSettings(),
-                      ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppSection(
-                  title: 'Clinics (${clinics.length})',
-                  trailing: session.isAllClinics
-                      ? null
-                      : TextButton.icon(
-                          onPressed: session.showAllClinics,
-                          icon: const Icon(Icons.arrow_back),
-                          label: Text(context.tr('admin', 'backToAllClinics')),
-                        ),
-                  child: _ClinicDirectory(
-                    clinics: clinics,
-                    activeClinicId: session.activeClinicId,
-                    onSelected: session.selectClinic,
-                  ),
-                ),
-              ],
               if (selectedClinic == null) ...[
                 const SizedBox(height: AppSpacing.lg),
                 AppSection(
@@ -178,11 +114,17 @@ class ClinicSetupScreen extends StatelessWidget {
                                 label: Text(context.tr('admin', 'editProfile')),
                               ),
                               if (isOwner)
-                                IconButton(
-                                  tooltip: context.tr('admin', 'deleteClinic'),
+                                TextButton.icon(
+                                  key: const Key('setup-delete-clinic'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.danger,
+                                  ),
                                   onPressed: () =>
                                       _deleteClinic(context, selectedClinic!),
                                   icon: const Icon(Icons.delete_outline),
+                                  label: Text(
+                                    context.tr('admin', 'deleteClinic'),
+                                  ),
                                 ),
                             ],
                           ),
@@ -319,71 +261,6 @@ class ClinicSetupScreen extends StatelessWidget {
         );
       },
     );
-  }
-
-  Future<void> _createClinic(BuildContext context) async {
-    final name = TextEditingController();
-    var sharePrescriptions = false;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text(context.tr('admin', 'createClinic')),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _field(name, context.tr('admin', 'clinicName')),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    context.tr('admin', 'sharePrescriptionsWithPatients'),
-                  ),
-                  subtitle: Text(
-                    context.tr('admin', 'doctorsCanStillChooseSharing'),
-                  ),
-                  value: sharePrescriptions,
-                  onChanged: (value) =>
-                      setState(() => sharePrescriptions = value),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(context.tr('admin', 'cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(context.tr('admin', 'create')),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (saved != true || name.text.trim().isEmpty || !context.mounted) return;
-    final String id;
-    try {
-      id = await context.read<FirebaseFireStore>().createClinic(
-        name.text,
-        sharePrescriptionsWithPatients: sharePrescriptions,
-      );
-    } catch (error) {
-      if (context.mounted) {
-        _notice(
-          context,
-          error is StateError
-              ? context.tr('console', 'nameTaken')
-              : context.tr('console', 'err_generic'),
-        );
-      }
-      return;
-    }
-    if (context.mounted) {
-      await context.read<SessionController>().selectClinic(id);
-    }
   }
 
   Future<void> _openOnboarding(
@@ -632,6 +509,123 @@ class ClinicSetupScreen extends StatelessWidget {
     );
     if (deleted) await session.showAllClinics();
   }
+}
+
+/// Asks for a name, creates the clinic and opens it to finish its setup.
+Future<void> createClinicFlow(BuildContext context) async {
+  final name = TextEditingController();
+  var sharePrescriptions = false;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(context.tr('admin', 'createClinic')),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _field(name, context.tr('admin', 'clinicName')),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  context.tr('admin', 'sharePrescriptionsWithPatients'),
+                ),
+                subtitle: Text(
+                  context.tr('admin', 'doctorsCanStillChooseSharing'),
+                ),
+                value: sharePrescriptions,
+                onChanged: (value) =>
+                    setState(() => sharePrescriptions = value),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(context.tr('admin', 'cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(context.tr('admin', 'create')),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (saved != true || name.text.trim().isEmpty || !context.mounted) return;
+  final String id;
+  try {
+    id = await context.read<FirebaseFireStore>().createClinic(
+      name.text,
+      sharePrescriptionsWithPatients: sharePrescriptions,
+    );
+  } catch (error) {
+    if (context.mounted) {
+      _notice(
+        context,
+        error is StateError
+            ? context.tr('console', 'nameTaken')
+            : context.tr('console', 'err_generic'),
+      );
+    }
+    return;
+  }
+  if (context.mounted) {
+    await context.read<SessionController>().selectClinic(id);
+  }
+}
+
+/// Settings that apply to every clinic, for the product owner.
+class PlatformSettingsScreen extends StatelessWidget {
+  const PlatformSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => AppPage(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppPageHeading(
+          title: context.tr('console', 'platformTitle'),
+          introduction: context.tr('console', 'platformIntro'),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AppSection(
+          title: context.tr('admin', 'smsEmailTemplates'),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.edit_notifications_outlined),
+            title: Text(context.tr('admin', 'manageMessageTemplates')),
+            subtitle: Text(
+              context.tr('admin', 'accountInvitationAppointmentReminderAnd'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const NotificationTemplatesScreen(),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _PlatformModulesCard(
+          enabledModules: context
+              .watch<SessionController>()
+              .platformEnabledModules,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        StreamBuilder<PlatformNotificationSettings>(
+          stream: context
+              .read<FirebaseFireStore>()
+              .streamPlatformNotificationSettings(),
+          builder: (context, snapshot) => _GlobalNotificationSettingsCard(
+            settings: snapshot.data ?? const PlatformNotificationSettings(),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PlatformModulesCard extends StatelessWidget {
@@ -1127,9 +1121,11 @@ class _PlatformDataScreenState extends State<PlatformDataScreen> {
         else
           StreamBuilder<List<ClinicProfile>>(
             stream: context.read<FirebaseFireStore>().streamAllClinics(),
-            builder: (context, snapshot) => _PlatformDataExplorer(
-              clinics: snapshot.data ?? const <ClinicProfile>[],
-            ),
+            builder: (context, snapshot) => snapshot.hasData
+                ? _PlatformDataExplorer(clinics: snapshot.data!)
+                : snapshot.hasError
+                ? Text(ownerError(context, snapshot.error!))
+                : const Center(child: CircularProgressIndicator()),
           ),
       ],
     ),
@@ -1496,7 +1492,13 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
                 );
               }
               final query = _query.trim().toLowerCase();
-              final records = snapshot.data!.where((record) {
+              // Records of a deleted clinic stay stored while it can be
+              // restored, but they are no longer that clinic's live data.
+              final live = snapshot.data!
+                  .where((r) => clinicNames.containsKey(r.clinicId))
+                  .toList();
+              final hidden = snapshot.data!.length - live.length;
+              final records = live.where((record) {
                 if (query.isEmpty) return true;
                 return [
                   clinicNames[record.clinicId] ?? record.clinicId,
@@ -1504,13 +1506,28 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
                   ...record.data.values.map((value) => '$value'),
                 ].join(' ').toLowerCase().contains(query);
               }).toList();
+              final note = hidden == 0
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Text(
+                        context
+                            .tr('console', 'dataHidden')
+                            .replaceAll('{n}', '$hidden'),
+                      ),
+                    );
               if (records.isEmpty) {
-                return Padding(
-                  padding: EdgeInsets.all(AppSpacing.md),
-                  child: Text(context.tr('admin', 'noMatchingRecords')),
+                return Column(
+                  children: [
+                    ?note,
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Text(context.tr('admin', 'noMatchingRecords')),
+                    ),
+                  ],
                 );
               }
-              return SizedBox(
+              final list = SizedBox(
                 height: 420,
                 child: ListView.separated(
                   itemCount: records.length,
@@ -1538,6 +1555,7 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
                   },
                 ),
               );
+              return note == null ? list : Column(children: [note, list]);
             },
           ),
         ],
@@ -1634,6 +1652,7 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
     try {
       final count = await context.read<FirebaseFireStore>().deleteModuleData(
         _module,
+        onlyClinics: {for (final clinic in widget.clinics) clinic.id},
       );
       if (context.mounted) {
         _notice(
@@ -1659,91 +1678,6 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
-  }
-}
-
-class _ClinicDirectory extends StatefulWidget {
-  const _ClinicDirectory({
-    required this.clinics,
-    required this.activeClinicId,
-    required this.onSelected,
-  });
-
-  final List<ClinicProfile> clinics;
-  final String activeClinicId;
-  final ValueChanged<String> onSelected;
-
-  @override
-  State<_ClinicDirectory> createState() => _ClinicDirectoryState();
-}
-
-class _ClinicDirectoryState extends State<_ClinicDirectory> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final query = _query.trim().toLowerCase();
-    final filtered = widget.clinics.where((clinic) {
-      if (query.isEmpty) return true;
-      return clinic.name.toLowerCase().contains(query) ||
-          clinic.code.toLowerCase().contains(query) ||
-          clinic.id.toLowerCase().contains(query) ||
-          clinic.phone.toLowerCase().contains(query);
-    }).toList();
-    return Column(
-      children: [
-        TextField(
-          onChanged: (value) => setState(() => _query = value),
-          decoration: InputDecoration(
-            labelText: context.tr('admin', 'searchClinics'),
-            hintText: context.tr('admin', 'nameCodePhoneOrClinic'),
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        SizedBox(
-          height: widget.clinics.isEmpty ? 70 : 280,
-          child: widget.clinics.isEmpty
-              ? Center(child: Text(context.tr('admin', 'noClinicsCreatedYet')))
-              : filtered.isEmpty
-              ? Center(
-                  child: Text(context.tr('admin', 'noClinicMatchesYourSearch')),
-                )
-              : ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final clinic = filtered[index];
-                    final selected = clinic.id == widget.activeClinicId;
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: selected
-                            ? AppColors.ink
-                            : AppColors.soft,
-                        foregroundColor: selected
-                            ? AppColors.inverse
-                            : AppColors.ink,
-                        child: const Icon(Icons.local_hospital_outlined),
-                      ),
-                      title: Text(clinic.name),
-                      subtitle: Text(
-                        '${clinic.code.isEmpty ? clinic.id : clinic.code} • ${clinic.enabledModules.length} modules'
-                        '${clinic.phone.isEmpty ? '' : ' • ${clinic.phone}'}',
-                      ),
-                      trailing: selected
-                          ? Chip(label: Text(context.tr('admin', 'selected')))
-                          : OutlinedButton.icon(
-                              onPressed: () => widget.onSelected(clinic.id),
-                              icon: const Icon(Icons.settings_outlined),
-                              label: Text(context.tr('admin', 'manage')),
-                            ),
-                      onTap: () => widget.onSelected(clinic.id),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
   }
 }
 

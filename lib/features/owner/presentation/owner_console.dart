@@ -25,6 +25,21 @@ class OwnerConsole extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The pages stay alive while hidden, so opening one loads what changed
+  /// since, such as a sign-up approved on the Team page.
+  void pageOpened() {
+    if (_stats != null) refresh();
+  }
+
+  /// Which clinics the Clinics page lists.
+  String clinicFilter = 'all';
+
+  /// The list of clinics, filtered.
+  void showClinics(String filter) {
+    clinicFilter = filter;
+    openClinic('');
+  }
+
   void openClinic(String id) {
     _clinicId = id;
     notifyListeners();
@@ -44,6 +59,7 @@ const _reasons = {
   'price-needs-new-razorpay-plan',
   'owner-account',
   'branch-uses-main-plan',
+  'clinic-exists',
 };
 
 String ownerError(BuildContext context, Object error) {
@@ -79,11 +95,23 @@ Future<bool> runOwnerAction(
     messenger.showSnackBar(SnackBar(content: Text(success)));
     return true;
   } catch (error) {
-    if (context.mounted) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(ownerError(context, error))),
-      );
-    }
+    if (!context.mounted) return false;
+    final reason = ownerError(context, error);
+    // A refusal needs reading, so it stays until closed.
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ownerText(context, 'notDone')),
+        content: Text(reason),
+        actions: [
+          TextButton(
+            key: const Key('owner-refused-close'),
+            onPressed: () => Navigator.pop(context),
+            child: Text(ownerText(context, 'close')),
+          ),
+        ],
+      ),
+    );
     return false;
   }
 }
@@ -228,7 +256,10 @@ class OwnerLoader<T> extends StatelessWidget {
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: future,
     builder: (context, snap) {
-      if (snap.connectionState != ConnectionState.done) {
+      final loading = snap.connectionState != ConnectionState.done;
+      // While it reloads, the last answer stays on screen.
+      if (loading && snap.hasData) return builder(context, snap.data as T);
+      if (loading) {
         return const Padding(
           padding: EdgeInsets.all(AppSpacing.lg),
           child: Center(child: CircularProgressIndicator()),

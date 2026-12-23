@@ -33,7 +33,7 @@ before purchasing: [MSG91 email pricing](https://msg91.com/in/pricing/email),
 Start with **MSG91 primary and Twilio fallback** for an India-first deployment.
 This uses MSG91's lower domestic SMS price in normal operation while retaining
 Twilio as an operational fallback. You can reverse or disable this routing from
-**Clinic setup → Global notifications** without redeploying functions.
+**Platform settings → Global notifications** without redeploying functions.
 
 Provider adapters are isolated in `functions/src/msg91.ts` and
 `functions/src/twilio.ts`; provider code and credentials never enter Flutter.
@@ -189,7 +189,7 @@ and `message`, then copy its `d-...` template ID and verified sender address.
 Sign in as Product Owner/Super Admin and open:
 
 ```text
-Clinic setup → Global notifications → Configure providers
+Platform settings → Global notifications → Configure providers
 ```
 
 Choose the primary provider, enable/disable fallback, select the other provider

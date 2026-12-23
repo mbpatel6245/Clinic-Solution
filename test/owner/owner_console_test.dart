@@ -14,8 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'owner_fixtures.dart';
 
 Future<void> _pump(WidgetTester tester, Widget page) async {
-  await tester.binding.setSurfaceSize(const Size(1400, 2600));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.physicalSize = const Size(1400, 2600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: page)));
   await tester.pumpAndSettle();
 }
@@ -76,6 +77,7 @@ void main() {
       OwnerClinicsPage(
         console: server.console,
         onEnter: (_) {},
+        onCreate: () {},
         billing: Stream.value(billingFixture),
       ),
     );
@@ -97,6 +99,47 @@ void main() {
     expect(find.text('Deleted clinics'), findsOneWidget);
   });
 
+  testWidgets('opening a page again shows what changed since', (tester) async {
+    final server = FakeOwnerServer()..statsAnswer = const {'clinics': []};
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+      ),
+    );
+    expect(find.textContaining('No clinics yet'), findsOneWidget);
+    server.statsAnswer = ownerStatsFixture;
+    server.console.pageOpened();
+    await tester.pumpAndSettle();
+    expect(find.text('Maruti Clinic'), findsOneWidget);
+  });
+
+  testWidgets('a clinic is deleted straight from the list', (tester) async {
+    final server = FakeOwnerServer();
+    var created = 0;
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () => created++,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('owner-new-clinic')));
+    expect(created, 1);
+    await tester.tap(find.byKey(const ValueKey('clinic-delete-c1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('trashClinic')!['clinicId'], 'c1');
+    server.console.showClinics('paying');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clinic-c1')), findsNothing);
+    expect(find.byKey(const ValueKey('clinic-c2')), findsOneWidget);
+  });
+
   testWidgets('a refused delete says why and stays on the clinic', (
     tester,
   ) async {
@@ -108,13 +151,19 @@ void main() {
     server.console.openClinic('c1');
     await _pump(
       tester,
-      OwnerClinicsPage(console: server.console, onEnter: (_) {}),
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+      ),
     );
     await tester.tap(find.byKey(const Key('owner-delete-clinic')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('owner-confirm')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Razorpay still charges'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('owner-refused-close')));
+    await tester.pumpAndSettle();
     expect(server.console.clinicId, 'c1');
   });
 
@@ -122,7 +171,11 @@ void main() {
     final server = FakeOwnerServer();
     await _pump(
       tester,
-      OwnerClinicsPage(console: server.console, onEnter: (_) {}),
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+      ),
     );
     await tester.tap(find.byKey(const ValueKey('purge-t1')));
     await tester.pumpAndSettle();
@@ -140,6 +193,28 @@ void main() {
     expect(server.last('purgeClinic')!['confirmName'], 'old clinic');
   });
 
+  testWidgets('records left by a removed clinic can be erased', (tester) async {
+    final server = FakeOwnerServer();
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('erase-ghost')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('owner-confirm-field')),
+      'Gone Clinic',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('eraseLeftovers')!['clinicId'], 'ghost');
+  });
+
   testWidgets('a clinic gets a free plan with its own limits', (tester) async {
     final server = FakeOwnerServer();
     server.console.openClinic('c1');
@@ -148,6 +223,7 @@ void main() {
       OwnerClinicsPage(
         console: server.console,
         onEnter: (_) {},
+        onCreate: () {},
         billing: Stream.value(billingFixture),
       ),
     );
@@ -178,7 +254,7 @@ void main() {
       tester,
       OwnerPlansPage(
         console: server.console,
-        onOpenClinic: (_) {},
+        onShowPaying: () {},
         billing: Stream.value(billingFixture),
       ),
     );

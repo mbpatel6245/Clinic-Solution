@@ -1272,14 +1272,25 @@ class FirebaseFireStore with ChangeNotifier {
         .delete(),
   );
 
-  Future<int> deleteModuleData(ClinicModule module, {String? clinicId}) async {
+  /// Without [clinicId] every clinic in [onlyClinics] is cleared. Deleted
+  /// clinics stay as they are, so they can still be restored.
+  Future<int> deleteModuleData(
+    ClinicModule module, {
+    String? clinicId,
+    Set<String>? onlyClinics,
+  }) async {
     final path = moduleCollectionPath(module);
     if (path.isEmpty) return 0;
     final snapshot = clinicId == null
         ? await _db.collectionGroup(path).get()
         : await _db.collection('clinics').doc(clinicId).collection(path).get();
     final records = snapshot.docs
-        .where((doc) => isClinicModuleRecordPath(doc.reference.path, path))
+        .where(
+          (doc) =>
+              isClinicModuleRecordPath(doc.reference.path, path) &&
+              (onlyClinics == null ||
+                  onlyClinics.contains(doc.reference.parent.parent?.id)),
+        )
         .toList();
     for (var offset = 0; offset < records.length; offset += 400) {
       final batch = _db.batch();

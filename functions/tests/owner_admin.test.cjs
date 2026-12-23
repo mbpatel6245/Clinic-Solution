@@ -180,3 +180,19 @@ test('every opening of a clinic by an owner is logged, and nobody else\'s',async
   const items=(await call('activity')).items;
   assert.deepEqual(items.map(i=>[i.action,i.target_name]),[['clinic_opened','Maruti Clinic']]);
 });
+
+test('records left by a removed clinic are listed and can be erased',async()=>{
+  // As the Firebase console leaves it: the clinic is gone, its records are not.
+  await db.doc('clinics/ghost/patients/p1').set({name:'Left Over'});
+  await db.doc('clinics/ghost/prescriptions/r1/history/h1').set({v:1});
+  await db.doc('users/admin').update({clinic_ids:['c1','ghost'],'clinic_roles.ghost':'clinic_admin'});
+  assert.deepEqual((await call('stats')).leftovers,[{id:'ghost',name:'ghost'}]);
+  await fails(call('eraseLeftovers',{clinicId:'c1',confirmName:'Maruti Clinic'}),'clinic-exists');
+  await fails(call('eraseLeftovers',{clinicId:'ghost',confirmName:'x'}),'name-mismatch');
+  await call('eraseLeftovers',{clinicId:'ghost',confirmName:'ghost'});
+  assert.deepEqual((await call('stats')).leftovers,[]);
+  assert.equal((await db.collectionGroup('history').get()).size,0);
+  assert.deepEqual((await get('users/admin')).clinic_ids,['c1']);
+  assert.ok(await get('clinics/c1'));
+  assert.ok((await audits()).includes('clinic_leftovers_erased'));
+});

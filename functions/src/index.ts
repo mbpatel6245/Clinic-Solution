@@ -49,6 +49,7 @@ export {publicClinicCommand} from "./public_clinics.js";
 export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
 export {ownerDashboard} from "./owner_dashboard.js";
+import {eraseClinicData} from "./owner_admin.js";
 export {auditOwnerOpenings, auditPlatformSettings} from "./owner_admin.js";
 export {accessRequestCommand} from "./access_requests.js";
 export {clinicDataExport} from "./clinic_export.js";
@@ -611,17 +612,7 @@ export const cleanupDeletedClinic = onDocumentDeleted(
   // A large clinic holds many records: allow the longest run an event gets.
   {document: "clinics/{clinicId}", region: REGION, timeoutSeconds: 540, memory: "512MiB"},
   async (event) => {
-    const clinicId = event.params.clinicId;
-    const users = await db.collection("users")
-      .where("clinic_ids", "array-contains", clinicId)
-      .get();
-    await Promise.all(users.docs.map((user) => user.ref.update({
-      clinic_ids: FieldValue.arrayRemove(clinicId),
-      [`clinic_roles.${clinicId}`]: FieldValue.delete(),
-      [`clinic_role_lists.${clinicId}`]: FieldValue.delete(),
-      updated_at: FieldValue.serverTimestamp(),
-    })));
-    if (event.data) await db.recursiveDelete(event.data.ref);
+    await eraseClinicData(db, event.params.clinicId);
   },
 );
 

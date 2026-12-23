@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/auth/app_role.dart';
 import '../../../core/design/app_theme.dart';
+import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/owner_dashboard_repository.dart';
 import 'owner_console.dart';
@@ -15,12 +16,16 @@ class OwnerClinicsPage extends StatefulWidget {
     super.key,
     required this.console,
     required this.onEnter,
+    required this.onCreate,
     this.billing,
   });
   final OwnerConsole console;
 
   /// Opens the clinic's own workspace.
   final ValueChanged<String> onEnter;
+
+  /// Adds a new clinic.
+  final VoidCallback onCreate;
 
   /// Test seam for the stored plans.
   final Stream<Map<String, dynamic>>? billing;
@@ -29,7 +34,8 @@ class OwnerClinicsPage extends StatefulWidget {
 }
 
 class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
-  String _query = '', _filter = 'all';
+  String _query = '';
+  String get _filter => widget.console.clinicFilter;
   String t(String key) => ownerText(context, key);
 
   bool _matches(OwnerClinicStats c) {
@@ -48,13 +54,13 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
   }
 
   Future<void> _trash(String action, DeletedClinic c) async {
-    final purge = action == 'purgeClinic';
+    final purge = action != 'restoreClinic';
     final sure = !purge
         ? const OwnerConfirmation('')
         : await confirmOwnerAction(
             context,
             title: t('purgeTitle').replaceAll('{name}', c.name),
-            body: t('purgeBody'),
+            body: t(action == 'eraseLeftovers' ? 'eraseBody' : 'purgeBody'),
             action: t('purge'),
             field: t('typeName').replaceAll('{name}', c.name),
             mustMatch: c.name,
@@ -72,6 +78,55 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
     if (ok && mounted) widget.console.refresh();
   }
 
+  Future<void> _delete(OwnerClinicStats c) async {
+    final done = await deleteClinicFlow(
+      context,
+      widget.console.repository,
+      c.id,
+      c.name,
+    );
+    if (done && mounted) widget.console.refresh();
+  }
+
+  /// What the clinic pays, after its plan name.
+  String _price(OwnerClinicStats c) => c.mrrPaise > 0
+      ? ' (${ownerRupees(c.mrrPaise)} ${t('perMonth')})'
+      : c.grantUntil != null
+      ? ' (${t('freeGrant')})'
+      : '';
+
+  Widget _rowActions(OwnerClinicStats c) {
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.medium) {
+      return PopupMenuButton<VoidCallback>(
+        key: ValueKey('clinic-menu-${c.id}'),
+        onSelected: (action) => action(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: () => widget.console.openClinic(c.id),
+            child: Text(context.tr('admin', 'manage')),
+          ),
+          PopupMenuItem(value: () => _delete(c), child: Text(t('delete'))),
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedButton(
+          onPressed: () => widget.console.openClinic(c.id),
+          child: Text(context.tr('admin', 'manage')),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        TextButton(
+          key: ValueKey('clinic-delete-${c.id}'),
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          onPressed: () => _delete(c),
+          child: Text(t('delete')),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.console,
@@ -80,6 +135,14 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
             console: widget.console,
             title: t('clinicsTitle'),
             intro: t('clinicsIntro'),
+            actions: [
+              FilledButton.icon(
+                key: const Key('owner-new-clinic'),
+                onPressed: widget.onCreate,
+                icon: const Icon(Icons.add_business_outlined),
+                label: Text(context.tr('admin', 'newClinic')),
+              ),
+            ],
             builder: (context) => OwnerLoader<OwnerStats>(
               future: widget.console.stats,
               onRetry: widget.console.refresh,
@@ -129,12 +192,14 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                     ChoiceChip(
                       label: Text(t('filter_$f')),
                       selected: _filter == f,
-                      onSelected: (_) => setState(() => _filter = f),
+                      onSelected: (_) =>
+                          setState(() => widget.console.clinicFilter = f),
                     ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              if (shown.isEmpty) Text(t('noClinics')),
+              if (shown.isEmpty)
+                Text(t(s.clinics.isEmpty ? 'noClinicsYet' : 'noClinics')),
               for (final c in shown)
                 ListTile(
                   key: ValueKey('clinic-${c.id}'),
@@ -164,9 +229,10 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                         .replaceAll('{plan}', c.plan)
                         .replaceAll('{patients}', '${c.patients}')
                         .replaceAll('{staff}', '${c.staff}')
-                        .replaceAll('{visits}', '${c.appointments30d}'),
+                        .replaceAll('{visits}', '${c.appointments30d}')
+                        .replaceAll('{price}', _price(c)),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: _rowActions(c),
                   onTap: () => widget.console.openClinic(c.id),
                 ),
             ],
@@ -200,10 +266,44 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                             ),
                             TextButton(
                               key: ValueKey('purge-${c.id}'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.danger,
+                              ),
                               onPressed: () => _trash('purgeClinic', c),
                               child: Text(t('purge')),
                             ),
                           ],
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (s.leftovers.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppSection(
+            title: t('leftoverTitle'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(t('leftoverIntro')),
+                for (final c in s.leftovers)
+                  Padding(
+                    key: ValueKey('leftover-${c.id}'),
+                    padding: const EdgeInsets.only(top: AppSpacing.md),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(c.name)),
+                        const SizedBox(width: AppSpacing.sm),
+                        TextButton(
+                          key: ValueKey('erase-${c.id}'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                          ),
+                          onPressed: () => _trash('eraseLeftovers', c),
+                          child: Text(t('erase')),
                         ),
                       ],
                     ),
@@ -236,12 +336,16 @@ class _ClinicDetail extends StatefulWidget {
 class _ClinicDetailState extends State<_ClinicDetail> {
   late Future<Map<String, dynamic>> _detail = _load();
   final _note = TextEditingController();
+  String _savedNote = '';
   String t(String key) => ownerText(context, key);
   OwnerDashboardRepository get _repo => widget.console.repository;
 
   Future<Map<String, dynamic>> _load() async {
     final d = await _repo.run('clinicDetail', {'clinicId': widget.clinicId});
-    if (mounted) _note.text = '${d['note'] ?? ''}';
+    final stored = '${d['note'] ?? ''}';
+    // A reload must not wipe a note that is still being typed.
+    if (mounted && _note.text == _savedNote) _note.text = stored;
+    _savedNote = stored;
     return d;
   }
 
