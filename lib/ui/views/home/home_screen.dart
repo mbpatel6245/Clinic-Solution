@@ -1109,7 +1109,11 @@ class _HomeScreenState extends State<HomeScreen> {
       await authUser.verifyBeforeUpdateEmail(requestedEmail);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification sent to $requestedEmail.')),
+          SnackBar(
+            content: Text(
+              '${context.tr('home', 'emailCheck')} $requestedEmail',
+            ),
+          ),
         );
       }
     }
@@ -1119,62 +1123,77 @@ class _HomeScreenState extends State<HomeScreen> {
     final password = TextEditingController();
     final confirmation = TextEditingController();
     final required = context.read<SessionController>().mustChangePassword;
+    String? problem;
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: !required,
-      builder: (dialogContext) => PopScope(
-        canPop: !required,
-        child: AlertDialog(
-          title: Text(
-            required
-                ? context.tr('home', 'setYourNewPassword')
-                : context.tr('home', 'changePassword'),
-          ),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: password,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: context.tr('home', 'newPassword'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: confirmation,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: context.tr('home', 'confirmPassword'),
-                  ),
-                ),
-              ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => PopScope(
+          canPop: !required,
+          child: AlertDialog(
+            title: Text(
+              required
+                  ? context.tr('home', 'setYourNewPassword')
+                  : context.tr('home', 'changePassword'),
             ),
-          ),
-          actions: [
-            if (!required)
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(context.tr('home', 'cancel')),
-              ),
-            FilledButton(
-              onPressed: () {
-                if (password.text.length < 8 ||
-                    password.text != confirmation.text) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text(context.tr('home', 'useAtLeast8Matching')),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr(
+                      'home',
+                      required ? 'passwordRequiredHint' : 'passwordHint',
                     ),
-                  );
-                  return;
-                }
-                Navigator.pop(dialogContext, true);
-              },
-              child: Text(context.tr('home', 'updatePassword')),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: password,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: context.tr('home', 'newPassword'),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: confirmation,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: context.tr('home', 'confirmPassword'),
+                      errorText: problem,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
+            actions: [
+              if (!required)
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.tr('home', 'cancel')),
+                ),
+              FilledButton(
+                onPressed: () {
+                  if (password.text.length < 8 ||
+                      password.text != confirmation.text) {
+                    setLocal(
+                      () => problem = context.tr(
+                        'home',
+                        password.text.length < 8
+                            ? 'passwordShort'
+                            : 'passwordDiffers',
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, true);
+                },
+                child: Text(context.tr('home', 'updatePassword')),
+              ),
+            ],
+          ),
         ),
       ),
     );

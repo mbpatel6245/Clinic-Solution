@@ -1420,6 +1420,7 @@ class FirebaseFireStore with ChangeNotifier {
     AppRole role, {
     String? clinicId,
     List<AppRole>? roles,
+    String name = '',
     String phone = '',
     String locale = 'en',
   }) async {
@@ -1458,6 +1459,7 @@ class FirebaseFireStore with ChangeNotifier {
     await _queueWrite(
       document.set({
         'email': normalizedEmail,
+        'name': name.trim(),
         'phone': phone.trim(),
         'locale': locale,
         'role': selectedRoles.first.storageValue,

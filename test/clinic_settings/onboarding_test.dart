@@ -61,7 +61,7 @@ void main() {
       '19:00',
     );
     await next();
-    expect(find.textContaining('HH:MM'), findsWidgets);
+    expect(find.textContaining('Opening must be before closing'), findsWidgets);
     await tester.enterText(
       find.widgetWithText(TextField, 'Opens at *'),
       '09:30',

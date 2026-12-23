@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../shared/presentation/guarded_dialog_content.dart';
-import 'package:intl/intl.dart';
+import '../../../core/design/revamp_labels.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../domain/patient_directory.dart';
 import 'patient_labels.dart';
+import 'patient_picker.dart';
 
 class RegistrationReview extends StatefulWidget {
   const RegistrationReview({
@@ -46,6 +47,9 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                     p,
                     snapshot.data ?? [],
                   );
+                  final checked = snapshot.hasData && !snapshot.hasError;
+                  // Nothing to compare when nobody similar is registered.
+                  final compared = matches.isEmpty || (_reviewed && _separate);
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,22 +70,30 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                           spacing: 32,
                           runSpacing: 12,
                           children: [
-                            Text('${p.phone}\n${p.email ?? ''}'),
-                            Text(
-                              '${p.gender}\n${p.dateOfBirth == null ? '—' : DateFormat.yMMMd().format(p.dateOfBirth!)}',
-                            ),
+                            for (final detail in [
+                              p.phone,
+                              p.email ?? '',
+                              if (p.gender.isNotEmpty)
+                                RevampLabels.of(context).text(p.gender),
+                              patientAge(context, p),
+                            ].where((v) => v.isNotEmpty))
+                              Text(detail),
                             Text(p.address),
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
                       AppSection(
-                        title: l('possibleMatch'),
+                        title: l(
+                          matches.isEmpty ? 'duplicateCheck' : 'possibleMatch',
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(l('matchHint')),
-                            const SizedBox(height: 12),
+                            if (matches.isNotEmpty) ...[
+                              Text(l('matchHint')),
+                              const SizedBox(height: 12),
+                            ],
                             if (snapshot.hasError)
                               Text(l('loadError'))
                             else if (!snapshot.hasData)
@@ -93,16 +105,17 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                                 ListTile(
                                   title: Text(match.fullName),
                                   subtitle: Text(
-                                    '${match.id} · ${match.phone}',
+                                    patientSummary(context, match),
                                   ),
                                 ),
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: _reviewed,
-                              onChanged: (v) =>
-                                  setState(() => _reviewed = v ?? false),
-                              title: Text(l('reviewed')),
-                            ),
+                            if (matches.isNotEmpty)
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _reviewed,
+                                onChanged: (v) =>
+                                    setState(() => _reviewed = v ?? false),
+                                title: Text(l('reviewed')),
+                              ),
                             if (matches.isNotEmpty)
                               CheckboxListTile(
                                 contentPadding: EdgeInsets.zero,
@@ -133,7 +146,7 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                                 l(
                                   p.notificationConsent == true
                                       ? 'yes'
-                                      : 'unknown',
+                                      : 'noMessages',
                                 ),
                               ),
                             ),
@@ -141,6 +154,14 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                         ),
                       ),
                       const SizedBox(height: 24),
+                      if (checked && !(compared && _care)) ...[
+                        Text(
+                          l(compared ? 'needConsent' : 'needCompare'),
+                          textAlign: TextAlign.end,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Wrap(
                         alignment: WrapAlignment.spaceBetween,
                         spacing: 12,
@@ -151,12 +172,7 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                             child: Text(l('edit')),
                           ),
                           FilledButton(
-                            onPressed:
-                                snapshot.hasData &&
-                                    !snapshot.hasError &&
-                                    _reviewed &&
-                                    _care &&
-                                    (matches.isEmpty || _separate)
+                            onPressed: checked && compared && _care
                                 ? () => Navigator.pop(context, true)
                                 : null,
                             child: Text(l('confirm')),

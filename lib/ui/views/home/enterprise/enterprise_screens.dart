@@ -42,6 +42,7 @@ import '../../../../data/datasources/enterprise_models.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
+import '../../../widgets/clock_field.dart';
 import 'notification_templates_screen.dart';
 import '../revamp/queue_workspace.dart';
 import '../revamp/patient_registry.dart';
@@ -135,8 +136,6 @@ class ClinicSetupScreen extends StatelessWidget {
                           clinic: clinic,
                           onEdit: () => _editClinic(context, clinic),
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        const RoleAccessMatrix(),
                       ],
                     );
                     final side = Column(
@@ -207,7 +206,9 @@ class ClinicSetupScreen extends StatelessWidget {
                           ? 'disabledPlatformWide'
                           : _coreModules.contains(module)
                           ? 'coreClinicalModule'
-                          : 'optionalEnableWhenThisClinic',
+                          : isOwner
+                          ? 'optionalEnableWhenThisClinic'
+                          : 'moduleAskUvilo',
                     ),
                     onChanged: (module, on) {
                       final modules = {...selectedClinic!.enabledModules};
@@ -360,16 +361,16 @@ class ClinicSetupScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: _field(
-                          openingTime,
-                          context.tr('admin', 'openingTimeHhMm'),
+                        child: ClockField(
+                          controller: openingTime,
+                          label: context.tr('onboard', 'opensAt'),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _field(
-                          closingTime,
-                          context.tr('admin', 'closingTimeHhMm'),
+                        child: ClockField(
+                          controller: closingTime,
+                          label: context.tr('onboard', 'closesAt'),
                         ),
                       ),
                     ],
@@ -482,21 +483,38 @@ class ClinicSetupScreen extends StatelessWidget {
         );
         if (confirmed != true || !context.mounted) return;
       }
-      await context.read<FirebaseFireStore>().saveClinic(
-        clinic.copyWith(
-          name: name.text,
-          code: code.text,
-          phone: phone.text,
-          address: address.text,
-          active: active,
-          openingTime: openingTime.text,
-          closingTime: closingTime.text,
-          workingDays: workingDays,
-          sharePrescriptionsWithPatients: sharePrescriptions,
-          shareClinicalArtifactsWithPatients: shareArtifacts,
-          aiEnabled: aiEnabled,
-        ),
-      );
+      try {
+        await context.read<FirebaseFireStore>().saveClinic(
+          clinic.copyWith(
+            name: name.text,
+            code: code.text,
+            phone: phone.text,
+            address: address.text,
+            active: active,
+            openingTime: openingTime.text,
+            closingTime: closingTime.text,
+            workingDays: workingDays,
+            sharePrescriptionsWithPatients: sharePrescriptions,
+            shareClinicalArtifactsWithPatients: shareArtifacts,
+            aiEnabled: aiEnabled,
+          ),
+        );
+        if (context.mounted)
+          _notice(context, context.tr('admin', 'clinicSaved'));
+      } catch (error) {
+        if (context.mounted) {
+          _notice(
+            context,
+            context.tr(
+              'admin',
+              error is StateError &&
+                      error.message == FirebaseFireStore.clinicNameTaken
+                  ? 'clinicNameTaken'
+                  : 'clinicNotSaved',
+            ),
+          );
+        }
+      }
     }
   }
 

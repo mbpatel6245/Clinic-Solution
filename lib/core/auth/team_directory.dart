@@ -24,3 +24,8 @@ bool invitationAccessIsActive(TeamInvitation invitation, UserModel member) {
       : invitation.roles;
   return requested.every(granted.contains);
 }
+
+/// Roles a clinic gives to its own people. Patients register themselves, and
+/// the platform owner is not part of any clinic's team.
+bool isStaffRole(AppRole role) =>
+    role != AppRole.platformOwner && role != AppRole.patient;

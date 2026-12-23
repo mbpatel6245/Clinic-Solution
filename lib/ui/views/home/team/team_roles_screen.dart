@@ -49,8 +49,29 @@ class TeamRolesScreen extends StatelessWidget {
                         // Not for a clinic that was deleted since.
                         clinicNames.containsKey(invite.clinicId) &&
                         !users.any(
-                          (user) => invitationMatchesMember(invite, user),
+                          (user) => invitationAccessIsActive(invite, user),
                         ),
+                  )
+                  .toList();
+              // New clinics asking to join. Someone who was invited is already
+              // in the list above, and is approved there.
+              final waiting = [
+                if (isOwner)
+                  for (final user in users)
+                    if (user.status == 'pending' &&
+                        !pending.any(
+                          (invite) => invitationMatchesMember(invite, user),
+                        ))
+                      user,
+              ];
+              final members = users
+                  .where(
+                    (user) =>
+                        !waiting.contains(user) &&
+                        !(user.status == 'pending' &&
+                            pending.any(
+                              (invite) => invitationMatchesMember(invite, user),
+                            )),
                   )
                   .toList();
               final loading =
@@ -64,9 +85,10 @@ class TeamRolesScreen extends StatelessWidget {
                   children: [
                     AppPageHeading(
                       title: strings.teamAndRoles,
-                      introduction: isOwner
-                          ? context.tr('team', 'approvePendingRequestsWithThe')
-                          : context.tr('team', 'clinicsAndTeamIntro'),
+                      introduction: context.tr(
+                        'team',
+                        isOwner ? 'introOwner' : 'intro',
+                      ),
                       actions: [
                         FilledButton.icon(
                           onPressed: clinics.isEmpty
@@ -82,21 +104,72 @@ class TeamRolesScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (pending.isNotEmpty) ...[
+                    if (pending.isNotEmpty || waiting.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.lg),
                       AppSection(
-                        title: 'Pending approvals (${pending.length})',
+                        title:
+                            '${context.tr('team', 'waitingTitle')} (${pending.length + waiting.length})',
+                        tone: AppPanelTone.highlight,
                         child: Column(
-                          children: pending
-                              .map(
-                                (invite) => _invitationTile(
-                                  context,
-                                  invite,
-                                  clinicNames,
-                                  isOwner,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              context.tr(
+                                'team',
+                                isOwner ? 'waitingOwner' : 'waitingAdmin',
+                              ),
+                            ),
+                            for (final invite in pending)
+                              _PendingRow(
+                                title: invite.name.isEmpty
+                                    ? invite.email
+                                    : '${invite.name} · ${invite.email}',
+                                lines: [
+                                  '${_roleNames(invite)} · ${clinicNames[invite.clinicId] ?? ''}',
+                                  _emailState(context, invite),
+                                  if (invite.approvalError.isNotEmpty)
+                                    context.tr('team', 'approvalFailed'),
+                                ],
+                                onApprove: isOwner
+                                    ? () => _approveInvite(context, invite)
+                                    : null,
+                                rejectLabel: context.tr(
+                                  'team',
+                                  'cancelInvitation',
                                 ),
-                              )
-                              .toList(),
+                                onReject: () => _deleteInvite(context, invite),
+                                onResend: isOwner
+                                    ? () => _resendInvite(context, invite)
+                                    : null,
+                              ),
+                            for (final user in waiting)
+                              _PendingRow(
+                                title: user.name.isEmpty
+                                    ? user.email
+                                    : '${user.name} · ${user.email}',
+                                lines: [
+                                  if (user.requestedClinicName.isNotEmpty)
+                                    '${context.tr('team', 'wantsClinic')}: ${user.requestedClinicName}',
+                                  if (user.phone.isNotEmpty) user.phone,
+                                ],
+                                onApprove: () => _approveRegistration(
+                                  context,
+                                  user,
+                                  clinics,
+                                ),
+                                rejectLabel: context.tr(
+                                  'team',
+                                  'rejectRequest',
+                                ),
+                                onReject: () => _deleteMember(
+                                  context,
+                                  user,
+                                  isOwner: true,
+                                  clinicId: session.activeClinicId,
+                                  pendingRequest: true,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -128,14 +201,14 @@ class TeamRolesScreen extends StatelessWidget {
                             children: [
                               if (loading)
                                 const Center(child: CircularProgressIndicator())
-                              else if (users.isEmpty)
+                              else if (members.isEmpty)
                                 AppSection(
                                   child: Center(
                                     child: Text(strings.noTeamMembers),
                                   ),
                                 )
                               else
-                                ...users.map(
+                                ...members.map(
                                   (user) => Padding(
                                     padding: const EdgeInsets.only(
                                       bottom: AppSpacing.sm,
@@ -146,30 +219,6 @@ class TeamRolesScreen extends StatelessWidget {
                                       clinics: clinics,
                                       isOwner: isOwner,
                                       activeClinicId: session.activeClinicId,
-                                      invitationDetails: invitations
-                                          .where(
-                                            (invite) =>
-                                                invite.status == 'pending' &&
-                                                invitationMatchesMember(
-                                                  invite,
-                                                  user,
-                                                ),
-                                          )
-                                          .map(
-                                            (invite) => _invitationTile(
-                                              context,
-                                              invite,
-                                              clinicNames,
-                                              isOwner,
-                                              linked: true,
-                                              accessActive:
-                                                  invitationAccessIsActive(
-                                                    invite,
-                                                    user,
-                                                  ),
-                                            ),
-                                          )
-                                          .toList(),
                                     ),
                                   ),
                                 ),
@@ -179,7 +228,7 @@ class TeamRolesScreen extends StatelessWidget {
                         final main = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (clinics.isNotEmpty) ...[
+                            if (clinics.length > 1) ...[
                               _ClinicSwitcherCard(
                                 clinics: clinics,
                                 activeClinicId: session.activeClinicId,
@@ -192,86 +241,7 @@ class TeamRolesScreen extends StatelessWidget {
                             const RoleAccessMatrix(),
                           ],
                         );
-                        final side = Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SettingsCard(
-                              title: context.tr('team', 'inviteStaffTitle'),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    context.tr('team', 'inviteStaffBody'),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                  ),
-                                  const SizedBox(height: AppSpacing.md),
-                                  OutlinedButton.icon(
-                                    onPressed: clinics.isEmpty
-                                        ? null
-                                        : () => _invite(
-                                            context,
-                                            clinics,
-                                            isOwner,
-                                            session.activeClinicId,
-                                          ),
-                                    icon: const Icon(
-                                      Icons.person_add_alt_1_outlined,
-                                    ),
-                                    label: Text(
-                                      context.tr('team', 'inviteMember'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            SettingsCard(
-                              title: context.tr('team', 'accessAudit'),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AppDetail(
-                                    label: context.tr('team', 'currentContext'),
-                                    value: active == null
-                                        ? '—'
-                                        : [
-                                            active.name,
-                                            if (active.code.isNotEmpty)
-                                              active.code.toUpperCase(),
-                                          ].join(' · '),
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Text(
-                                    context.tr('team', 'switchNote'),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        );
-                        if (box.maxWidth < 1000) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              main,
-                              const SizedBox(height: AppSpacing.md),
-                              side,
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: main),
-                            const SizedBox(width: AppSpacing.md),
-                            SizedBox(width: 300, child: side),
-                          ],
-                        );
+                        return main;
                       },
                     ),
                   ],
@@ -284,86 +254,17 @@ class TeamRolesScreen extends StatelessWidget {
     );
   }
 
-  Widget _invitationTile(
-    BuildContext context,
-    TeamInvitation invite,
-    Map<String, String> clinicNames,
-    bool isOwner, {
-    bool linked = false,
-    bool accessActive = false,
-  }) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: linked
-          ? null
-          : CircleAvatar(
-              child: Text(
-                invite.email.isEmpty ? '?' : invite.email[0].toUpperCase(),
-              ),
-            ),
-      title: Text(
-        linked
-            ? 'Invitation · ${clinicNames[invite.clinicId] ?? invite.clinicId}'
-            : invite.email,
-      ),
-      subtitle: Text(
-        [
-          if (accessActive)
-            context.tr('team', 'clinicAccessAlreadyApprovedInvitation')
-          else
-            '${(invite.roles.isEmpty ? [invite.role] : invite.roles).map((role) => role.displayName).join(', ')} · Awaiting approval',
-          if (!linked) clinicNames[invite.clinicId] ?? invite.clinicId,
-          'Email: ${invite.notificationStatus}',
-          if (invite.notificationSmsStatus.isNotEmpty)
-            'SMS: ${invite.notificationSmsStatus}',
-          if (!accessActive && invite.approvalStatus != 'pending')
-            'Approval: ${invite.approvalStatus}',
-          if (invite.notificationError.isNotEmpty) invite.notificationError,
-          if (!accessActive && invite.approvalError.isNotEmpty)
-            invite.approvalError,
-        ].join('\n'),
-      ),
-      trailing: isOwner
-          ? PopupMenuButton<String>(
-              tooltip: context.tr('team', 'manageInvitation'),
-              onSelected: (action) {
-                if (action == 'approve') {
-                  _approveInvite(context, invite);
-                } else if (action == 'resend') {
-                  _resendInvite(context, invite);
-                } else if (action == 'reject') {
-                  _deleteInvite(context, invite, accessActive: accessActive);
-                }
-              },
-              itemBuilder: (_) => [
-                if (!accessActive)
-                  PopupMenuItem(
-                    value: 'approve',
-                    child: Text(context.tr('team', 'approveMember')),
-                  ),
-                PopupMenuItem(
-                  value: 'resend',
-                  child: Text(context.tr('team', 'resendInvitationEmail')),
-                ),
-                PopupMenuItem(
-                  value: 'reject',
-                  child: Text(
-                    accessActive
-                        ? context.tr('team', 'removeInvitationRecord')
-                        : context.tr('team', 'rejectRemove'),
-                  ),
-                ),
-              ],
-            )
-          : Chip(
-              label: Text(
-                accessActive
-                    ? context.tr('team', 'active')
-                    : context.tr('team', 'pending'),
-              ),
-            ),
-    );
-  }
+  static String _roleNames(TeamInvitation invite) =>
+      (invite.roles.isEmpty ? [invite.role] : invite.roles)
+          .map((role) => role.displayName)
+          .join(', ');
+
+  static String _emailState(BuildContext context, TeamInvitation invite) =>
+      context.tr('team', switch (invite.notificationStatus) {
+        'sent' => 'emailSent',
+        'failed' || 'skipped' => 'emailFailed',
+        _ => 'emailSending',
+      });
 
   Future<void> _invite(
     BuildContext context,
@@ -371,122 +272,22 @@ class TeamRolesScreen extends StatelessWidget {
     bool isOwner,
     String activeClinicId,
   ) async {
-    final email = TextEditingController();
-    final phone = TextEditingController();
-    final roles = <AppRole>{AppRole.doctor};
-    var clinicId = clinics.any((clinic) => clinic.id == activeClinicId)
-        ? activeClinicId
-        : clinics.first.id;
-    final saved = await showDialog<bool>(
+    final sent = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text(context.tr('team', 'inviteTeamMember')),
-          content: SizedBox(
-            width: 460,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: context.tr('team', 'email'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: context.tr(
-                      'team',
-                      'phoneForSmsInvitationOptional',
-                    ),
-                  ),
-                ),
-                if (isOwner) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<String>(
-                    initialValue: clinicId,
-                    decoration: InputDecoration(
-                      labelText: context.tr('team', 'clinic'),
-                    ),
-                    items: clinics
-                        .map(
-                          (clinic) => DropdownMenuItem(
-                            value: clinic.id,
-                            child: Text(clinic.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) =>
-                        setState(() => clinicId = value ?? clinicId),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    context.tr('team', 'clinicRoles'),
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: AppRole.values
-                      .where((item) => item != AppRole.platformOwner)
-                      .map(
-                        (item) => FilterChip(
-                          label: Text(item.displayName),
-                          selected: roles.contains(item),
-                          onSelected: (selected) => setState(() {
-                            if (selected) {
-                              roles.add(item);
-                            } else if (roles.length > 1) {
-                              roles.remove(item);
-                            }
-                          }),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(context.tr('team', 'cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(context.tr('team', 'createInvitation')),
-            ),
-          ],
-        ),
+      barrierDismissible: false,
+      builder: (_) => _InviteDialog(
+        service: context.read<FirebaseFireStore>(),
+        clinics: clinics,
+        chooseClinic: isOwner,
+        clinicId: clinics.any((clinic) => clinic.id == activeClinicId)
+            ? activeClinicId
+            : clinics.first.id,
       ),
     );
-    if (saved == true && email.text.trim().contains('@') && context.mounted) {
-      await context.read<FirebaseFireStore>().inviteTeamMember(
-        email.text,
-        roles.first,
-        clinicId: clinicId,
-        roles: roles.toList(),
-        phone: phone.text,
-        locale: Localizations.localeOf(context).languageCode,
-      );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.tr('team', 'invitationCreatedASecureAccount'),
-            ),
-          ),
-        );
-      }
+    if (sent == true && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('team', 'inviteSent'))));
     }
   }
 
@@ -552,7 +353,6 @@ class _TeamMemberCard extends StatelessWidget {
     required this.clinics,
     required this.isOwner,
     required this.activeClinicId,
-    this.invitationDetails = const [],
   });
 
   final UserModel user;
@@ -560,7 +360,6 @@ class _TeamMemberCard extends StatelessWidget {
   final List<ClinicProfile> clinics;
   final bool isOwner;
   final String activeClinicId;
-  final List<Widget> invitationDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -571,11 +370,6 @@ class _TeamMemberCard extends StatelessWidget {
                 '${clinicNames[id] ?? id} (${(user.clinicRoleLists[id] ?? [user.clinicRoles[id] ?? user.role]).map((role) => AppRole.fromValue(role).displayName).join(', ')})',
           );
     final currentUser = user.id == ClinicAuth.instance.currentUser?.uid;
-    final isAdmin = [
-      user.role,
-      ...user.clinicRoles.values,
-      for (final roles in user.clinicRoleLists.values) ...roles,
-    ].any((r) => AppRole.fromValue(r) == AppRole.clinicAdmin);
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.softLine)),
@@ -611,17 +405,17 @@ class _TeamMemberCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       if (user.phone.isNotEmpty) Text(user.phone),
-                      Text(
-                        user.status == 'pending'
-                            ? context.tr('team', 'accessAwaitingOwnerApproval')
-                            : 'Access: ${user.status}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: user.status == 'pending'
-                              ? AppColors.warning
-                              : AppColors.primary,
-                          fontWeight: FontWeight.w600,
+                      if (user.status != 'approved')
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xs),
+                          child: AppStatusPill(
+                            context.tr(
+                              'team',
+                              user.status == 'pending' ? 'pending' : 'noAccess',
+                            ),
+                            tone: AppStatusTone.warning,
+                          ),
                         ),
-                      ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         memberships.join(' • '),
@@ -629,88 +423,53 @@ class _TeamMemberCard extends StatelessWidget {
                           color: AppColors.inkMuted,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      AppStatusPill(
-                        isAdmin
-                            ? context.tr('team', 'adminGranted')
-                            : context.tr('team', 'adminNotGranted'),
-                        tone: isAdmin
-                            ? AppStatusTone.positive
-                            : AppStatusTone.neutral,
-                      ),
                     ],
                   ),
                 ),
-                if (isOwner && user.status == 'pending') ...[
-                  IconButton(
-                    tooltip: context.tr('team', 'approveRequest'),
-                    onPressed: () =>
-                        _approveRegistration(context, user, clinics),
-                    icon: const Icon(Icons.check_circle_outline),
-                  ),
-                  IconButton(
-                    tooltip: context.tr('team', 'rejectRequest'),
-                    onPressed: currentUser
-                        ? null
-                        : () => _deleteMember(
-                            context,
-                            user,
-                            isOwner: true,
-                            clinicId: activeClinicId,
-                            pendingRequest: true,
-                          ),
-                    icon: const Icon(Icons.cancel_outlined),
-                  ),
-                ],
-                if (!(isOwner && user.status == 'pending'))
-                  PopupMenuButton<String>(
-                    tooltip: context.tr('team', 'manageMember'),
-                    enabled: !currentUser,
-                    onSelected: (action) {
-                      if (action == 'details') {
-                        _editMember(context, user);
-                      } else if (action == 'roles') {
-                        _editRole(
-                          context,
-                          user,
-                          clinics,
-                          isOwner,
-                          activeClinicId,
-                        );
-                      } else if (action == 'delete') {
-                        _deleteMember(
-                          context,
-                          user,
-                          isOwner: isOwner,
-                          clinicId: activeClinicId,
-                        );
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'details',
-                        child: Text(context.tr('team', 'editMemberDetails')),
+                PopupMenuButton<String>(
+                  tooltip: context.tr('team', 'manageMember'),
+                  enabled: !currentUser,
+                  onSelected: (action) {
+                    if (action == 'details') {
+                      _editMember(context, user);
+                    } else if (action == 'roles') {
+                      _editRole(
+                        context,
+                        user,
+                        clinics,
+                        isOwner,
+                        activeClinicId,
+                      );
+                    } else if (action == 'delete') {
+                      _deleteMember(
+                        context,
+                        user,
+                        isOwner: isOwner,
+                        clinicId: activeClinicId,
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'details',
+                      child: Text(context.tr('team', 'editMemberDetails')),
+                    ),
+                    PopupMenuItem(
+                      value: 'roles',
+                      child: Text(context.tr('team', 'manageClinicRoles')),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(
+                        isOwner
+                            ? context.tr('team', 'deleteMember')
+                            : context.tr('team', 'removeFromThisClinic'),
                       ),
-                      PopupMenuItem(
-                        value: 'roles',
-                        child: Text(context.tr('team', 'manageClinicRoles')),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(
-                          isOwner
-                              ? context.tr('team', 'deleteMember')
-                              : context.tr('team', 'removeFromThisClinic'),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
               ],
             ),
-            if (invitationDetails.isNotEmpty) ...[
-              const Divider(),
-              ...invitationDetails,
-            ],
           ],
         ),
       ),
@@ -736,14 +495,16 @@ Future<void> _editRole(
       (user.clinicRoleLists[clinicId] ??
               [user.clinicRoles[clinicId] ?? user.role])
           .map(AppRole.fromValue)
-          .where((role) => role != AppRole.platformOwner)
+          .where(isStaffRole)
           .toSet();
   if (roles.isEmpty) roles = {AppRole.doctor};
   final saved = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: Text('Edit ${user.name.isEmpty ? user.email : user.name}'),
+        title: Text(
+          '${context.tr('team', 'manageClinicRoles')} · ${user.name.isEmpty ? user.email : user.name}',
+        ),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -769,7 +530,7 @@ Future<void> _editRole(
                         (user.clinicRoleLists[clinicId] ??
                                 [user.clinicRoles[clinicId] ?? user.role])
                             .map(AppRole.fromValue)
-                            .where((role) => role != AppRole.platformOwner)
+                            .where(isStaffRole)
                             .toSet();
                     if (roles.isEmpty) roles = {AppRole.doctor};
                   }),
@@ -787,7 +548,7 @@ Future<void> _editRole(
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: AppRole.values
-                    .where((item) => item != AppRole.platformOwner)
+                    .where(isStaffRole)
                     .map(
                       (item) => FilterChip(
                         label: Text(item.displayName),
@@ -956,7 +717,7 @@ Future<void> _editMember(BuildContext context, UserModel user) async {
             const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: Alignment.centerLeft,
-              child: Text('Login email: ${user.email}'),
+              child: Text('${context.tr('team', 'email')}: ${user.email}'),
             ),
           ],
         ),
@@ -989,13 +750,14 @@ Future<void> _deleteMember(
   required String clinicId,
   bool pendingRequest = false,
 }) async {
+  final who = user.name.isEmpty ? user.email : user.name;
   final confirmed = await _confirm(
     context,
     pendingRequest
-        ? 'Reject ${user.name.isEmpty ? user.email : user.name} and permanently remove this access request?'
+        ? '$who\n\n${context.tr('team', 'rejectAsk')}'
         : isOwner
-        ? 'Delete ${user.name.isEmpty ? user.email : user.name}? This removes platform access.'
-        : 'Remove ${user.name.isEmpty ? user.email : user.name} from this clinic?',
+        ? '$who\n\n${context.tr('team', 'deleteAsk')}'
+        : '$who\n\n${context.tr('team', 'removeAsk')}',
   );
   if (confirmed && context.mounted) {
     final service = context.read<FirebaseFireStore>();
@@ -1123,6 +885,240 @@ class _ClinicSwitcherCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Someone waiting for access, with buttons that say what they do.
+class _PendingRow extends StatelessWidget {
+  const _PendingRow({
+    required this.title,
+    required this.lines,
+    required this.onReject,
+    required this.rejectLabel,
+    this.onApprove,
+    this.onResend,
+  });
+  final String title, rejectLabel;
+  final List<String> lines;
+  final VoidCallback onReject;
+  final VoidCallback? onApprove, onResend;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.sm,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: text.titleSmall),
+              for (final line in lines) Text(line, style: text.bodySmall),
+            ],
+          ),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              if (onApprove != null)
+                FilledButton(
+                  onPressed: onApprove,
+                  child: Text(context.tr('team', 'approve')),
+                ),
+              if (onResend != null)
+                OutlinedButton(
+                  onPressed: onResend,
+                  child: Text(context.tr('team', 'resendInvitationEmail')),
+                ),
+              TextButton(onPressed: onReject, child: Text(rejectLabel)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InviteDialog extends StatefulWidget {
+  const _InviteDialog({
+    required this.service,
+    required this.clinics,
+    required this.clinicId,
+    required this.chooseClinic,
+  });
+  final FirebaseFireStore service;
+  final List<ClinicProfile> clinics;
+  final String clinicId;
+  final bool chooseClinic;
+
+  @override
+  State<_InviteDialog> createState() => _InviteDialogState();
+}
+
+class _InviteDialogState extends State<_InviteDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController(),
+      _email = TextEditingController(),
+      _phone = TextEditingController();
+  final _roles = <AppRole>{};
+  late String _clinicId = widget.clinicId;
+  bool _busy = false, _checked = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() => _checked = true);
+    if (!_form.currentState!.validate() || _roles.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.service.inviteTeamMember(
+        _email.text,
+        _roles.first,
+        name: _name.text,
+        clinicId: _clinicId,
+        roles: _roles.toList(),
+        phone: _phone.text,
+        locale: Localizations.localeOf(context).languageCode,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error is StateError
+            ? error.message.replaceFirst('team.', '')
+            : 'inviteFailed';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String key) => context.tr('team', key);
+    final text = Theme.of(context).textTheme;
+    Widget problem(String key) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Text(
+        t(key),
+        style: text.bodySmall?.copyWith(color: AppColors.danger),
+      ),
+    );
+    return AlertDialog(
+      title: Text(t('inviteTeamMember')),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(t('inviteHow'), style: text.bodyMedium),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _name,
+                  enabled: !_busy,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(labelText: t('fullName')),
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? t('needName') : null,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _email,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(labelText: t('email')),
+                  validator: (v) =>
+                      RegExp(
+                        r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                      ).hasMatch(v?.trim() ?? '')
+                      ? null
+                      : t('needEmail'),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _phone,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: t('phoneForSmsInvitationOptional'),
+                  ),
+                ),
+                if (widget.chooseClinic) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String>(
+                    initialValue: _clinicId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: t('clinic')),
+                    items: [
+                      for (final clinic in widget.clinics)
+                        DropdownMenuItem(
+                          value: clinic.id,
+                          child: Text(clinic.name),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) =>
+                              setState(() => _clinicId = value ?? _clinicId),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                Text(t('clinicRoles'), style: text.titleSmall),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final role in AppRole.values.where(isStaffRole))
+                      FilterChip(
+                        label: Text(role.displayName),
+                        selected: _roles.contains(role),
+                        onSelected: _busy
+                            ? null
+                            : (selected) => setState(
+                                () => selected
+                                    ? _roles.add(role)
+                                    : _roles.remove(role),
+                              ),
+                      ),
+                  ],
+                ),
+                if (_checked && _roles.isEmpty) problem('needRole'),
+                if (_error != null) problem(_error!),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
+          child: Text(t('cancel')),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _send,
+          child: Text(t(_busy ? 'sending' : 'sendInvitation')),
+        ),
+      ],
     );
   }
 }
