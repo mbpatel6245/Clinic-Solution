@@ -36,6 +36,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 | Theme tokens, shared widgets | `lib/core/design/app_theme.dart`, `lib/ui/widgets/app_design.dart`, `lib/ui/widgets/review_flow.dart` |
 | Cloud Functions | `functions/src/<topic>.ts`, exported from `functions/src/index.ts` |
 | Access rules, indexes | `firestore.rules`, `firestore.indexes.json` |
+| How the parts work together | `docs/ai-context/` (start with `architecture.md`, open only the file you need) |
 | Deploy and setup steps | `docs/release/deploy-checklist.md` (grep `^## `, read one section) |
 
 ## Architecture rules
@@ -50,7 +51,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 ## Conventions
 
 - **Reuse first.** Grep `app_design.dart` and the feature's folder before writing a widget, helper or model.
-- **Styling:** use `AppColors`, `AppSpacing`, `AppRadius` and the theme, with no raw colours or radii in screens. Style a control once in `AppTheme`, not per screen.
+- **Styling:** use `AppColors`, `AppSpacing`, `AppRadius`, `AppFontSize` and the theme, with no raw colours, radii or font sizes in screens. Style a control once in `AppTheme`, not per screen.
 - **Text:** no hardcoded user-facing strings. Use `context.tr('namespace', 'key')`. Add the key to `lib/l10n/catalog/en.json` (missing translations fall back to English), then run `dart run tool/gen_label_catalog.dart`. Files already using `AppLocalizations` take keys from `lib/l10n/intl_*.arb`, then `flutter gen-l10n`.
 - **New public page:** also update `tool/seo/build_pages.cjs`, `page_titles.dart` and `web/.htaccess`.
 - Run `dart format` only on files you changed.
