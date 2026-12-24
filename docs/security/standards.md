@@ -31,7 +31,7 @@ Uvilo does not fully meet level 2 yet. The open gaps are below.
 | Unattended computer (V7.3.1) | Web and desktop lock after 30 minutes and ask for the password. See below |
 | App switcher (MASVS-PLATFORM) | iPhone and Android 13 and newer show a blank preview |
 | Logs (V16.2.5) | Log lines hold no email addresses or stock details |
-| Package updates (V15.2.1) | Dependabot proposes updates weekly for Flutter, server and GitHub Actions packages |
+| Package updates (V15.2.1) | Dependabot proposes updates monthly for Flutter, server and GitHub Actions packages |
 
 ## Sign-out and the idle lock
 
