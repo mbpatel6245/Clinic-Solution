@@ -47,7 +47,7 @@ Workspace pages are not routes. `HomeScreen` builds a list of `_WorkspaceDestina
 - Changing user or clinic resets the selected tab and rebuilds all pages.
 - `HomeScreen` handles these states before any page: expired session, loading, suspended account or clinic, wrong clinic, no access.
 
-**To add a workspace page:** add the `AppFeature`, map it in `AppRole.features` and `moduleForFeature` (`app_role.dart`), then add a destination in `home_screen.dart`.
+**To add a workspace page:** add the `AppFeature`, map it in `AppRole.features` and `moduleForFeature` (`app_role.dart`), add a destination in `home_screen.dart`, then give it a place for each role in `lib/ui/navigation/menu_order.dart`.
 
 ## Lifecycle
 
