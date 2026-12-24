@@ -17,6 +17,11 @@
 //                 marked noindex so private screens never appear in search.
 //   sitemap.xml   the homepage and the public pages, for Search Console.
 //
+// The legal pages (privacy, terms, refunds, delete-account) also carry their
+// text in the HTML, read from privacy_screen.dart. It shows at once, before
+// the app has loaded, and store reviewers and link checkers that do not run
+// JavaScript can read it. flutter_bootstrap.js removes it when the app opens.
+//
 // The copies drop the homepage's marketing markup and structured data, so the
 // app routes also download less HTML before Flutter starts.
 'use strict';
@@ -51,24 +56,28 @@ const PAGES = [
   },
   {
     route: 'privacy',
+    legal: { heading: 'Privacy policy', sections: 'privacySections' },
     title: 'Privacy policy | Uvilo',
     description: 'How Uvilo and Orbyteza Tech LLP collect, use, store and protect clinic and patient information, and how to exercise your privacy rights.',
     priority: '0.4',
   },
   {
     route: 'terms',
+    legal: { heading: 'Terms of service', sections: 'termsSections' },
     title: 'Terms of service | Uvilo',
     description: 'The terms that apply when clinics, staff and patients use Uvilo clinic management software and the patient portal.',
     priority: '0.4',
   },
   {
     route: 'refunds',
+    legal: { heading: 'Cancellation and refund policy', sections: 'refundSections' },
     title: 'Cancellation and refund policy | Uvilo',
     description: 'How Uvilo subscription plans renew, how to cancel, and when payments for Uvilo plans are refunded.',
     priority: '0.3',
   },
   {
     route: 'delete-account',
+    legal: { heading: 'Delete your Uvilo account', sections: 'deleteAccountSections' },
     title: 'Delete your Uvilo account and data',
     description: 'How patients and clinic staff can ask Uvilo to delete their account and personal data, and what is kept to meet legal record-keeping rules.',
     priority: '0.3',
@@ -86,6 +95,60 @@ function replaceOnce(html, pattern, replacement, label) {
 function setMeta(html, attr, key, value) {
   const pattern = new RegExp(`<meta ${attr}="${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" content="[^"]*">`);
   return replaceOnce(html, pattern, `<meta ${attr}="${key}" content="${escapeAttr(value)}">`, `${attr}=${key} tag`);
+}
+
+// Reads the legal text from the app's own source, so there is one copy to
+// edit. Stops the build on anything it does not understand, so a page is never
+// published with part of its text missing.
+const LEGAL_SOURCE = path.join(__dirname, '../../lib/features/account/presentation/privacy_screen.dart');
+
+function readLegal(source) {
+  const fail = (what) => {
+    throw new Error(`privacy_screen.dart: ${what}; update tool/seo/build_pages.cjs`);
+  };
+  const find = (pattern, what) => (source.match(pattern) || fail(`no ${what}`))[1];
+  const values = {
+    companyLegalName: find(/const companyLegalName = '([^']+)';/, 'companyLegalName'),
+    privacyContactEmail: find(/const privacyContactEmail = String\.fromEnvironment\([^;]*?defaultValue: '([^']+)'/, 'privacyContactEmail'),
+  };
+  const text = (literal) => literal.replace(/\\(.)|\$(\w+)|\$/g, (match, escaped, name) => {
+    if (escaped !== undefined) return /['"$\\]/.test(escaped) ? escaped : fail(`unknown escape ${match}`);
+    return values[name] || fail(`unknown value ${match}`);
+  });
+  const sections = (name) => {
+    const list = find(new RegExp(`const ${name} = <LegalSection>\\[\\n([\\s\\S]*?)\\n\\];`), name);
+    const result = [];
+    let fields = null;
+    let joined = false; // the previous token was a string, so the next one continues it
+    for (const token of list.match(/\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|\S/g) || []) {
+      if (token.startsWith('//')) continue;
+      if (token === '(' && !fields) fields = [];
+      else if (token === ')' && fields) {
+        if (fields.length !== 2) fail(`a section in ${name} without a title and text`);
+        result.push(fields);
+        fields = null;
+      } else if (fields && token.length > 1) {
+        if (joined) fields[fields.length - 1] += text(token.slice(1, -1));
+        else fields.push(text(token.slice(1, -1)));
+        joined = true;
+        continue;
+      } else if (token !== ',') fail(`unexpected ${token} in ${name}`);
+      joined = false;
+    }
+    if (fields || !result.length) fail(`${name} is empty or not closed`);
+    return result;
+  };
+  return { company: values.companyLegalName, updated: find(/const legalUpdated = '([^']+)';/, 'legalUpdated'), sections };
+}
+
+function addLegalText(html, { heading, sections }, legal) {
+  const body = legal.sections(sections)
+    .map(([title, text]) => `      <h2>${escapeAttr(title)}</h2>\n      <p>${escapeAttr(text)}</p>\n`)
+    .join('');
+  const main = `<main id="legal-text">\n    <article>\n      <h1>${escapeAttr(heading)}</h1>\n`
+    + `      <p>Uvilo by ${escapeAttr(legal.company)} · Last updated ${escapeAttr(legal.updated)}</p>\n${body}    </article>\n  </main>\n`;
+  // The page is readable without JavaScript, so the homepage's note is dropped.
+  return replaceOnce(html, /<noscript>[\s\S]*?<\/noscript>\n/, main, '<noscript> note');
 }
 
 function shell(base, { title, description, url, robots, breadcrumb }) {
@@ -128,6 +191,7 @@ function shell(base, { title, description, url, robots, breadcrumb }) {
 function main() {
   const indexPath = path.join(buildDir, 'index.html');
   const base = fs.readFileSync(indexPath, 'utf8');
+  const legal = readLegal(fs.readFileSync(LEGAL_SOURCE, 'utf8'));
   const written = [];
   const write = (name, html) => {
     fs.writeFileSync(path.join(buildDir, name), html);
@@ -136,7 +200,7 @@ function main() {
 
   for (const page of PAGES) {
     const url = `${site}/${page.route}`;
-    write(`${page.route}.html`, shell(base, {
+    const html = shell(base, {
       title: page.title,
       description: page.description,
       url,
@@ -149,7 +213,8 @@ function main() {
           { '@type': 'ListItem', position: 2, name: page.title.split(' | ')[0], item: url },
         ],
       },
-    }));
+    });
+    write(`${page.route}.html`, page.legal ? addLegalText(html, page.legal, legal) : html);
   }
 
   write('clinic.html', shell(base, {
@@ -178,4 +243,6 @@ function main() {
   console.log(`SEO pages in ${buildDir}: ${written.join(', ')}`);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { readLegal };
