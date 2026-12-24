@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/accessibility.dart';
 import 'owner_fixtures.dart';
 
 Future<void> _pump(WidgetTester tester, Widget page) async {
@@ -78,6 +79,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () {},
+        onApprove: (_, _) async => false,
         billing: Stream.value(billingFixture),
       ),
     );
@@ -107,6 +109,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () {},
+        onApprove: (_, _) async => false,
       ),
     );
     expect(find.textContaining('No clinics yet'), findsOneWidget);
@@ -114,6 +117,68 @@ void main() {
     server.console.pageOpened();
     await tester.pumpAndSettle();
     expect(find.text('Maruti Clinic'), findsOneWidget);
+  });
+
+  testWidgets('a clinic that registered itself waits on the Clinics page', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer();
+    final approved = <String>[];
+    Map<String, String> offered = const {};
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+        onApprove: (request, clinics) async {
+          approved.add('${request.uid} ${request.clinicName} ${request.role}');
+          offered = clinics;
+          return true;
+        },
+      ),
+    );
+    expect(find.text('Waiting for approval (1)'), findsOneWidget);
+    expect(find.text('Shah Clinic'), findsOneWidget);
+    // Approved accounts and people without a clinic request are not listed.
+    expect(find.byKey(const ValueKey('request-u1')), findsNothing);
+    await expectAccessible(tester);
+
+    final before = server.calls.where((c) => c['action'] == 'accounts').length;
+    await tester.tap(find.byKey(const ValueKey('request-approve-n1')));
+    await tester.pumpAndSettle();
+    expect(approved, ['n1 Shah Clinic doctor']);
+    expect(offered['c1'], 'Maruti Clinic');
+    expect(
+      server.calls.where((c) => c['action'] == 'accounts').length,
+      before + 1,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('request-reject-n1')));
+    await tester.pumpAndSettle();
+    expect(server.last('deleteAccount'), isNull);
+    await tester.tap(find.byKey(const Key('owner-confirm')));
+    await tester.pumpAndSettle();
+    expect(server.last('deleteAccount')!['uid'], 'n1');
+  });
+
+  testWidgets('waiting clinics that cannot load say so', (tester) async {
+    final server = FakeOwnerServer()..refuse['accounts'] = Exception('offline');
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+        onApprove: (_, _) async => false,
+      ),
+    );
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Maruti Clinic'), findsOneWidget);
+    server.refuse.clear();
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shah Clinic'), findsOneWidget);
   });
 
   testWidgets('a clinic is deleted straight from the list', (tester) async {
@@ -125,6 +190,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () => created++,
+        onApprove: (_, _) async => false,
       ),
     );
     await tester.tap(find.byKey(const Key('owner-new-clinic')));
@@ -155,6 +221,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () {},
+        onApprove: (_, _) async => false,
       ),
     );
     await tester.tap(find.byKey(const Key('owner-delete-clinic')));
@@ -175,6 +242,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () {},
+        onApprove: (_, _) async => false,
       ),
     );
     await tester.tap(find.byKey(const ValueKey('purge-t1')));
@@ -201,6 +269,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () {},
+        onApprove: (_, _) async => false,
       ),
     );
     await tester.tap(find.byKey(const ValueKey('erase-ghost')));
@@ -224,6 +293,7 @@ void main() {
         console: server.console,
         onEnter: (_) {},
         onCreate: () {},
+        onApprove: (_, _) async => false,
         billing: Stream.value(billingFixture),
       ),
     );

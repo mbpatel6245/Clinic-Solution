@@ -180,6 +180,22 @@ class DeletedClinic {
   final DateTime? deletedAt;
 }
 
+/// Someone who registered a clinic and waits for the owner's approval. The
+/// clinic itself is created when the owner approves.
+class ClinicRequest {
+  const ClinicRequest({
+    required this.uid,
+    required this.clinicName,
+    this.name = '',
+    this.email = '',
+    this.phone = '',
+    this.role = '',
+    this.requestedAt,
+  });
+  final String uid, clinicName, name, email, phone, role;
+  final DateTime? requestedAt;
+}
+
 class DeletionRequest {
   const DeletionRequest({
     required this.uid,
@@ -233,6 +249,30 @@ class OwnerDashboardRepository {
 
   Future<OwnerStats> stats() async =>
       OwnerStats.fromMap(await _call({'action': 'stats'}));
+
+  /// Clinics waiting for approval, oldest first. Invited staff are pending
+  /// too, but asked for no clinic; they are approved on the Team page.
+  Future<List<ClinicRequest>> clinicRequests() async {
+    final answer = await run('accounts', {'status': 'pending'});
+    return [
+      for (final a in (answer['accounts'] as List? ?? const []).cast<Map>())
+        if (a['status'] == 'pending' &&
+            '${a['requested_clinic'] ?? ''}'.trim().isNotEmpty)
+          ClinicRequest(
+            uid: '${a['uid']}',
+            clinicName: '${a['requested_clinic']}'.trim(),
+            name: '${a['name'] ?? ''}',
+            email: '${a['email'] ?? ''}',
+            phone: '${a['phone'] ?? ''}',
+            role: '${a['role'] ?? ''}',
+            requestedAt: DateTime.tryParse('${a['created_at']}'),
+          ),
+    ]..sort(
+      (a, b) => (a.requestedAt ?? DateTime(0)).compareTo(
+        b.requestedAt ?? DateTime(0),
+      ),
+    );
+  }
 
   /// Links a clinic's Razorpay Route account (acc_...); empty switches its
   /// paid video consults off.

@@ -313,6 +313,14 @@ class _HomeScreenState extends State<HomeScreen> {
             console: _console,
             onEnter: session.selectClinic,
             onCreate: () => createClinicFlow(context),
+            onApprove: (request, clinics) => approveClinicRequest(
+              context,
+              uid: request.uid,
+              email: request.email,
+              role: request.role,
+              requestedClinic: request.clinicName,
+              clinics: clinics,
+            ),
           ),
         ),
       if (session.can(AppFeature.ownerAccounts))
