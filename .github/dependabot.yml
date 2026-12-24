@@ -10,6 +10,9 @@ updates:
     groups:
       flutter-packages:
         update-types: [minor, patch]
+    ignore:
+      # Pinned in pubspec.yaml: later versions switch to JNI.
+      - dependency-name: path_provider_android
 
   - package-ecosystem: npm
     directory: /functions
@@ -19,6 +22,10 @@ updates:
     groups:
       functions-packages:
         update-types: [minor, patch]
+    ignore:
+      # The types must match the Node version the functions run on (22).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
