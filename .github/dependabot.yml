@@ -13,6 +13,12 @@ updates:
     ignore:
       # Pinned in pubspec.yaml: later versions switch to JNI.
       - dependency-name: path_provider_android
+      # These moved to the material_ui package, which breaks the print preview
+      # until the whole app moves too.
+      - dependency-name: printing
+        update-types: ["version-update:semver-major"]
+      - dependency-name: go_router
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /functions
