@@ -2,6 +2,8 @@ import 'package:clinic_solution/core/design/clinic_brand.dart';
 import 'package:clinic_solution/features/public_site/presentation/about_screen.dart';
 import 'package:clinic_solution/features/public_site/presentation/system_pages.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
+import 'package:clinic_solution/core/platform/third_party_licences.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,5 +97,31 @@ void main() {
     await tester.tap(find.text('Open in my email app'));
     await tester.pumpAndSettle();
     expect(opened.single.path, ClinicBrand.supportEmail);
+  });
+
+  test('bundled fonts and icons add their licence notices', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    registerThirdPartyLicences();
+    final notices = <String, String>{};
+    await for (final entry in LicenseRegistry.licenses) {
+      for (final name in entry.packages) {
+        if (thirdPartyLicences.containsKey(name)) {
+          notices[name] = entry.paragraphs.map((p) => p.text).join('\n');
+        }
+      }
+    }
+    expect(notices.keys, containsAll(thirdPartyLicences.keys));
+    expect(notices['Inter'], contains('SIL Open Font License'));
+    expect(notices['Lucide'], contains('Cole Bemis'));
+    expect(notices['Noto Sans'], contains('notofonts/gujarati'));
+  });
+
+  testWidgets('about page opens the licences page', (tester) async {
+    await pump(tester, const AboutScreen(), 360);
+    await tester.ensureVisible(find.text('Open source licences'));
+    await tester.tap(find.text('Open source licences'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 }

@@ -14,6 +14,7 @@ import 'core/platform/push_notifications.dart';
 import 'core/platform/firebase_runtime.dart';
 import 'core/platform/linux_backend.dart';
 import 'core/platform/tap_gate.dart';
+import 'core/platform/third_party_licences.dart';
 import 'core/auth/clinic_auth.dart' show ClinicAuth;
 import 'core/auth/firebase_clinic_auth.dart';
 import 'core/store/firestore_store.dart';
@@ -37,6 +38,7 @@ void main() {
   // #/ links still open the right page (see initialClinicLocation).
   usePathUrlStrategy();
   launchUri; // Remember the requested page before start-up changes it.
+  registerThirdPartyLicences();
   runApp(const ClinicBootstrap());
 }
 

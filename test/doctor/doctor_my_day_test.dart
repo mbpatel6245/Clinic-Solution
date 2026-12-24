@@ -18,7 +18,7 @@ void main() {
       id: 'other',
       patientName: 'Other doctor patient',
       phone: '',
-      patientId: 'MDF-9999',
+      patientId: 'UV-9999',
       scheduledAt: DateTime(2026, 10, 20, 12),
       status: 'confirmed',
       practitionerId: 'dr-2',

@@ -1,4 +1,4 @@
-import 'package:clinic_solution/core/utils/size_utils.dart';
+import 'package:clinic_solution/core/design/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -17,7 +17,7 @@ showToast(String message) {
         message,
         style: AppTextStyles.getRegularTextStyle(
           localeProvider.locale,
-          fontSize: getSize(20),
+          fontSize: AppFontSize.section,
         ).copyWith(color: Colors.white),
       ),
     ),
