@@ -202,7 +202,10 @@ class _BootstrapScreen extends StatelessWidget {
       title: null,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: Scaffold(
+      // builder, not home: with home this app has a Navigator, which rewrites
+      // the browser address to "/" while it starts. A refresh or shared link
+      // at that moment then opened the homepage instead of the page asked for.
+      builder: (context, _) => Scaffold(
         body: Center(
           child: error == null
               ? const Column(
