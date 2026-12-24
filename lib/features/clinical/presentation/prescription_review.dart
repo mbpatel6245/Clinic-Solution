@@ -272,6 +272,14 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           ),
           const SizedBox(height: 20),
           if (widget.notice != null) widget.notice!,
+          if (!widget.signed && r.isBlank) ...[
+            Text(
+              x('emptyRecord'),
+              key: const ValueKey('clinical-review-empty'),
+              style: const TextStyle(color: AppColors.danger),
+            ),
+            const SizedBox(height: 8),
+          ],
           if (!widget.signed &&
               !widget.busy &&
               _checked.length < (widget.signing ? 4 : 3)) ...[
@@ -286,7 +294,9 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             FilledButton.icon(
               key: const ValueKey('clinical-review-confirm'),
               onPressed:
-                  !widget.busy && _checked.length == (widget.signing ? 4 : 3)
+                  !widget.busy &&
+                      !r.isBlank &&
+                      _checked.length == (widget.signing ? 4 : 3)
                   ? widget.onConfirm ?? () => Navigator.pop(context, true)
                   : null,
               icon: const Icon(Icons.save_outlined),

@@ -6,6 +6,7 @@ import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/auth/app_role.dart';
+import '../core/platform/scoped_clinic_callable.dart';
 import '../core/utils/module_record_path.dart';
 import '../data/datasources/stock_model.dart';
 import '../data/datasources/clinical_models.dart';
@@ -20,10 +21,34 @@ import 'auth_services.dart';
 import 'pending_write_tracker.dart';
 import '../features/clinical/data/patient_prescription_stream.dart';
 
+typedef OperationalCommand =
+    Future<Map<String, dynamic>> Function(
+      String clinicId,
+      Map<String, Object?> input,
+    );
+
 class FirebaseFireStore with ChangeNotifier {
-  FirebaseFireStore({ClinicStore? firestore, AuthService? authService})
-    : _db = firestore ?? ClinicStore.instance,
-      _authService = authService ?? AuthService();
+  FirebaseFireStore({
+    ClinicStore? firestore,
+    AuthService? authService,
+    OperationalCommand? operationalCommand,
+  }) : _db = firestore ?? ClinicStore.instance,
+       _authService = authService ?? AuthService(),
+       _operationalCommand = operationalCommand ?? _callOperational;
+
+  static Future<Map<String, dynamic>> _callOperational(
+    String clinicId,
+    Map<String, Object?> input,
+  ) async {
+    final transport = ScopedClinicCallable(clinicId);
+    try {
+      return await transport.call('operationalCommand', input);
+    } finally {
+      transport.close();
+    }
+  }
+
+  final OperationalCommand _operationalCommand;
   final ClinicStore _db;
   final AuthService _authService;
   bool _isLoading = true;
@@ -579,6 +604,9 @@ class FirebaseFireStore with ChangeNotifier {
     final hasVisit = entry.action != PatientEntryAction.openRecord;
     var visitId = entry.appointmentId;
     AppointmentModel? queueCandidate;
+    // The server puts walk-in patients in the queue; the rules allow nothing
+    // else to check a patient in.
+    var serverQueue = false;
     if (hasVisit) {
       if (visitId.isEmpty || entry.scheduledAt == null) {
         throw const PatientEntryException('saveError');
@@ -591,6 +619,8 @@ class FirebaseFireStore with ChangeNotifier {
         clinicId,
       );
       checkScope();
+      serverQueue =
+          clinic.operationalV2 && entry.action == PatientEntryAction.queue;
       if (entry.action == PatientEntryAction.booked) {
         final instant = entry.scheduledAt!;
         final date = ClinicSchedule.day(clinic, instant);
@@ -614,7 +644,7 @@ class FirebaseFireStore with ChangeNotifier {
         )) {
           throw const PatientEntryException('slotUnavailable');
         }
-      } else if (!entry.isNew) {
+      } else if (!entry.isNew && !serverQueue) {
         final existing = await clinicRef
             .collection(pathAppointments)
             .where('patient_id', isEqualTo: entry.patient.id)
@@ -637,10 +667,10 @@ class FirebaseFireStore with ChangeNotifier {
       }
     }
     checkScope();
-    final visitRef = hasVisit
+    final visitRef = hasVisit && !serverQueue
         ? clinicRef.collection(pathAppointments).doc(visitId)
         : null;
-    return _db.runTransaction<PatientEntryResult>((tx) async {
+    final saved = await _db.runTransaction<PatientEntryResult>((tx) async {
       checkScope();
       final profile = await tx.get(patientRef);
       final visit = visitRef == null ? null : await tx.get(visitRef);
@@ -713,6 +743,28 @@ class FirebaseFireStore with ChangeNotifier {
         appointment: appointment,
       );
     });
+    if (!serverQueue) return saved;
+    // Safe to repeat: the visit ID is also the operation ID, so trying again
+    // after a lost reply finds the same visit.
+    final reply = await _operationalCommand(clinicId, {
+      'kind': 'walkIn',
+      'operationId': visitId,
+      'patientId': saved.patient.id,
+    });
+    checkScope();
+    return PatientEntryResult(
+      saved.patient,
+      entry.action,
+      appointment: AppointmentModel(
+        id: reply['appointmentId']?.toString() ?? visitId,
+        patientId: saved.patient.id,
+        patientName: saved.patient.fullName,
+        phone: saved.patient.phone,
+        scheduledAt: entry.scheduledAt!,
+        status: 'confirmed',
+        createdBy: actorId ?? '',
+      ),
+    );
   }
 
   Future<String> savePrescription(
@@ -1822,12 +1874,14 @@ class FirebaseFireStore with ChangeNotifier {
     final orderedRoles = roles.toSet().toList()
       ..sort((a, b) => a.index.compareTo(b.index));
     final values = orderedRoles.map((role) => role.storageValue).toList();
+    // Only the platform owner decides about an account's status.
+    final owner = await _isPlatformOwner();
     await _queueWrite(
       _db.collection(pathUser).doc(id).update({
         'clinic_roles.$clinicId': values.first,
         'clinic_role_lists.$clinicId': values,
         'clinic_ids': FieldValue.arrayUnion([clinicId]),
-        'status': 'approved',
+        if (owner) 'status': 'approved',
         'updated_at': FieldValue.serverTimestamp(),
       }),
     );

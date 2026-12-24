@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../../l10n/ui_text.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../widgets/app_design.dart';
 
@@ -321,7 +322,7 @@ class _FinanceEntryDialogState extends State<_FinanceEntryDialog> {
   final _description = TextEditingController();
   FinanceEntryType _type = FinanceEntryType.income;
   DateTime _date = DateTime.now();
-  bool _saving = false;
+  bool _saving = false, _failed = false;
 
   @override
   void dispose() {
@@ -400,6 +401,11 @@ class _FinanceEntryDialogState extends State<_FinanceEntryDialog> {
                     if (value != null) setState(() => _date = value);
                   },
                 ),
+                if (_failed)
+                  Text(
+                    context.tr('revamp', 'saveError'),
+                    style: const TextStyle(color: AppColors.danger),
+                  ),
               ],
             ),
           ),
@@ -419,19 +425,31 @@ class _FinanceEntryDialogState extends State<_FinanceEntryDialog> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _saving = true);
-    await context.read<FirebaseFireStore>().saveFinanceEntry(
-      FinanceEntry(
-        type: _type,
-        amount: double.parse(_amount.text),
-        category: _category.text,
-        description: _description.text,
-        occurredAt: _date,
-        createdBy: ClinicAuth.instance.currentUser?.uid ?? '',
-      ),
-    );
-    if (mounted) Navigator.pop(context);
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await context.read<FirebaseFireStore>().saveFinanceEntry(
+        FinanceEntry(
+          type: _type,
+          amount: double.parse(_amount.text),
+          category: _category.text,
+          description: _description.text,
+          occurredAt: _date,
+          createdBy: ClinicAuth.instance.currentUser?.uid ?? '',
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+    }
   }
 }
 

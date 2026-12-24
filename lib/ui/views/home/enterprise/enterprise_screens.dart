@@ -32,6 +32,8 @@ import 'package:provider/provider.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../core/utils/csv.dart';
+import '../../../../core/utils/form_checks.dart';
 import '../../../../features/clinical/presentation/clinical_record_overview.dart';
 import '../../../../features/video_consult/data/video_consult_repository.dart';
 import '../../../../features/video_consult/presentation/video_fee_clinic.dart';
@@ -356,6 +358,16 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
     var shareArtifacts = clinic.shareClinicalArtifactsWithPatients;
     var aiEnabled = clinic.aiEnabled;
     var workingDays = <int>{...clinic.workingDays};
+    var problem = '';
+    String check(BuildContext context) => name.text.trim().isEmpty
+        ? context.tr('admin', 'clinicNameNeeded')
+        : phone.text.trim().isNotEmpty && !isPhoneNumber(phone.text)
+        ? context.tr('revamp', 'invalidPhone')
+        : !isOpeningHours(openingTime.text, closingTime.text)
+        ? context.tr('onboard', 'badHours')
+        : workingDays.isEmpty
+        ? context.tr('onboard', 'pickADay')
+        : '';
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -498,12 +510,20 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
             ),
           ),
           actions: [
+            if (problem.isNotEmpty) _FormProblem(problem),
             TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: Text(context.tr('admin', 'cancel')),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () {
+                final found = check(context);
+                if (found.isEmpty) {
+                  Navigator.pop(context, true);
+                } else {
+                  setState(() => problem = found);
+                }
+              },
               child: Text(context.tr('admin', 'save')),
             ),
           ],
@@ -534,13 +554,13 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
       try {
         await context.read<FirebaseFireStore>().saveClinic(
           clinic.copyWith(
-            name: name.text,
-            code: code.text,
-            phone: phone.text,
-            address: address.text,
+            name: name.text.trim(),
+            code: code.text.trim(),
+            phone: phone.text.trim(),
+            address: address.text.trim(),
             active: active,
-            openingTime: openingTime.text,
-            closingTime: closingTime.text,
+            openingTime: openingTime.text.trim(),
+            closingTime: closingTime.text.trim(),
             workingDays: workingDays,
             sharePrescriptionsWithPatients: sharePrescriptions,
             shareClinicalArtifactsWithPatients: shareArtifacts,
@@ -1751,7 +1771,8 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
   }
 
   String _recordTitle(Map<String, dynamic> data) {
-    final patient = data['patient'];
+    // Patients keep their name in parts, on the record itself.
+    final patient = data['patient'] ?? data;
     final embeddedName = patient is Map
         ? [patient['first_name'], patient['middle_name'], patient['last_name']]
               .where((value) => value?.toString().trim().isNotEmpty == true)
@@ -2391,12 +2412,12 @@ class VaccinationScreen extends StatelessWidget {
                       ),
                       title: Text('${record.patientName} — ${record.vaccine}'),
                       subtitle: Text(
-                        'Dose ${record.doseNumber} • Batch ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}',
+                        '${context.tr('admin', 'doseNumber')} ${record.doseNumber} • ${context.tr('admin', 'batchNumber')} ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}',
                       ),
                       trailing: record.nextDoseAt == null
                           ? null
                           : Text(
-                              'Next\n${DateFormat.yMMMd().format(record.nextDoseAt!)}',
+                              '${context.tr('admin', 'nextDose')}\n${DateFormat.yMMMd().format(record.nextDoseAt!)}',
                               textAlign: TextAlign.end,
                             ),
                     ),
@@ -2417,36 +2438,48 @@ class VaccinationScreen extends StatelessWidget {
     final batch = TextEditingController();
     final manufacturer = TextEditingController();
     final vaccinator = TextEditingController();
-    final saved =
-        await _formDialog(context, context.tr('admin', 'recordVaccination'), [
-          if (patient == null)
-            _field(patientName, context.tr('admin', 'patientName'))
-          else
-            Text(patient!.fullName),
-          _field(vaccine, context.tr('admin', 'vaccine')),
-          _field(dose, context.tr('admin', 'doseNumber'), number: true),
-          _field(batch, context.tr('admin', 'batchNumber')),
-          _field(manufacturer, context.tr('admin', 'manufacturer')),
-          _field(vaccinator, context.tr('admin', 'vaccinator')),
-        ]);
-    if (saved &&
-        context.mounted &&
-        patientName.text.trim().isNotEmpty &&
-        vaccine.text.trim().isNotEmpty) {
+    final saved = await _formDialog(
+      context,
+      context.tr('admin', 'recordVaccination'),
+      [
+        if (patient == null)
+          _field(patientName, context.tr('admin', 'patientName'))
+        else
+          Text(patient!.fullName),
+        _field(vaccine, context.tr('admin', 'vaccine')),
+        _field(dose, context.tr('admin', 'doseNumber'), number: true),
+        _field(batch, context.tr('admin', 'batchNumber')),
+        _field(manufacturer, context.tr('admin', 'manufacturer')),
+        _field(vaccinator, context.tr('admin', 'vaccinator')),
+      ],
+      problem: () {
+        if (patientName.text.trim().isEmpty || vaccine.text.trim().isEmpty) {
+          return context.tr('admin', 'vaccinationMissing');
+        }
+        final number = int.tryParse(dose.text.trim()) ?? 0;
+        return number < 1 || number > 99
+            ? context.tr('admin', 'doseNumberWrong')
+            : '';
+      },
+    );
+    if (saved && context.mounted) {
       if (context.read<FirebaseFireStore>().activeClinicId != clinic) {
         _notice(context, RevampLabels.of(context).text('clinicChanged'));
         return;
       }
-      await context.read<FirebaseFireStore>().saveVaccination(
-        VaccinationRecord(
-          patientName: patientName.text,
-          patientId: patient?.id ?? '',
-          vaccine: vaccine.text,
-          doseNumber: int.tryParse(dose.text) ?? 1,
-          batchNumber: batch.text,
-          manufacturer: manufacturer.text,
-          vaccinator: vaccinator.text,
-          administeredAt: DateTime.now(),
+      await _saveOrTell(
+        context,
+        (service) => service.saveVaccination(
+          VaccinationRecord(
+            patientName: patientName.text,
+            patientId: patient?.id ?? '',
+            vaccine: vaccine.text,
+            doseNumber: int.parse(dose.text.trim()),
+            batchNumber: batch.text,
+            manufacturer: manufacturer.text,
+            vaccinator: vaccinator.text,
+            administeredAt: DateTime.now(),
+          ),
         ),
       );
     }
@@ -2498,7 +2531,9 @@ class RemindersScreen extends StatelessWidget {
                       leading: const CircleAvatar(
                         child: Icon(Icons.notifications_outlined),
                       ),
-                      title: Text('${item.patientName} — ${item.type}'),
+                      title: Text(
+                        '${item.patientName} — ${_reminderType(context, item.type)}',
+                      ),
                       subtitle: Text(
                         '${DateFormat.yMMMd().add_jm().format(item.scheduledAt)} • ${item.channel} • ${item.status}\n${item.message}'
                         '${item.failureReason.isEmpty ? '' : '\n${item.failureReason}'}',
@@ -2516,43 +2551,102 @@ class RemindersScreen extends StatelessWidget {
 
   Future<void> _dialog(BuildContext context) async {
     final patient = TextEditingController();
-    final type = TextEditingController(text: 'appointment');
     final message = TextEditingController();
-    final channel = TextEditingController(text: 'sms');
     final recipient = TextEditingController();
     final days = TextEditingController(text: '1');
-    final saved =
-        await _formDialog(context, context.tr('admin', 'scheduleReminder'), [
-          _field(patient, context.tr('admin', 'patientName')),
-          _field(type, context.tr('admin', 'type')),
-          _field(message, context.tr('admin', 'message')),
-          _field(channel, context.tr('admin', 'channelSmsWhatsappOrEmail')),
-          _field(recipient, context.tr('admin', 'recipientEmailOrPhoneWith')),
-          _field(
-            days,
-            context.tr('admin', 'sendAfterNumberOfDays'),
-            number: true,
+    var type = 'appointment', channel = 'sms', consent = false;
+    final saved = await _formDialog(
+      context,
+      context.tr('admin', 'scheduleReminder'),
+      [
+        _field(patient, context.tr('admin', 'patientName')),
+        _choice(
+          context.tr('admin', 'type'),
+          {for (final t in _reminderTypes) t: _reminderType(context, t)},
+          type,
+          (value) => type = value,
+        ),
+        _field(message, context.tr('admin', 'message')),
+        _choice(
+          context.tr('admin', 'channel'),
+          {
+            for (final c in const ['sms', 'whatsapp', 'email'])
+              c: context.tr('admin', 'channel_$c'),
+          },
+          channel,
+          (value) => channel = value,
+        ),
+        _field(recipient, context.tr('admin', 'recipientEmailOrPhoneWith')),
+        _field(
+          days,
+          context.tr('admin', 'sendAfterNumberOfDays'),
+          number: true,
+        ),
+        StatefulBuilder(
+          builder: (context, setState) => CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(context.tr('admin', 'reminderConsent')),
+            value: consent,
+            onChanged: (value) => setState(() => consent = value == true),
           ),
-        ]);
-    final selectedChannel = channel.text.trim().toLowerCase();
-    if (saved &&
-        context.mounted &&
-        patient.text.trim().isNotEmpty &&
-        recipient.text.trim().isNotEmpty &&
-        const {'sms', 'whatsapp', 'email'}.contains(selectedChannel)) {
-      await context.read<FirebaseFireStore>().saveReminder(
-        ClinicReminder(
-          patientName: patient.text,
-          recipient: recipient.text,
-          type: type.text,
-          message: message.text,
-          channel: selectedChannel,
-          scheduledAt: DateTime.now().add(
-            Duration(days: int.tryParse(days.text) ?? 1),
+        ),
+      ],
+      problem: () {
+        if (patient.text.trim().isEmpty || message.text.trim().isEmpty) {
+          return context.tr('admin', 'reminderMissing');
+        }
+        if (channel == 'email' && !isEmailAddress(recipient.text)) {
+          return context.tr('portal', 'bookEmailInvalid');
+        }
+        if (channel != 'email' && !isPhoneNumber(recipient.text)) {
+          return context.tr('revamp', 'invalidPhone');
+        }
+        final wait = int.tryParse(days.text.trim()) ?? -1;
+        if (wait < 0 || wait > 365) {
+          return context.tr('admin', 'reminderDaysWrong');
+        }
+        return consent ? '' : context.tr('admin', 'reminderConsentNeeded');
+      },
+    );
+    if (saved && context.mounted) {
+      await _saveOrTell(
+        context,
+        (service) => service.saveReminder(
+          ClinicReminder(
+            patientName: patient.text,
+            recipient: recipient.text,
+            type: type,
+            message: message.text,
+            channel: channel,
+            consent: consent,
+            scheduledAt: DateTime.now().add(
+              Duration(days: int.parse(days.text.trim())),
+            ),
           ),
         ),
       );
     }
+  }
+}
+
+/// The kinds of reminder the message templates know (functions/src/index.ts).
+const _reminderTypes = ['appointment', 'follow_up', 'vaccination', 'general'];
+
+String _reminderType(BuildContext context, String type) =>
+    _reminderTypes.contains(type)
+    ? context.tr('admin', 'reminder_$type')
+    : type;
+
+/// Runs a save and says so when it did not work.
+Future<void> _saveOrTell(
+  BuildContext context,
+  Future<void> Function(FirebaseFireStore service) save,
+) async {
+  try {
+    await save(context.read<FirebaseFireStore>());
+  } catch (_) {
+    if (context.mounted) _notice(context, context.tr('revamp', 'saveError'));
   }
 }
 
@@ -2579,8 +2673,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             date.isBefore(_range.end.add(const Duration(days: 1)));
         final invoices = (invoiceSnapshot.data ?? const <ClinicInvoice>[])
             .where((e) => inside(e.issuedAt));
-        final expenses = (financeSnapshot.data ?? const <FinanceEntry>[]).where(
-          (e) => e.type == FinanceEntryType.expense && inside(e.occurredAt),
+        final entries = (financeSnapshot.data ?? const <FinanceEntry>[]).where(
+          (e) => inside(e.occurredAt),
         );
         final sales = invoices.fold<double>(
           0,
@@ -2590,9 +2684,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
           0,
           (total, item) => total + item.amountPaid,
         );
-        final expense = expenses.fold<double>(
-          0,
-          (total, item) => total + item.amount,
+        double recorded(FinanceEntryType type) => entries
+            .where((e) => e.type == type)
+            .fold(0, (total, item) => total + item.amount);
+        final expense = recorded(FinanceEntryType.expense);
+        final otherIncome = recorded(FinanceEntryType.income);
+        final seesPatients = context.read<SessionController>().can(
+          AppFeature.patients,
         );
         return AppPage(
           child: Column(
@@ -2638,33 +2736,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     icon: Icons.payments_outlined,
                   ),
                   AppMetricCard(
+                    label: context.tr('admin', 'otherIncome'),
+                    value: _money(context, otherIncome),
+                    icon: Icons.savings_outlined,
+                  ),
+                  AppMetricCard(
                     label: context.tr('admin', 'expenses'),
                     value: _money(context, expense),
                     icon: Icons.trending_down,
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'netCash'),
-                    value: _money(context, collected - expense),
+                    value: _money(context, collected + otherIncome - expense),
                     icon: Icons.account_balance_wallet_outlined,
                   ),
-                  StreamBuilder<List<PatientModel>>(
-                    stream: context.read<FirebaseFireStore>().streamPatients(),
-                    builder: (context, snapshot) {
-                      final newPatients =
-                          (snapshot.data ?? const <PatientModel>[])
-                              .where(
-                                (patient) =>
-                                    patient.createdAt != null &&
-                                    inside(patient.createdAt!),
-                              )
-                              .length;
-                      return AppMetricCard(
-                        label: context.tr('admin', 'newPatients'),
-                        value: '$newPatients',
-                        icon: Icons.person_add_alt_outlined,
-                      );
-                    },
-                  ),
+                  if (seesPatients)
+                    StreamBuilder<List<PatientModel>>(
+                      stream: context
+                          .read<FirebaseFireStore>()
+                          .streamPatients(),
+                      builder: (context, snapshot) {
+                        final newPatients =
+                            (snapshot.data ?? const <PatientModel>[])
+                                .where(
+                                  (patient) =>
+                                      patient.createdAt != null &&
+                                      inside(patient.createdAt!),
+                                )
+                                .length;
+                        return AppMetricCard(
+                          label: context.tr('admin', 'newPatients'),
+                          value: '$newPatients',
+                          icon: Icons.person_add_alt_outlined,
+                        );
+                      },
+                    ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -2726,15 +2832,22 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
         if (module != ClinicModule.reports &&
             module != ClinicModule.dataExchange &&
             (session.role == AppRole.platformOwner ||
-                session.enabledModules.contains(module)))
+                session.enabledModules.contains(module)) &&
+            // Only records this person can open in the app itself.
+            AppFeature.values.any(
+              (f) => moduleForFeature(f) == module && session.can(f),
+            ))
           module,
     ];
+    if (modules.isEmpty) {
+      return AppPage(
+        child: AppSection(child: Text(context.tr('admin', 'nothingToExport'))),
+      );
+    }
     if (!modules.contains(_module)) _module = modules.first;
     final medicines = _module == ClinicModule.pharmacy;
     final generic = _module != ClinicModule.patients && !medicines;
-    final columns = medicines
-        ? 'name,invoice_number,batch_number,supplier,manufacturer,quantity,unit,purchase_rate,mrp,minimum_level,expiry_date'
-        : 'first_name,middle_name,last_name,gender,phone,address,age';
+    final columns = medicines ? _medicineColumns : _patientColumns;
     return AppPage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2833,100 +2946,111 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
       await Clipboard.setData(const ClipboardData(text: '[]'));
       return;
     }
-    final value = _module == ClinicModule.pharmacy
-        ? 'name,invoice_number,batch_number,supplier,manufacturer,quantity,unit,purchase_rate,mrp,minimum_level,expiry_date\n'
-        : 'first_name,middle_name,last_name,gender,phone,address,age\n';
+    final value =
+        '${_module == ClinicModule.pharmacy ? _medicineColumns : _patientColumns}\n';
     await Clipboard.setData(ClipboardData(text: value));
     _csv.text = value;
   }
 
-  Future<void> _export() async {
-    setState(() => _busy = true);
-    final service = context.read<FirebaseFireStore>();
-    if (_module != ClinicModule.patients && _module != ClinicModule.pharmacy) {
-      final records = await service.exportModuleRecords(
-        _collectionForModule(_module),
+  static const _patientColumns =
+      'first_name,middle_name,last_name,gender,phone,address,age';
+  static const _medicineColumns =
+      'name,invoice_number,batch_number,supplier,manufacturer,quantity,unit,purchase_rate,mrp,minimum_level,expiry_date';
+
+  String _count(String key, int count) =>
+      context.tr('admin', key).replaceAll('{n}', '$count');
+
+  /// The chosen module as text, and how many records it holds.
+  Future<(String, int)> _records(FirebaseFireStore service) async {
+    if (_module == ClinicModule.patients) {
+      final patients = await service.streamPatients().first;
+      return (
+        [
+          _patientColumns,
+          for (final p in patients)
+            csvLine([
+              p.firstName,
+              p.middleName,
+              p.lastName,
+              p.gender,
+              p.phone,
+              p.address,
+              p.age,
+            ]),
+        ].join('\n'),
+        patients.length,
       );
-      final value = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(records.map(_jsonSafe).toList());
-      await Clipboard.setData(ClipboardData(text: value));
-      if (mounted) {
-        setState(() => _busy = false);
-        _notice(
-          context,
-          '${records.length} ${_module.displayName} records copied.',
-        );
-      }
-      return;
     }
     if (_module == ClinicModule.pharmacy) {
       final items = await service.streamInventory().first;
-      final buffer = StringBuffer(
-        'name,invoice_number,batch_number,supplier,manufacturer,quantity,unit,purchase_rate,mrp,minimum_level,expiry_date\n',
-      );
-      String escape(String value) => '"${value.replaceAll('"', '""')}"';
-      for (final item in items) {
-        buffer.writeln(
-          [
-            item.name,
-            item.invoiceNumber,
-            item.batchNumber,
-            item.supplier,
-            item.manufacturer,
-            item.remainingQuantity,
-            item.unit,
-            item.purchaseRate,
-            item.mrp,
-            item.minimumLevel,
-            item.expiryDate == null
-                ? ''
-                : DateFormat('yyyy-MM-dd').format(item.expiryDate!),
-          ].map((value) => escape('$value')).join(','),
-        );
-      }
-      await Clipboard.setData(ClipboardData(text: buffer.toString()));
-      if (mounted) {
-        setState(() => _busy = false);
-        _notice(context, '${items.length} medicines copied as CSV.');
-      }
-      return;
-    }
-    final patients = await service.streamPatients().first;
-    final buffer = StringBuffer(
-      'first_name,middle_name,last_name,gender,phone,address,age\n',
-    );
-    String escape(String value) => '"${value.replaceAll('"', '""')}"';
-    for (final p in patients) {
-      buffer.writeln(
+      return (
         [
-          p.firstName,
-          p.middleName,
-          p.lastName,
-          p.gender,
-          p.phone,
-          p.address,
-          p.age ?? '',
-        ].map((e) => escape('$e')).join(','),
+          _medicineColumns,
+          for (final item in items)
+            csvLine([
+              item.name,
+              item.invoiceNumber,
+              item.batchNumber,
+              item.supplier,
+              item.manufacturer,
+              item.remainingQuantity,
+              item.unit,
+              item.purchaseRate,
+              item.mrp,
+              item.minimumLevel,
+              item.expiryDate == null
+                  ? ''
+                  : DateFormat('yyyy-MM-dd').format(item.expiryDate!),
+            ]),
+        ].join('\n'),
+        items.length,
       );
     }
-    await Clipboard.setData(ClipboardData(text: buffer.toString()));
-    if (mounted) {
-      setState(() => _busy = false);
-      _notice(context, '${patients.length} patients copied as CSV.');
+    final records = await service.exportModuleRecords(
+      _collectionForModule(_module),
+    );
+    return (
+      const JsonEncoder.withIndent(
+        '  ',
+      ).convert(records.map(_jsonSafe).toList()),
+      records.length,
+    );
+  }
+
+  Future<void> _export() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final (text, count) = await _records(context.read<FirebaseFireStore>());
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) _notice(context, _count('exportCopied', count));
+    } catch (_) {
+      if (mounted) _notice(context, context.tr('admin', 'exportFailed'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _import() async {
+    if (_busy) return;
     setState(() => _busy = true);
     final service = context.read<FirebaseFireStore>();
-    if (_module != ClinicModule.patients && _module != ClinicModule.pharmacy) {
-      try {
-        final decoded = jsonDecode(_csv.text);
-        if (decoded is! List) {
-          throw const FormatException('Expected a JSON list.');
+    var imported = 0, rejected = 0;
+    String message;
+    try {
+      final csv =
+          _module == ClinicModule.patients || _module == ClinicModule.pharmacy;
+      if (csv) {
+        // The first line holds the column names.
+        for (final cells in parseCsv(_csv.text).skip(1)) {
+          final saved = _module == ClinicModule.pharmacy
+              ? await _importMedicine(service, cells)
+              : await _importPatient(service, cells);
+          saved ? imported++ : rejected++;
         }
-        var imported = 0;
+      } else if (_csv.text.trim().isNotEmpty) {
+        final decoded = jsonDecode(_csv.text);
+        if (decoded is! List) throw const FormatException();
         for (final value in decoded.whereType<Map>()) {
           await service.importModuleRecord(
             _collectionForModule(_module),
@@ -2934,74 +3058,77 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
           );
           imported++;
         }
+      }
+      if (imported > 0) {
         await service.logAudit('${_module.storageValue}.imported', '$imported');
-        if (mounted) {
-          _notice(
-            context,
-            'Imported $imported ${_module.displayName} records.',
-          );
-        }
-      } catch (error) {
-        if (mounted) {
-          _notice(context, 'Import failed: $error');
-        }
-      } finally {
-        if (mounted) setState(() => _busy = false);
       }
-      return;
+      message = imported + rejected == 0
+          ? 'importEmpty'
+          : rejected == 0
+          ? 'importDone'
+          : 'importPartly';
+    } on FormatException {
+      message = 'importUnreadable';
+    } catch (_) {
+      message = 'importStopped';
     }
-    final lines = _csv.text.trim().split(RegExp(r'\r?\n'));
-    var imported = 0;
-    var errors = 0;
-    for (var i = 1; i < lines.length; i++) {
-      final cells = lines[i]
-          .split(',')
-          .map((e) => e.trim().replaceAll(RegExp(r'^"|"$'), ''))
-          .toList();
-      final minimumCells = _module == ClinicModule.pharmacy ? 11 : 7;
-      if (cells.length < minimumCells || cells[0].isEmpty) {
-        errors++;
-        continue;
-      }
-      if (_module == ClinicModule.pharmacy) {
-        await service.saveInventoryItem(
-          InventoryItem(
-            name: cells[0],
-            invoiceNumber: cells[1],
-            batchNumber: cells[2],
-            supplier: cells[3],
-            manufacturer: cells[4],
-            quantityIn: double.tryParse(cells[5]) ?? 0,
-            remainingQuantity: double.tryParse(cells[5]) ?? 0,
-            unit: cells[6].isEmpty ? 'units' : cells[6],
-            purchaseRate: double.tryParse(cells[7]) ?? 0,
-            mrp: double.tryParse(cells[8]) ?? 0,
-            minimumLevel: double.tryParse(cells[9]) ?? 0,
-            expiryDate: DateTime.tryParse(cells[10]),
-          ),
-        );
-      } else {
-        await service.addDocument(
-          path: FirebaseFireStore.pathPatients,
-          data: PatientModel(
-            firstName: cells[0],
-            middleName: cells[1],
-            lastName: cells[2],
-            gender: cells[3],
-            phone: cells[4],
-            address: cells[5],
-            age: int.tryParse(cells[6]),
-          ).toMap(),
-        );
-      }
-      imported++;
-    }
-    final label = _module == ClinicModule.pharmacy ? 'medicines' : 'patients';
-    await service.logAudit('$label.imported', '$imported');
-    if (mounted) {
-      setState(() => _busy = false);
-      _notice(context, 'Imported $imported $label; $errors rows rejected.');
-    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _notice(
+      context,
+      _count(message, imported).replaceAll('{rejected}', '$rejected'),
+    );
+  }
+
+  /// False when the line has no name or misses columns.
+  Future<bool> _importPatient(
+    FirebaseFireStore service,
+    List<String> cells,
+  ) async {
+    if (cells.length < 7 || cells[0].isEmpty) return false;
+    await service.addDocument(
+      path: FirebaseFireStore.pathPatients,
+      data: PatientModel(
+        firstName: cells[0],
+        middleName: cells[1],
+        lastName: cells[2],
+        gender: cells[3],
+        phone: cells[4],
+        address: cells[5],
+        age: int.tryParse(cells[6]),
+      ).toMap(),
+    );
+    return true;
+  }
+
+  Future<bool> _importMedicine(
+    FirebaseFireStore service,
+    List<String> cells,
+  ) async {
+    if (cells.length < 11 || cells[0].isEmpty) return false;
+    final numbers = [
+      for (final i in const [5, 7, 8, 9])
+        cells[i].isEmpty ? 0.0 : double.tryParse(cells[i]) ?? -1,
+    ];
+    if (numbers.any((n) => n < 0)) return false;
+    final [quantity, rate, mrp, minimum] = numbers;
+    await service.saveInventoryItem(
+      InventoryItem(
+        name: cells[0],
+        invoiceNumber: cells[1],
+        batchNumber: cells[2],
+        supplier: cells[3],
+        manufacturer: cells[4],
+        quantityIn: quantity,
+        remainingQuantity: quantity,
+        unit: cells[6].isEmpty ? 'units' : cells[6],
+        purchaseRate: rate,
+        mrp: mrp,
+        minimumLevel: minimum,
+        expiryDate: DateTime.tryParse(cells[10]),
+      ),
+    );
+    return true;
   }
 }
 
@@ -3074,34 +3201,84 @@ Widget _field(
   ),
 );
 
+/// Asks for [fields]. [problem] names what is still wrong, or '' to accept;
+/// the dialog stays open with everything typed until the form is right.
 Future<bool> _formDialog(
   BuildContext context,
   String title,
-  List<Widget> fields,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: fields),
+  List<Widget> fields, {
+  required String Function() problem,
+}) async {
+  var shown = '';
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: Text(title),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: fields),
+              ),
+            ),
+            actions: [
+              if (shown.isNotEmpty) _FormProblem(shown),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(context.tr('admin', 'cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final found = problem();
+                  if (found.isEmpty) {
+                    Navigator.pop(context, true);
+                  } else {
+                    setState(() => shown = found);
+                  }
+                },
+                child: Text(context.tr('admin', 'save')),
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('admin', 'cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('admin', 'save')),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+      ) ??
+      false;
+}
+
+/// What to correct, next to the buttons of a dialog.
+class _FormProblem extends StatelessWidget {
+  const _FormProblem(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text(text, style: const TextStyle(color: AppColors.danger)),
+    ),
+  );
+}
+
+/// A choice from fixed values in a [_formDialog].
+Widget _choice(
+  String label,
+  Map<String, String> values,
+  String initial,
+  ValueChanged<String> onChanged,
+) => Padding(
+  padding: const EdgeInsets.only(bottom: 12),
+  child: DropdownButtonFormField<String>(
+    initialValue: initial,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      for (final entry in values.entries)
+        DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+    ],
+    onChanged: (value) => onChanged(value ?? initial),
+  ),
+);
 
 /// Figma 28: "New clinic, setup not completed".
 class _SetupBanner extends StatelessWidget {

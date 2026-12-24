@@ -15,6 +15,7 @@ import '../../../../l10n/ui_text.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../revamp/appointment_booking.dart';
 import '../../../../core/design/app_theme.dart';
+import '../../../../core/utils/form_checks.dart';
 import '../../../widgets/app_design.dart';
 
 class TabAppointments extends StatefulWidget {
@@ -729,6 +730,8 @@ class _AppointmentFormState extends State<_AppointmentForm> {
           decoration: InputDecoration(labelText: strings.phone),
           validator: (value) => value == null || value.trim().isEmpty
               ? strings.requiredField
+              : !isPhoneNumber(value)
+              ? context.tr('revamp', 'invalidPhone')
               : null,
         ),
         const SizedBox(height: 12),
@@ -737,9 +740,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
           keyboardType: TextInputType.emailAddress,
           decoration: InputDecoration(labelText: _t('bookEmail')),
           validator: (value) =>
-              value != null &&
-                  value.trim().isNotEmpty &&
-                  !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())
+              value != null && value.trim().isNotEmpty && !isEmailAddress(value)
               ? _t('bookEmailInvalid')
               : null,
         ),

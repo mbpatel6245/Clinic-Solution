@@ -74,8 +74,12 @@ service cloud.firestore {
       ]);
     }
 
+    function activeClinic() {
+      return profile().get('active_clinic_id', '');
+    }
+
     function isActiveClinicAdmin() {
-      return isDirectClinicAdmin(profile().get('active_clinic_id', ''));
+      return isDirectClinicAdmin(activeClinic());
     }
 
     function belongsTo(clinicId) {
@@ -167,14 +171,14 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
+      // A clinic admin sees and manages people of the clinic that is open now.
+      // Being an admin there gives no say over their other clinics.
       allow get: if signedIn() && (
         request.auth.uid == userId || isPlatformOwner() ||
-        (isActiveClinicAdmin() &&
-          resource.data.get('clinic_ids', []).hasAny(profile().get('clinic_ids', [])))
+        (isActiveClinicAdmin() && activeClinic() in resource.data.get('clinic_ids', []))
       );
       allow list: if signedIn() && (isPlatformOwner() ||
-        (isActiveClinicAdmin() &&
-          resource.data.get('clinic_ids', []).hasAny(profile().get('clinic_ids', []))));
+        (isActiveClinicAdmin() && activeClinic() in resource.data.get('clinic_ids', [])));
       allow create: if signedIn() && request.auth.uid == userId &&
         request.resource.data.role in ['clinic_admin', 'doctor', 'patient'] &&
         ((request.resource.data.role == 'patient' &&
@@ -207,33 +211,29 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'clinic_ids', 'active_clinic_id', 'updated_at'
           ])) ||
+        // Change a colleague's role here, correct their name or phone, or
+        // remove them from this clinic. Account status and email stay as is.
         (isActiveClinicAdmin() &&
-          resource.data.get('clinic_ids', []).hasAny(profile().get('clinic_ids', [])) &&
-          request.resource.data.role == resource.data.role &&
-          request.resource.data.get('clinic_ids', []) == resource.data.get('clinic_ids', []) &&
-          request.resource.data.get('clinic_roles', {}).diff(
-            resource.data.get('clinic_roles', {})
-          ).affectedKeys().hasOnly(profile().get('clinic_ids', [])) &&
-          request.resource.data.get('clinic_role_lists', {}).diff(
-            resource.data.get('clinic_role_lists', {})
-          ).affectedKeys().hasOnly(profile().get('clinic_ids', [])))
-        || (isActiveClinicAdmin() &&
           resource.data.get('role', '') != 'platform_owner' &&
-          resource.data.get('clinic_ids', []).hasAny(profile().get('clinic_ids', [])) &&
-          request.resource.data.get('role', '') == resource.data.get('role', '') &&
-          request.resource.data.get('clinic_ids', []).hasOnly(
-            resource.data.get('clinic_ids', [])
-          ) &&
+          activeClinic() in resource.data.get('clinic_ids', []) &&
+          request.resource.data.get('clinic_ids', []).size() >=
+            resource.data.get('clinic_ids', []).size() - 1 &&
+          resource.data.get('clinic_ids', []).toSet().difference(
+            request.resource.data.get('clinic_ids', []).toSet()
+          ).hasOnly([activeClinic()]) &&
+          request.resource.data.get('clinic_ids', []).hasOnly(resource.data.get('clinic_ids', [])) &&
           request.resource.data.get('clinic_roles', {}).diff(
             resource.data.get('clinic_roles', {})
-          ).affectedKeys().hasOnly(profile().get('clinic_ids', [])) &&
+          ).affectedKeys().hasOnly([activeClinic()]) &&
           request.resource.data.get('clinic_role_lists', {}).diff(
             resource.data.get('clinic_role_lists', {})
-          ).affectedKeys().hasOnly(profile().get('clinic_ids', [])) &&
+          ).affectedKeys().hasOnly([activeClinic()]) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'clinic_ids', 'clinic_roles', 'clinic_role_lists',
+            'name', 'phone', 'clinic_ids', 'clinic_roles', 'clinic_role_lists',
             'active_clinic_id', 'updated_at'
-          ]))
+          ]) &&
+          (request.resource.data.get('active_clinic_id', '') == resource.data.get('active_clinic_id', '') ||
+            !(activeClinic() in request.resource.data.get('clinic_ids', []))))
       );
       allow delete: if isPlatformOwner() && request.auth.uid != userId;
     }
@@ -546,7 +546,14 @@ service cloud.firestore {
 
       match /audit_logs/{logId} {
         allow read: if isClinicAdmin(clinicId);
-        allow create: if belongsTo(clinicId);
+        // An entry always names the person who wrote it and the real time.
+        allow create: if belongsTo(clinicId) &&
+          request.resource.data.actor_id == request.auth.uid &&
+          request.resource.data.created_at == request.time &&
+          request.resource.data.action is string &&
+          request.resource.data.action.size() <= 100 &&
+          request.resource.data.keys().hasOnly(['action', 'record_id', 'appointment_id',
+            'patient_id', 'actor_id', 'reason', 'before', 'after', 'created_at']);
         allow update, delete: if false;
       }
 

@@ -178,7 +178,7 @@ void main() {
       id: 'demo',
       name: 'Demo',
       workingDays: {1, 2, 3, 4, 5, 6, 7},
-    ).toMap();
+    ).toMap()..['operational_v2'] = false;
     service = FirebaseFireStore(
       firestore: db,
       authService: AuthService(auth: _Auth()),
@@ -276,6 +276,38 @@ void main() {
       );
     },
   );
+  test('a walk-in is queued by the server once the patient is saved', () async {
+    db.data['clinics/demo']!['operational_v2'] = true;
+    final calls = <Map<String, Object?>>[];
+    var fail = true;
+    final service = FirebaseFireStore(
+      firestore: db,
+      authService: AuthService(auth: _Auth()),
+      operationalCommand: (clinic, input) async {
+        calls.add({'clinic': clinic, ...input});
+        if (fail) throw StateError('no reply');
+        return {'status': 'confirmed', 'appointmentId': 'todays-booking'};
+      },
+    )..useClinic('demo');
+    final entry = request(PatientEntryAction.queue);
+    await expectLater(
+      service.submitPatientEntry(entry, clinicId: 'demo'),
+      throwsStateError,
+    );
+    fail = false;
+    final result = await service.submitPatientEntry(entry, clinicId: 'demo');
+    expect(result.appointment?.id, 'todays-booking');
+    expect(calls, hasLength(2));
+    expect(calls.first, calls.last);
+    expect(calls.last, {
+      'clinic': 'demo',
+      'kind': 'walkIn',
+      'operationId': 'stable-visit',
+      'patientId': 'patient',
+    });
+    expect(db.data.keys.where((k) => k.contains('/patients/')), hasLength(1));
+    expect(db.data.keys.where((k) => k.contains('/appointments/')), isEmpty);
+  });
   test(
     'existing patient queue preserves identity and reuses today booking',
     () async {

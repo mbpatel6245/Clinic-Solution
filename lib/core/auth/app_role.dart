@@ -206,7 +206,6 @@ enum AppRole {
     patient => {
       AppFeature.dashboard,
       AppFeature.appointments,
-      AppFeature.reminders,
       ...patientPortalFeatures,
     },
     pharmacyOperator => {

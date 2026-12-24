@@ -253,7 +253,7 @@ abstract class AppLocalizations {
   /// No description provided for @userAuthenticationFailed.
   ///
   /// In en, this message translates to:
-  /// **'User authentication failed. Please try again!'**
+  /// **'The email or password is not right. Check them and try again.'**
   String get userAuthenticationFailed;
 
   /// No description provided for @sendResetEmail.

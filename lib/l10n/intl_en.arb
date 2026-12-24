@@ -21,7 +21,7 @@
   "registerSuccessfully":"Registered successfully!",
   "name":"Name",
   "nameRequired":"Name required",
-  "userAuthenticationFailed":"User authentication failed. Please try again!",
+  "userAuthenticationFailed":"The email or password is not right. Check them and try again.",
   "sendResetEmail":"Send Reset email",
   "forgotPasswordLabel": "Forgot Password",
   "newPrescription":"New Prescription",

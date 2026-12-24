@@ -3,8 +3,10 @@ import 'package:intl/intl.dart';
 
 import '../../../core/auth/app_role.dart';
 import '../../../core/design/app_theme.dart';
+import '../../../core/utils/form_checks.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../l10n/ui_text.dart';
+import '../../../services/firestore_services.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../../ui/widgets/clock_field.dart';
 import '../../../core/design/clinic_brand.dart';
@@ -31,8 +33,6 @@ const onboardingRoles = [
   AppRole.vaccinator,
   AppRole.accountant,
 ];
-
-final _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
 /// Figma 03 / 33 / 34 / 35: set up a clinic in four steps. Nothing is
 /// saved or sent until "Launch clinic" on the review step.
@@ -86,21 +86,15 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
             _phone.text.trim().isEmpty) {
           return 'requiredMissing';
         }
+        if (!isPhoneNumber(_phone.text)) return 'badPhone';
         if (!_confirmed) return 'confirmAuthority';
       case 1:
         if (_days.isEmpty) return 'pickADay';
-        if (!_time.hasMatch(_open.text.trim()) ||
-            !_time.hasMatch(_close.text.trim()) ||
-            _open.text.trim().compareTo(_close.text.trim()) >= 0) {
-          return 'badHours';
-        }
+        if (!isOpeningHours(_open.text, _close.text)) return 'badHours';
       case 2:
         for (final i in _invites) {
           final e = i.email.trim();
-          if (e.isNotEmpty &&
-              !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
-            return 'badEmail';
-          }
+          if (e.isNotEmpty && !isEmailAddress(e)) return 'badEmail';
         }
     }
     return '';
@@ -126,6 +120,7 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
       _invites.where((i) => i.email.trim().isNotEmpty).toList();
 
   Future<void> _launch() async {
+    if (_busy) return;
     for (var s = 0; s < 3; s++) {
       final problem = _problem(s);
       if (problem.isNotEmpty) {
@@ -143,7 +138,12 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
     try {
       await widget.onSave(_draft);
       for (final i in _toSend) {
-        await widget.onInvite(i.email.trim(), i.role);
+        try {
+          await widget.onInvite(i.email.trim(), i.role);
+        } on StateError catch (error) {
+          // Sent on an earlier try, or already working here: nothing to do.
+          if (!_alreadyInvited.contains(error.message)) rethrow;
+        }
       }
       if (mounted) Navigator.of(context).pop(true);
     } on StateError catch (error) {
@@ -161,6 +161,10 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
     }
   }
 
+  static const _alreadyInvited = {
+    FirebaseFireStore.alreadyInvited,
+    FirebaseFireStore.alreadyMember,
+  };
   static const _stepKeys = ['step1', 'step2', 'step3', 'step4'];
 
   @override
@@ -557,8 +561,16 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
           ResponsiveGrid(
             minimumItemWidth: 200,
             children: [
-              ClockField(controller: _open, label: '${_t('opensAt')} *', floating: true),
-              ClockField(controller: _close, label: '${_t('closesAt')} *', floating: true),
+              ClockField(
+                controller: _open,
+                label: '${_t('opensAt')} *',
+                floating: true,
+              ),
+              ClockField(
+                controller: _close,
+                label: '${_t('closesAt')} *',
+                floating: true,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

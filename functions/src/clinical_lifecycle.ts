@@ -34,6 +34,9 @@ function record(input: unknown): DocumentData {
     visit_date: date(value.visit_date), follow_up_date: date(value.follow_up_date, true),
   };
 }
+/** Nothing clinical was written: there is no prescription to sign. */
+const blank = (r: DocumentData): boolean => !["diagnoses", "medicines"].some(k => (r[k] ?? []).some((v: unknown) => v)) &&
+  !["complaints", "vitals", "investigation", "advice"].some(k => r[k]);
 function patientSnapshot(p: DocumentData): DocumentData {
   return Object.fromEntries(["first_name", "middle_name", "last_name", "gender", "phone", "address", "age", "age_unit", "date_of_birth", "abha_id", "allergies", "user_id", "email", "locale"].filter(k => p[k] !== undefined).map(k => [k, p[k]]));
 }
@@ -45,7 +48,7 @@ function patientSnapshot(p: DocumentData): DocumentData {
 export function createClinicalHandler(db: Firestore) {
   return async (request: {auth?: {uid: string} | null; data: Record<string, unknown>}) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
-    const input = request.data, uid = request.auth.uid;
+    const input = request.data ?? {}, uid = request.auth.uid;
     if (Buffer.byteLength(JSON.stringify(input)) > 256000) return fail("invalid-argument", "Clinical request is too large");
     const clinicId = identifier(input.clinicId), encounterId = identifier(input.encounterId), operationId = identifier(input.operationId);
     const kind = String(input.kind), expected = input.expectedRevision;
@@ -78,13 +81,15 @@ export function createClinicalHandler(db: Firestore) {
       const appointmentId = String(e?.appointment_id ?? input.appointmentId ?? "");
       const appointmentRef = appointmentId ? clinicRef.collection("appointments").doc(identifier(appointmentId)) : null;
       const appointment = appointmentRef ? await tx.get(appointmentRef) : null;
-      if (kind !== "revoke" && appointmentRef && (!appointment?.exists || appointment.data()?.patient_id !== patientId || appointment.data()?.practitioner_id !== uid)) return fail("permission-denied", "The appointment is not assigned to this practitioner and patient");
+      if (kind !== "revoke" && appointmentRef && (!appointment?.exists || appointment.data()?.patient_id !== patientId || (appointment.data()?.practitioner_id || uid) !== uid)) return fail("permission-denied", "The appointment is not assigned to this practitioner and patient");
       let update: DocumentData, result: DocumentData;
       const revision = Number(expected) + 1, version = Number(e?.version ?? 0);
       if (kind === "saveDraft") {
         if (e && e.state !== "draft") return fail("failed-precondition", "Start an audited amendment before editing a signed encounter");
         const snapshot = record(input.record);
         const patientView = patientSnapshot(patient);
+        // A walk-in without a doctor belongs to the first doctor who starts it.
+        if (appointmentRef && !appointment?.data()?.practitioner_id) tx.update(appointmentRef, {practitioner_id: uid, practitioner_name: user.display_name ?? user.name ?? uid, updated_at: FieldValue.serverTimestamp()});
         update = {author_id: uid, patient_id: patientId, patient: patientView, patient_fingerprint: createHash("sha256").update(canonical(patientView)).digest("hex"), appointment_id: appointmentId, revision, version, state: "draft", record: snapshot, updated_at: FieldValue.serverTimestamp()};
         if (!e) update.created_at = FieldValue.serverTimestamp();
         if (input.privateNotes !== undefined || !privateDoc.exists) tx.set(privateRef, {author_id: uid, body: text(input.privateNotes ?? ""), updated_at: FieldValue.serverTimestamp()});
@@ -99,6 +104,7 @@ export function createClinicalHandler(db: Firestore) {
         result = {state: "draft", revision, version};
       } else if (kind === "sign") {
         if (e?.state !== "draft" || input.identityReviewed !== true || input.medicationReviewed !== true || input.planReviewed !== true || input.finalAcknowledgement !== true) return fail("failed-precondition", "Review all clinical acknowledgements before signing");
+        if (blank(e.record ?? {})) return fail("failed-precondition", "empty-record: add a diagnosis, notes, advice or a medicine before signing");
         if (createHash("sha256").update(canonical(patientSnapshot(patient))).digest("hex") !== e.patient_fingerprint) return fail("aborted", "Patient identity or allergy information changed. Save and review the draft again");
         if (appointment && appointment.data()?.status !== "confirmed" && !(appointment.data()?.status === "completed" && appointment.data()?.prescription_id === encounterId)) return fail("failed-precondition", "Review the current queue visit before completion");
         const print = printDoc.data() ?? {}, signerName = String(user.display_name ?? user.name ?? ""), matchedLetterhead = signerName.length > 0 && String(print.clinician_name ?? "").trim() === signerName.trim();

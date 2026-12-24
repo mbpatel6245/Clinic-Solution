@@ -94,7 +94,9 @@ class LoginViewModel with ChangeNotifier {
         'network-request-failed' => context.tr('signin', 'offline'),
         'too-many-requests' => context.tr('signin', 'tooMany'),
         'user-disabled' => context.tr('signin', 'disabled'),
-        _ => strings.userAuthenticationFailed,
+        _ when e is AuthException => strings.userAuthenticationFailed,
+        // Signed in, but the profile could not be read.
+        _ => context.tr('signin', 'offline'),
       };
     } finally {
       _signingIn = false;
