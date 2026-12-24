@@ -452,4 +452,28 @@ section 18 is not deployed yet, one run of each command covers both sections.
 2. Check on the live site: sign out and sign in again; leave a signed-in tab
    for 30 minutes, then unlock it with the password.
 
+## 21. Clinic requests and their emails
+
+1. Functions: `firebase deploy --only functions`. The "request received" and
+   "access ready" emails have new wording (`template_catalog.json` is built
+   into the functions). Nothing in the app waits for this. If you saved your
+   own version of **Account awaiting approval** or **Account approved** in the
+   notification templates, that version is still the one sent.
+2. Check on the live site: register a test clinic with an address you can
+   read. The "We received your clinic request" email arrives in a minute or
+   two, and the clinic waits on top of **All clinics > Clinics**. Approve it
+   there: "Your clinic access is ready" arrives.
+3. Email look: after the functions are deployed, copy
+   `email-templates/msg91-clinic-notification.html` into a new version of the
+   MSG91 email template `uvilo_notification` and make it active. In the app,
+   **Global notifications**, set the email sender name to `Uvilo`.
+4. Verification and password reset links now open `/auth-action`. Links in
+   emails already sent work again once the website is deployed.
+5. No email? In Firestore, open `notification_outbox` and sort by
+   `created_at`. `sent` means MSG91 accepted it (look in MSG91 > Email > Logs,
+   and in spam); `failed` with `provider_ip_not_whitelisted` means IP security
+   is on for the MSG91 auth key, and Cloud Functions have no fixed address;
+   any other `failed` has the reason in `error`; no new entry means the
+   `notifyAccountCreated` function is not deployed.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

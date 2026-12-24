@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {Timestamp} from "firebase-admin/firestore";
-import {applyPushText, applyTemplate, appointmentEvent, hasPushText, defaultTemplate, renderText, templateCatalog, validateTemplate} from "./notification_templates.js";
+import {applyPushText, applyTemplate, appointmentEvent, hasPushText, defaultTemplate, renderText, templateCatalog, validateTemplate, emailButton} from "./notification_templates.js";
 
 test("every supported event has valid independent email and SMS defaults", () => {
   assert.equal(new Set(templateCatalog.map((item) => item.id)).size, templateCatalog.length);
@@ -72,4 +72,12 @@ test("event push jobs get the short text, starting with a capital letter", () =>
   assert.equal(applyPushText(job).message, "Your appointment is booked for 21 Dec 2026, 10:00 am. Ref: A1.");
   assert.equal(applyPushText(job).subject, "");
   assert.throws(() => applyPushText({...job, templateVariables: {}}), /Missing template variable/);
+});
+
+test("the email button opens the page the message is about", () => {
+  const link = "https://uvilo.in/auth-action?mode=verifyEmail&oobCode=Z";
+  assert.deepEqual(emailButton("email_verification", {action_url: link}, "https://uvilo.in"), {button_url: link, button_label: "Verify email"});
+  assert.equal(emailButton("password_reset", {action_url: link}, "https://uvilo.in").button_url, link);
+  assert.equal(emailButton("account_approved", {}, "https://uvilo.in/").button_url, "https://uvilo.in/login");
+  assert.deepEqual(emailButton(undefined, {}, "https://uvilo.in"), {button_url: "https://uvilo.in/", button_label: "Open Uvilo"});
 });

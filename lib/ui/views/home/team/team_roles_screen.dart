@@ -153,10 +153,13 @@ class TeamRolesScreen extends StatelessWidget {
                                     '${context.tr('team', 'wantsClinic')}: ${user.requestedClinicName}',
                                   if (user.phone.isNotEmpty) user.phone,
                                 ],
-                                onApprove: () => _approveRegistration(
+                                onApprove: () => approveClinicRequest(
                                   context,
-                                  user,
-                                  clinics,
+                                  uid: user.id,
+                                  email: user.email,
+                                  role: user.role,
+                                  requestedClinic: user.requestedClinicName,
+                                  clinics: clinicNames,
                                 ),
                                 rejectLabel: context.tr(
                                   'team',
@@ -590,15 +593,20 @@ Future<void> _editRole(
   }
 }
 
-Future<void> _approveRegistration(
-  BuildContext context,
-  UserModel user,
-  List<ClinicProfile> clinics,
-) async {
+/// Gives a sign-up its clinic and role. [clinics] maps ids to names. True
+/// when it was approved; the server then emails the person.
+Future<bool> approveClinicRequest(
+  BuildContext context, {
+  required String uid,
+  required String email,
+  required String role,
+  required String requestedClinic,
+  required Map<String, String> clinics,
+}) async {
   const createValue = '__create_clinic__';
   var clinicId = createValue;
-  var role = AppRole.fromValue(user.role);
-  final clinicName = TextEditingController(text: user.requestedClinicName);
+  var approvedRole = AppRole.fromValue(role);
+  final clinicName = TextEditingController(text: requestedClinic);
   final approved = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
@@ -609,7 +617,7 @@ Future<void> _approveRegistration(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Align(alignment: Alignment.centerLeft, child: Text(user.email)),
+              Align(alignment: Alignment.centerLeft, child: Text(email)),
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
                 initialValue: clinicId,
@@ -621,12 +629,11 @@ Future<void> _approveRegistration(
                     value: createValue,
                     child: Text(context.tr('team', 'createRequestedClinic')),
                   ),
-                  ...clinics.map(
-                    (clinic) => DropdownMenuItem(
-                      value: clinic.id,
-                      child: Text(clinic.name),
+                  for (final clinic in clinics.entries)
+                    DropdownMenuItem(
+                      value: clinic.key,
+                      child: Text(clinic.value),
                     ),
-                  ),
                 ],
                 onChanged: (value) =>
                     setState(() => clinicId = value ?? clinicId),
@@ -635,6 +642,7 @@ Future<void> _approveRegistration(
                 const SizedBox(height: AppSpacing.md),
                 TextField(
                   controller: clinicName,
+                  onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: context.tr('team', 'clinicName'),
                   ),
@@ -642,7 +650,7 @@ Future<void> _approveRegistration(
               ],
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<AppRole>(
-                initialValue: role,
+                initialValue: approvedRole,
                 decoration: InputDecoration(
                   labelText: context.tr('team', 'approvedRole'),
                 ),
@@ -654,7 +662,8 @@ Future<void> _approveRegistration(
                       ),
                     )
                     .toList(),
-                onChanged: (value) => setState(() => role = value ?? role),
+                onChanged: (value) =>
+                    setState(() => approvedRole = value ?? approvedRole),
               ),
             ],
           ),
@@ -674,19 +683,26 @@ Future<void> _approveRegistration(
       ),
     ),
   );
-  if (approved != true || !context.mounted) return;
+  if (approved != true || !context.mounted) return false;
   final service = context.read<FirebaseFireStore>();
-  final targetClinicId = clinicId == createValue
-      ? await service.createClinicForApproval(clinicName.text)
-      : clinicId;
-  await service.approveUserForClinic(user.id, targetClinicId, role);
-  if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.tr('team', 'requestApprovedAndClinicActivated')),
-      ),
-    );
+  final messenger = ScaffoldMessenger.of(context);
+  final done = context.tr('team', 'requestApprovedAndClinicActivated');
+  final taken = context.tr('console', 'nameTaken');
+  final failed = context.tr('console', 'err_generic');
+  try {
+    final targetClinicId = clinicId == createValue
+        ? await service.createClinicForApproval(clinicName.text)
+        : clinicId;
+    await service.approveUserForClinic(uid, targetClinicId, approvedRole);
+  } catch (error) {
+    final nameTaken =
+        error is StateError &&
+        error.message == FirebaseFireStore.clinicNameTaken;
+    messenger.showSnackBar(SnackBar(content: Text(nameTaken ? taken : failed)));
+    return false;
   }
+  messenger.showSnackBar(SnackBar(content: Text(done)));
+  return true;
 }
 
 Future<void> _editMember(BuildContext context, UserModel user) async {

@@ -17,6 +17,7 @@ class OwnerClinicsPage extends StatefulWidget {
     required this.console,
     required this.onEnter,
     required this.onCreate,
+    required this.onApprove,
     this.billing,
   });
   final OwnerConsole console;
@@ -26,6 +27,14 @@ class OwnerClinicsPage extends StatefulWidget {
 
   /// Adds a new clinic.
   final VoidCallback onCreate;
+
+  /// Approves a clinic that registered itself; [clinics] maps ids to names.
+  /// True when it was approved.
+  final Future<bool> Function(
+    ClinicRequest request,
+    Map<String, String> clinics,
+  )
+  onApprove;
 
   /// Test seam for the stored plans.
   final Stream<Map<String, dynamic>>? billing;
@@ -37,6 +46,150 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
   String _query = '';
   String get _filter => widget.console.clinicFilter;
   String t(String key) => ownerText(context, key);
+
+  late Future<List<ClinicRequest>> _requests = _loadRequests();
+  Future<OwnerStats>? _requestsFor;
+
+  Future<List<ClinicRequest>> _loadRequests() {
+    _requestsFor = widget.console.stats;
+    return widget.console.repository.clinicRequests();
+  }
+
+  /// Asks again whenever the statistics were asked again.
+  void _onConsole() {
+    if (!identical(_requestsFor, widget.console.stats)) {
+      setState(() {
+        _requests = _loadRequests();
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.console.addListener(_onConsole);
+  }
+
+  @override
+  void dispose() {
+    widget.console.removeListener(_onConsole);
+    super.dispose();
+  }
+
+  Future<void> _approve(ClinicRequest r) async {
+    final stats = await widget.console.stats.then<OwnerStats?>(
+      (s) => s,
+      onError: (_) => null,
+    );
+    if (!mounted) return;
+    final ok = await widget.onApprove(r, {
+      for (final c in stats?.clinics ?? const <OwnerClinicStats>[])
+        c.id: c.name,
+    });
+    if (ok && mounted) widget.console.refresh();
+  }
+
+  Future<void> _reject(ClinicRequest r) async {
+    final sure = await confirmOwnerAction(
+      context,
+      title: r.clinicName,
+      body: context.tr('team', 'rejectAsk'),
+      action: context.tr('team', 'rejectRequest'),
+      danger: true,
+    );
+    if (sure == null || !mounted) return;
+    final ok = await runOwnerAction(
+      context,
+      () => widget.console.repository.run('deleteAccount', {'uid': r.uid}),
+      done: 'accountDeleted',
+    );
+    if (ok && mounted) widget.console.refresh();
+  }
+
+  Widget _waiting(BuildContext context) => FutureBuilder<List<ClinicRequest>>(
+    future: _requests,
+    builder: (context, snap) {
+      final items = snap.data ?? const <ClinicRequest>[];
+      final failed =
+          snap.hasError && snap.connectionState == ConnectionState.done;
+      if (items.isEmpty && !failed) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: AppSection(
+          title: failed
+              ? t('requestsTitle')
+              : '${t('requestsTitle')} (${items.length})',
+          tone: AppPanelTone.highlight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(failed ? t('err_generic') : t('requestsIntro')),
+              if (failed)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: widget.console.refresh,
+                    child: Text(t('retry')),
+                  ),
+                ),
+              if (!failed)
+                for (final r in items) _request(context, r),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _request(BuildContext context, ClinicRequest r) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      key: ValueKey('request-${r.uid}'),
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.sm,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(r.clinicName, style: text.titleSmall),
+              Text(
+                [
+                  if (r.name.isNotEmpty) r.name,
+                  AppRole.fromValue(r.role).displayName,
+                  if (r.requestedAt != null) ownerDate(r.requestedAt),
+                ].join(' · '),
+                style: text.bodySmall,
+              ),
+              Text(
+                [r.email, r.phone].where((v) => v.isNotEmpty).join(' · '),
+                style: text.bodySmall,
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton(
+                key: ValueKey('request-approve-${r.uid}'),
+                onPressed: () => _approve(r),
+                child: Text(context.tr('team', 'approve')),
+              ),
+              TextButton(
+                key: ValueKey('request-reject-${r.uid}'),
+                onPressed: () => _reject(r),
+                child: Text(context.tr('team', 'rejectRequest')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   bool _matches(OwnerClinicStats c) {
     final q = _query.trim().toLowerCase();
@@ -143,10 +296,16 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                 label: Text(context.tr('admin', 'newClinic')),
               ),
             ],
-            builder: (context) => OwnerLoader<OwnerStats>(
-              future: widget.console.stats,
-              onRetry: widget.console.refresh,
-              builder: _list,
+            builder: (context) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _waiting(context),
+                OwnerLoader<OwnerStats>(
+                  future: widget.console.stats,
+                  onRetry: widget.console.refresh,
+                  builder: _list,
+                ),
+              ],
             ),
           )
         : _ClinicDetail(

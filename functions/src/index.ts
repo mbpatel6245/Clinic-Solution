@@ -37,7 +37,7 @@ import {randomBytes, timingSafeEqual} from "node:crypto";
 import {getMessaging} from "firebase-admin/messaging";
 import {sendPush} from "./push.js";
 import {channelSwitches, deliveryState, isWhatsappOptOut, parseMsg91Webhook, recordWhatsappReply} from "./whatsapp_consent.js";
-import {applyPushText, applyTemplate, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
+import {applyPushText, applyTemplate, emailButton, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
 export {operationalCommand, operationalPractitioners} from "./operational_scheduling.js";
@@ -59,6 +59,7 @@ export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";
 export {branchCommand} from "./branches.js";
 export {requestPasswordReset, requestEmailVerification} from "./auth_emails.js";
+import {appActionLink} from "./auth_emails.js";
 export {pushTokenCommand} from "./push.js";
 import {seatLimitError} from "./plan_usage.js";
 import {checkPaidService, recordPaidUsage, type PaidService} from "./paid_services.js";
@@ -229,6 +230,10 @@ async function sendNotification(
     const template = snapshot.exists ? snapshot.data() as unknown as MessageTemplate : defaultTemplate(job.event, job.channel);
     if (template.enabled === false) return {provider: settings.primary, messageId: "", acceptedStatus: "disabled"};
     job = applyTemplate(job, template);
+  }
+  if (job.channel === "email") {
+    const variables = job.templateVariables ?? {};
+    job = {...job, templateVariables: {...variables, ...emailButton(job.event, variables, CLINIC_APP_URL.value())}};
   }
   const providers = providerOverride
     ? [providerOverride]
@@ -683,7 +688,7 @@ async function provisionInvitation(
         message: "",
         templateLanguage: asString(data.locale, "en"),
         templateVariables: {
-          action_url: await getAuth().generatePasswordResetLink(email),
+          action_url: appActionLink(await getAuth().generatePasswordResetLink(email), CLINIC_APP_URL.value()),
           username: email,
           role,
           roles: invitationRoles.join(", "),

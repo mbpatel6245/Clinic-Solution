@@ -114,7 +114,10 @@ final GoRouter router = GoRouter(
       path: '/auth-action',
       pageBuilder: (context, state) => _page(
         state,
-        EmailActionScreen(code: state.uri.queryParameters['oobCode'] ?? ''),
+        EmailActionScreen(
+          code: state.uri.queryParameters['oobCode'] ?? '',
+          mode: state.uri.queryParameters['mode'] ?? '',
+        ),
       ),
     ),
     GoRoute(
