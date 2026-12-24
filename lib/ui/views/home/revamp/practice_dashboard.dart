@@ -142,7 +142,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         return Center(
           child: _errors.contains('clinic')
               ? Text(RevampLabels.of(context).text('loadError'))
-              : const CircularProgressIndicator(),
+              : const AppSpinner(),
         );
       }
       return FrontDeskOverview(
@@ -162,7 +162,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         return Center(
           child: _errors.contains('clinic')
               ? Text(RevampLabels.of(context).text('loadError'))
-              : const CircularProgressIndicator(),
+              : const AppSpinner(),
         );
       }
       return DoctorMyDay(
@@ -353,11 +353,14 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${l.text('welcomeBack')}${widget.displayName.trim().isEmpty ? '!' : ', ${widget.displayName.trim().split(' ').first}!'}',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          AppHeading(
+            level: 1,
+            child: Text(
+              '${l.text('welcomeBack')}${widget.displayName.trim().isEmpty ? '!' : ', ${widget.displayName.trim().split(' ').first}!'}',
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(height: 4),
           Wrap(
@@ -434,7 +437,7 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
           if (widget.loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: LinearProgressIndicator(),
+              child: AppLoadingBar(),
             ),
           if (widget.hasError)
             Padding(

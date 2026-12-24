@@ -16,6 +16,8 @@ import '../../../../services/firestore_services.dart';
 import '../../../../services/prescription_document.dart';
 import '../../../../services/session_controller.dart';
 import '../../../../l10n/app_languages.dart';
+import '../../../widgets/app_design.dart';
+import '../../../../l10n/ui_text.dart';
 
 Future<void> showPrescriptionPreview(
   BuildContext context,
@@ -100,7 +102,7 @@ class _PrescriptionPreviewScreenState extends State<PrescriptionPreviewScreen> {
         if (snapshot.connectionState != ConnectionState.done) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: CircularProgressIndicator()),
+            body: const Center(child: AppSpinner()),
           );
         }
         if (snapshot.hasError) {
@@ -123,7 +125,7 @@ class _PrescriptionPreviewScreenState extends State<PrescriptionPreviewScreen> {
         if (!snapshot.hasData) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: CircularProgressIndicator()),
+            body: const Center(child: AppSpinner()),
           );
         }
         final (clinic, settings) = snapshot.data!;
@@ -248,20 +250,23 @@ class _PrescriptionPreviewViewState extends State<PrescriptionPreviewView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(l.text('reviewPrint')),
-                  DropdownButton<String>(
-                    value: _language,
-                    items: [
-                      for (final language in AppLanguages.all)
-                        DropdownMenuItem(
-                          value: language.code,
-                          child: Text(language.nativeName),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() {
-                      _language = value!;
-                      _prepare();
-                      _revision++;
-                    }),
+                  LabelledField(
+                    label: context.tr('a11y', 'language'),
+                    child: DropdownButton<String>(
+                      value: _language,
+                      items: [
+                        for (final language in AppLanguages.all)
+                          DropdownMenuItem(
+                            value: language.code,
+                            child: Text(language.nativeName),
+                          ),
+                      ],
+                      onChanged: (value) => setState(() {
+                        _language = value!;
+                        _prepare();
+                        _revision++;
+                      }),
+                    ),
                   ),
                 ],
               ),
@@ -271,7 +276,7 @@ class _PrescriptionPreviewViewState extends State<PrescriptionPreviewView> {
                 future: _document,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: AppSpinner());
                   }
                   if (snapshot.hasError) {
                     return Center(
@@ -291,7 +296,7 @@ class _PrescriptionPreviewViewState extends State<PrescriptionPreviewView> {
                     );
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: AppSpinner());
                   }
                   final documentKey = ValueKey((_revision, snapshot.data));
                   if (widget.previewBuilder != null) {
@@ -413,20 +418,28 @@ class _PrescriptionLetterheadFormState
                   onChanged: (v) => setState(() => _phone = v),
                 ),
                 Text('${l.text('printTextSize')}: ${_size.round()} pt'),
-                Slider(
-                  value: _size,
-                  min: 11,
-                  max: 14,
-                  divisions: 3,
-                  onChanged: (v) => setState(() => _size = v),
+                LabelledField(
+                  label: l.text('printTextSize'),
+                  child: Slider(
+                    value: _size,
+                    min: 11,
+                    max: 14,
+                    divisions: 3,
+                    semanticFormatterCallback: (v) => '${v.round()} pt',
+                    onChanged: (v) => setState(() => _size = v),
+                  ),
                 ),
                 Text('${l.text('printMargin')}: ${_margin.round()} mm'),
-                Slider(
-                  value: _margin,
-                  min: 12,
-                  max: 25,
-                  divisions: 13,
-                  onChanged: (v) => setState(() => _margin = v),
+                LabelledField(
+                  label: l.text('printMargin'),
+                  child: Slider(
+                    value: _margin,
+                    min: 12,
+                    max: 25,
+                    divisions: 13,
+                    semanticFormatterCallback: (v) => '${v.round()} mm',
+                    onChanged: (v) => setState(() => _margin = v),
+                  ),
                 ),
               ],
             ),

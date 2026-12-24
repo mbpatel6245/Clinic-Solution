@@ -3,6 +3,9 @@
 
 const labelCatalog = <String, Map<String, String>>{
   'as': {
+    'a11y.language': 'ভাষা',
+    'a11y.loading': 'ল’ড হৈ আছে',
+    'a11y.topic': 'বিষয়',
     'about.business': 'বিক্ৰী আৰু অংশীদাৰিত্ব',
     'about.businessBody': 'ক্লিনিক নেটৱৰ্কৰ বাবে মূল্য, অনবৰ্ডিং, ইণ্টিগ্ৰেচন আৰু অংশীদাৰিত্ব।',
     'about.company': 'প্ৰতিষ্ঠান',
@@ -2357,6 +2360,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'আপুনি পাব',
   },
   'bn': {
+    'a11y.language': 'ভাষা',
+    'a11y.loading': 'লোড হচ্ছে',
+    'a11y.topic': 'বিষয়',
     'about.business': 'বিক্রয় ও অংশীদারিত্ব',
     'about.businessBody': 'ক্লিনিক নেটওয়ার্কের মূল্য, অনবোর্ডিং, ইন্টিগ্রেশন ও অংশীদারিত্ব।',
     'about.company': 'সংস্থা',
@@ -4711,6 +4717,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'আপনি পাবেন',
   },
   'en': {
+    'a11y.language': 'Language',
+    'a11y.loading': 'Loading',
+    'a11y.topic': 'Topic',
     'about.business': 'Sales and partnerships',
     'about.businessBody': 'Pricing for clinic networks, onboarding, integrations and partnerships.',
     'about.company': 'Company',
@@ -7472,6 +7481,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'You receive',
   },
   'gu': {
+    'a11y.language': 'ભાષા',
+    'a11y.loading': 'લોડ થઈ રહ્યું છે',
+    'a11y.topic': 'વિષય',
     'about.business': 'સેલ્સ અને ભાગીદારી',
     'about.businessBody': 'ક્લિનિક નેટવર્ક માટે કિંમત, ઑનબોર્ડિંગ, ઇન્ટિગ્રેશન અને ભાગીદારી.',
     'about.company': 'કંપની',
@@ -10233,6 +10245,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'તમને મળશે',
   },
   'hi': {
+    'a11y.language': 'भाषा',
+    'a11y.loading': 'लोड हो रहा है',
+    'a11y.topic': 'विषय',
     'about.business': 'सेल्स और साझेदारी',
     'about.businessBody': 'क्लिनिक नेटवर्क के लिए मूल्य, ऑनबोर्डिंग, इंटीग्रेशन और साझेदारी।',
     'about.company': 'कंपनी',
@@ -12994,6 +13009,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'आपको मिलेगा',
   },
   'kn': {
+    'a11y.language': 'ಭಾಷೆ',
+    'a11y.loading': 'ಲೋಡ್ ಆಗುತ್ತಿದೆ',
+    'a11y.topic': 'ವಿಷಯ',
     'about.business': 'ಮಾರಾಟ ಮತ್ತು ಪಾಲುದಾರಿಕೆ',
     'about.businessBody': 'ಕ್ಲಿನಿಕ್ ನೆಟ್‌ವರ್ಕ್‌ಗಳಿಗೆ ಬೆಲೆ, ಆನ್‌ಬೋರ್ಡಿಂಗ್, ಇಂಟಿಗ್ರೇಶನ್‌ಗಳು ಮತ್ತು ಪಾಲುದಾರಿಕೆಗಳು.',
     'about.company': 'ಸಂಸ್ಥೆ',
@@ -15348,6 +15366,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'ನಿಮಗೆ ಸಿಗುವುದು',
   },
   'ml': {
+    'a11y.language': 'ഭാഷ',
+    'a11y.loading': 'ലോഡ് ചെയ്യുന്നു',
+    'a11y.topic': 'വിഷയം',
     'about.business': 'സെയിൽസും പങ്കാളിത്തവും',
     'about.businessBody': 'ക്ലിനിക് നെറ്റ്‌വർക്കുകൾക്കുള്ള വില, ഓൺബോർഡിംഗ്, ഇന്റഗ്രേഷനുകൾ, പങ്കാളിത്തങ്ങൾ.',
     'about.company': 'കമ്പനി',
@@ -17702,6 +17723,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'നിങ്ങൾക്ക് ലഭിക്കുന്നത്',
   },
   'mr': {
+    'a11y.language': 'भाषा',
+    'a11y.loading': 'लोड होत आहे',
+    'a11y.topic': 'विषय',
     'about.business': 'विक्री आणि भागीदारी',
     'about.businessBody': 'क्लिनिक नेटवर्कसाठी किंमत, ऑनबोर्डिंग, इंटिग्रेशन आणि भागीदारी.',
     'about.company': 'कंपनी',
@@ -20056,6 +20080,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'तुम्हाला मिळेल',
   },
   'or': {
+    'a11y.language': 'ଭାଷା',
+    'a11y.loading': 'ଲୋଡ୍ ହେଉଛି',
+    'a11y.topic': 'ବିଷୟ',
     'about.business': 'ବିକ୍ରୟ ଓ ଅଂଶୀଦାରି',
     'about.businessBody': 'କ୍ଲିନିକ ନେଟୱର୍କ ପାଇଁ ମୂଲ୍ୟ, ଅନବୋର୍ଡିଂ, ଇଣ୍ଟିଗ୍ରେସନ ଓ ଅଂଶୀଦାରି।',
     'about.company': 'କମ୍ପାନୀ',
@@ -22410,6 +22437,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'ଆପଣ ପାଇବେ',
   },
   'pa': {
+    'a11y.language': 'ਭਾਸ਼ਾ',
+    'a11y.loading': 'ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ',
+    'a11y.topic': 'ਵਿਸ਼ਾ',
     'about.business': 'ਵਿਕਰੀ ਅਤੇ ਭਾਈਵਾਲੀ',
     'about.businessBody': 'ਕਲੀਨਿਕ ਨੈੱਟਵਰਕਾਂ ਲਈ ਕੀਮਤ, ਆਨਬੋਰਡਿੰਗ, ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਅਤੇ ਭਾਈਵਾਲੀ।',
     'about.company': 'ਕੰਪਨੀ',
@@ -24764,6 +24794,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'ਤੁਹਾਨੂੰ ਮਿਲੇਗਾ',
   },
   'ta': {
+    'a11y.language': 'மொழி',
+    'a11y.loading': 'ஏற்றப்படுகிறது',
+    'a11y.topic': 'தலைப்பு',
     'about.business': 'விற்பனை மற்றும் கூட்டாண்மை',
     'about.businessBody': 'கிளினிக் நெட்வொர்க்குகளுக்கான விலை, ஆன்போர்டிங், ஒருங்கிணைப்புகள் மற்றும் கூட்டாண்மைகள்.',
     'about.company': 'நிறுவனம்',
@@ -27118,6 +27151,9 @@ const labelCatalog = <String, Map<String, String>>{
     'videoFee.youReceive': 'நீங்கள் பெறுவது',
   },
   'te': {
+    'a11y.language': 'భాష',
+    'a11y.loading': 'లోడ్ అవుతోంది',
+    'a11y.topic': 'అంశం',
     'about.business': 'సేల్స్ మరియు భాగస్వామ్యాలు',
     'about.businessBody': 'క్లినిక్ నెట్‌వర్క్‌లకు ధరలు, ఆన్‌బోర్డింగ్, ఇంటిగ్రేషన్లు మరియు భాగస్వామ్యాలు.',
     'about.company': 'సంస్థ',

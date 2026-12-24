@@ -7,6 +7,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../data/patient_portal_repository.dart';
 import 'clinical_handoff_page.dart';
+import '../../../ui/widgets/app_design.dart';
 
 String portalText(BuildContext context, String key) =>
     context.tr('portal', key);
@@ -194,7 +195,7 @@ class _PortalChatViewState extends State<PortalChatView> {
                 return Center(child: Text(portalText(context, 'loadError')));
               }
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: AppSpinner());
               }
               final items = snapshot.data!;
               _markRead(items.length);
@@ -234,7 +235,7 @@ class _PortalChatViewState extends State<PortalChatView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SelectableText(m.text),
+                              SelectionArea(child: Text(m.text)),
                               if (!widget.logisticsOnly &&
                                   m.handoffNote.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.xs),
@@ -295,18 +296,21 @@ class _PortalChatViewState extends State<PortalChatView> {
             runSpacing: AppSpacing.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              DropdownButton<String>(
-                value: _topic,
-                items: [
-                  for (final t in topics)
-                    DropdownMenuItem(
-                      value: t,
-                      child: Text(portalTopicLabel(context, t)),
-                    ),
-                ],
-                onChanged: _sending
-                    ? null
-                    : (v) => setState(() => _topic = v ?? _topic),
+              LabelledField(
+                label: context.tr('a11y', 'topic'),
+                child: DropdownButton<String>(
+                  value: _topic,
+                  items: [
+                    for (final t in topics)
+                      DropdownMenuItem(
+                        value: t,
+                        child: Text(portalTopicLabel(context, t)),
+                      ),
+                  ],
+                  onChanged: _sending
+                      ? null
+                      : (v) => setState(() => _topic = v ?? _topic),
+                ),
               ),
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 220, maxWidth: 600),
@@ -326,7 +330,7 @@ class _PortalChatViewState extends State<PortalChatView> {
                 icon: _sending
                     ? const SizedBox.square(
                         dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AppSpinner(strokeWidth: 2),
                       )
                     : const Icon(Icons.send_outlined),
                 label: Text(portalText(context, 'send')),

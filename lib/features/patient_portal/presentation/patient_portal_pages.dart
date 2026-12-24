@@ -54,11 +54,14 @@ class PortalCard extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                title,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              child: AppHeading(
+                level: 2,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
             ?trailing,
@@ -261,7 +264,7 @@ class _VisitTable extends StatelessWidget {
       child: loading
           ? const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AppSpinner()),
             )
           : visits.isEmpty
           ? Text(portalText(context, 'noSharedVisits'), style: text.bodySmall)
@@ -441,9 +444,12 @@ class _SelectedVisit extends StatelessWidget {
             style: text.labelSmall?.copyWith(color: AppColors.inkMuted),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            _visitTitle(context, v),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          AppHeading(
+            level: 2,
+            child: Text(
+              _visitTitle(context, v),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
           Text(
             DateFormat(
@@ -574,10 +580,13 @@ class _PatientMessagesPageState extends State<PatientMessagesPage>
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(
-                    scope.clinicName,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  child: AppHeading(
+                    level: 2,
+                    child: Text(
+                      scope.clinicName,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -997,7 +1006,7 @@ class _PatientAppointmentsPageState extends State<PatientAppointmentsPage>
               if (snapshot.hasError)
                 Text(portalText(context, 'loadError'))
               else if (!snapshot.hasData)
-                const Center(child: CircularProgressIndicator())
+                const Center(child: AppSpinner())
               else
                 _Columns(
                   main: [
@@ -1138,9 +1147,12 @@ class _NextVisitCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            portalText(context, 'upcomingVisit'),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          AppHeading(
+            level: 2,
+            child: Text(
+              portalText(context, 'upcomingVisit'),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(

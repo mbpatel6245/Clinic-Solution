@@ -58,12 +58,15 @@ class ClinicalRecordOverview extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: AppFontSize.title,
-                  fontWeight: FontWeight.w600,
+              AppHeading(
+                level: 2,
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: AppFontSize.title,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               ?badge,
@@ -110,12 +113,15 @@ class ClinicalRecordOverview extends StatelessWidget {
           spacing: 12,
           runSpacing: 4,
           children: [
-            Text(
-              t('glance'),
-              style: const TextStyle(
-                color: AppColors.ink,
-                fontSize: AppFontSize.title,
-                fontWeight: FontWeight.w600,
+            AppHeading(
+              level: 2,
+              child: Text(
+                t('glance'),
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontSize: AppFontSize.title,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             Text(

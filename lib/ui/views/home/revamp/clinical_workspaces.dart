@@ -296,7 +296,7 @@ class LaboratoryScreen extends StatelessWidget {
             stream: context.read<FirebaseFireStore>().streamLabObservations(),
             builder: (context, snapshot) {
               if (snapshot.hasError) return Text(l.text('loadError'));
-              if (!snapshot.hasData) return const LinearProgressIndicator();
+              if (!snapshot.hasData) return const AppLoadingBar();
               final values = snapshot.data!
                   .where((v) => v.seriesKey == item.seriesKey)
                   .toList();
@@ -562,7 +562,7 @@ class _WorkflowPatientPickerState extends State<WorkflowPatientPicker> {
     builder: (context, snapshot) {
       final l = RevampLabels.of(context);
       if (snapshot.hasError) return Text(l.text('loadError'));
-      if (!snapshot.hasData) return const LinearProgressIndicator();
+      if (!snapshot.hasData) return const AppLoadingBar();
       return FormField<String>(
         validator: (_) => _selectedId == null
             ? AppLocalizations.of(context)!.requiredField
@@ -617,9 +617,12 @@ class _WorkflowListState<T> extends State<WorkflowList<T>> {
           spacing: 12,
           runSpacing: 12,
           children: [
-            Text(
-              widget.title,
-              style: Theme.of(context).textTheme.headlineSmall,
+            AppHeading(
+              level: 1,
+              child: Text(
+                widget.title,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
             ),
             if (widget.action != null)
               FilledButton.icon(
@@ -649,7 +652,7 @@ class _WorkflowListState<T> extends State<WorkflowList<T>> {
                 ),
               );
             }
-            if (!snapshot.hasData) return const LinearProgressIndicator();
+            if (!snapshot.hasData) return const AppLoadingBar();
             if (snapshot.data!.isEmpty) {
               return AppSection(child: Text(widget.empty));
             }

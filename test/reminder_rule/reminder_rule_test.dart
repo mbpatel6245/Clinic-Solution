@@ -5,6 +5,8 @@ import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 class _Unused implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -61,6 +63,7 @@ void main() {
     await tester.ensureVisible(activate);
     await tester.tap(activate);
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(calls.single['action'], 'activate');
     expect(calls.single['hoursBefore'], 6);
     expect(calls.single['channel'], 'whatsapp');
@@ -122,6 +125,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('reminder-save')));
       await tester.tap(find.byKey(const ValueKey('reminder-save')));
       await tester.pumpAndSettle();
+      await expectAccessible(tester);
       expect(calls.last['channel'], 'sms');
       expect(calls.last['pushToo'], true);
 

@@ -111,7 +111,7 @@ class _InvoicePaymentDialogState extends State<_InvoicePaymentDialog> {
             if (link == null) {
               return const SizedBox(
                 height: 120,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: AppSpinner()),
               );
             }
             return StreamBuilder<PaymentLink?>(
@@ -655,10 +655,13 @@ class _PlanPayments extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            t('planPaymentsTitle'),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          AppHeading(
+            level: 2,
+            child: Text(
+              t('planPaymentsTitle'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -1002,10 +1005,13 @@ class _CurrentPlanCard extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                name,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
+              AppHeading(
+                level: 2,
+                child: Text(
+                  name,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               if (status != null) AppStatusPill(status!.$1, tone: status!.$2),
@@ -1068,10 +1074,13 @@ class _PlanCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
           ],
-          Text(
-            plan?.name ?? name ?? '',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          AppHeading(
+            level: 2,
+            child: Text(
+              plan?.name ?? name ?? '',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           if (badge != null) ...[
@@ -1158,10 +1167,13 @@ class _PlanComparison extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            t('includesTitle'),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          AppHeading(
+            level: 2,
+            child: Text(
+              t('includesTitle'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -1479,9 +1491,12 @@ class _BillHistory extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            t('myBills'),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          AppHeading(
+            level: 2,
+            child: Text(
+              t('myBills'),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           if (invoices.isEmpty)
@@ -1665,10 +1680,13 @@ class _BillDetail extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  t('selectedBill'),
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                child: AppHeading(
+                  level: 2,
+                  child: Text(
+                    t('selectedBill'),
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -1992,9 +2010,12 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              t('recordConfirmTitle').replaceAll('{amount}', _money(_value)),
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            AppHeading(
+              level: 2,
+              child: Text(
+                t('recordConfirmTitle').replaceAll('{amount}', _money(_value)),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             AppDetail(
@@ -2028,9 +2049,12 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
           children: [
             AppStatusPill(t('recordDone'), tone: AppStatusTone.positive),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              t('recordReceiptTitle').replaceAll('{amount}', _money(_value)),
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            AppHeading(
+              level: 2,
+              child: Text(
+                t('recordReceiptTitle').replaceAll('{amount}', _money(_value)),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             AppDetail(label: t('patient'), value: i.patientName),

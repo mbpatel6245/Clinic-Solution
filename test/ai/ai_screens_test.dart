@@ -14,6 +14,8 @@ import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 class _Unused implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -124,6 +126,7 @@ void main() {
         );
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
+        await expectAccessible(tester);
         await _tapKey(tester, 'ai-scan-upload');
         expect(scanned, ['image/png']);
         expect(find.byKey(const ValueKey('ai-scan-row-0')), findsOneWidget);

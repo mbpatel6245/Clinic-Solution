@@ -112,9 +112,12 @@ class LoginScreen extends StatelessWidget {
                           padding: EdgeInsets.symmetric(vertical: 20),
                           child: Divider(),
                         ),
-                        Text(
-                          context.tr('signin', 'newHere'),
-                          style: Theme.of(context).textTheme.titleMedium,
+                        AppHeading(
+                          level: 2,
+                          child: Text(
+                            context.tr('signin', 'newHere'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
@@ -167,13 +170,14 @@ class LoginScreen extends StatelessWidget {
         runSpacing: 8,
         children: [
           for (final language in AppLanguages.all)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               onTap: () => localeProvider.setLocale(Locale(language.code)),
               child: Semantics(
                 button: true,
                 selected: localeProvider.locale.languageCode == language.code,
                 label: language.englishName,
+                excludeSemantics: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                   child: Text(

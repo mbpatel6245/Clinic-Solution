@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
+import '../../../ui/widgets/app_design.dart';
 
 String accountText(BuildContext context, String key) =>
     context.tr('account', key);
@@ -128,10 +129,13 @@ class _EmailActionScreenState extends State<EmailActionScreen> {
       children: [
         Icon(icon, size: 56, color: theme.colorScheme.primary),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          title,
-          style: theme.textTheme.titleLarge,
-          textAlign: TextAlign.center,
+        AppHeading(
+          level: 1,
+          child: Text(
+            title,
+            style: theme.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(body, textAlign: TextAlign.center),
@@ -148,7 +152,7 @@ class _EmailActionScreenState extends State<EmailActionScreen> {
       child: Text(accountText(context, 'requestNewLink')),
     );
     final body = switch (_stage) {
-      _Stage.checking => const CircularProgressIndicator(),
+      _Stage.checking => const AppSpinner(),
       _Stage.invalid => message(
         Icons.link_off,
         accountText(context, 'linkInvalidTitle'),
@@ -187,9 +191,12 @@ class _EmailActionScreenState extends State<EmailActionScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            accountText(context, 'chooseNewPassword'),
-            style: theme.textTheme.titleLarge,
+          AppHeading(
+            level: 1,
+            child: Text(
+              accountText(context, 'chooseNewPassword'),
+              style: theme.textTheme.titleLarge,
+            ),
           ),
           if ((_info?.email ?? '').isNotEmpty) Text(_info!.email),
           const SizedBox(height: AppSpacing.md),

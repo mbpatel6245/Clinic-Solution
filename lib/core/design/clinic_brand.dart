@@ -93,6 +93,7 @@ class ClinicLogo extends StatelessWidget {
           colorFilter: inverse
               ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
               : null,
+          excludeFromSemantics: true,
         ),
       ),
     ),

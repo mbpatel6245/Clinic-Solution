@@ -54,10 +54,13 @@ class ReviewFlowPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    title,
-                    style: text.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  AppHeading(
+                    level: 1,
+                    child: Text(
+                      title,
+                      style: text.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (subtitle.isNotEmpty) ...[
@@ -191,11 +194,14 @@ class ReviewCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        AppHeading(
+          level: 2,
+          child: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         for (var i = 0; i < children.length; i++) ...[

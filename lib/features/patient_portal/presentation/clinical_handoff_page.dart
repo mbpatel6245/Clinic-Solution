@@ -5,6 +5,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../ui/widgets/review_flow.dart';
 import '../data/patient_portal_repository.dart';
 import 'portal_chat.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Figma 61 "Clinic inbox and clinical hand-off". Front-desk staff send a
 /// clinical question that arrived in a logistics thread to the clinicians,
@@ -114,14 +115,17 @@ class _ClinicalHandoffPageState extends State<ClinicalHandoffPage> {
           ),
           ReviewField(
             label: _t('handoffNote'),
-            child: TextField(
-              key: const ValueKey('handoff-note'),
-              controller: _note,
-              enabled: !done && !_busy,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 500,
-              onChanged: (_) => setState(() {}),
+            child: LabelledField(
+              label: _t('handoffNote'),
+              child: TextField(
+                key: const ValueKey('handoff-note'),
+                controller: _note,
+                enabled: !done && !_busy,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 500,
+                onChanged: (_) => setState(() {}),
+              ),
             ),
           ),
           if (!done)
@@ -139,7 +143,7 @@ class _ClinicalHandoffPageState extends State<ClinicalHandoffPage> {
                 ),
               ),
             ),
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const AppLoadingBar(),
           if (_state == _State.routed)
             ReviewBanner(
               title: _t('handoffRouted'),

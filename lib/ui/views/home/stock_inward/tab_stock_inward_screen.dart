@@ -70,9 +70,12 @@ class _TabStockInwardState extends State<TabStockInward> {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      strings.stockInward,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    AppHeading(
+                      level: 1,
+                      child: Text(
+                        strings.stockInward,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
                     ),
                     FilledButton.icon(
                       onPressed: _openForm,
@@ -90,11 +93,14 @@ class _TabStockInwardState extends State<TabStockInward> {
                       controller: _search,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: strings.searchStock,
+                        labelText: strings.searchStock,
                         prefixIcon: const Icon(Icons.search),
                         suffixIcon: _search.text.isEmpty
                             ? null
                             : IconButton(
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).clearButtonTooltip,
                                 onPressed: () {
                                   _search.clear();
                                   setState(() {});
@@ -135,7 +141,7 @@ class _TabStockInwardState extends State<TabStockInward> {
                           message: '${strings.errorMessage}\n${snapshot.error}',
                         )
                       : !snapshot.hasData
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: AppSpinner())
                       : items.isEmpty
                       ? _InventoryEmpty(
                           message: allItems.isEmpty
@@ -566,7 +572,7 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog> {
           child: _saving
               ? const SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: AppSpinner(strokeWidth: 2),
                 )
               : Text(strings.save),
         ),
@@ -798,7 +804,7 @@ class _InventoryFormState extends State<_InventoryForm> {
           child: _saving
               ? const SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: AppSpinner(strokeWidth: 2),
                 )
               : Text(strings.save),
         ),
@@ -846,17 +852,18 @@ class _InventoryFormState extends State<_InventoryForm> {
   }) {
     return SizedBox(
       width: 230,
-      child: InkWell(
+      child: AppPickerField(
+        label: label,
+        value: value.isEmpty ? '—' : value,
         onTap: onTap,
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            suffixIcon: clear == null
-                ? const Icon(Icons.calendar_today_outlined)
-                : IconButton(onPressed: clear, icon: const Icon(Icons.clear)),
-          ),
-          child: Text(value.isEmpty ? '—' : value),
-        ),
+        icon: Icons.calendar_today_outlined,
+        suffix: clear == null
+            ? null
+            : IconButton(
+                tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                onPressed: clear,
+                icon: const Icon(Icons.clear),
+              ),
       ),
     );
   }

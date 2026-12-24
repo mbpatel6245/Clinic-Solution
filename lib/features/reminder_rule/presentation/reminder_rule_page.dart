@@ -241,24 +241,26 @@ class _ReminderRulePageState extends State<ReminderRulePage> {
                 spacing: AppSpacing.sm,
                 children: [
                   for (final k in reminderChecks)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Checkbox(
-                          key: ValueKey('reminder-check-$k'),
-                          value: rule.checklist[k] == true,
-                          onChanged: _saving
-                              ? null
-                              : (v) => _edit(
-                                  saved,
-                                  (r) => _with(
-                                    r,
-                                    checklist: {...r.checklist, k: v == true},
+                    MergeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Checkbox(
+                            key: ValueKey('reminder-check-$k'),
+                            value: rule.checklist[k] == true,
+                            onChanged: _saving
+                                ? null
+                                : (v) => _edit(
+                                    saved,
+                                    (r) => _with(
+                                      r,
+                                      checklist: {...r.checklist, k: v == true},
+                                    ),
                                   ),
-                                ),
-                        ),
-                        Text(t('check_$k'), style: text.bodyMedium),
-                      ],
+                          ),
+                          Text(t('check_$k'), style: text.bodyMedium),
+                        ],
+                      ),
                     ),
                 ],
               ),

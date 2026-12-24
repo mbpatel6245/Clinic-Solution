@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../l10n/ui_text.dart';
 
 /// Page title size: Figma 30 on tablets and desktops, 22 on phones.
 double appPageTitleSize(BuildContext context) =>
@@ -10,6 +11,129 @@ double appPageTitleSize(BuildContext context) =>
 /// on phones.
 EdgeInsets appPanelPadding(BuildContext context) =>
     EdgeInsets.all(AdaptiveTheme.isCompact(context) ? 16 : 24);
+
+/// Marks [child] as a heading, so screen readers can jump between the parts
+/// of a page. Use level 1 for the page title and 2 for its sections.
+class AppHeading extends StatelessWidget {
+  const AppHeading({super.key, this.level = 2, required this.child});
+
+  final int level;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    // On its own node: merged into the section, the whole section would be
+    // read as one long heading.
+    container: true,
+    header: true,
+    headingLevel: level,
+    child: child,
+  );
+}
+
+/// Names a control whose visible label sits beside or above it, so screen
+/// readers say what it is for.
+class LabelledField extends StatelessWidget {
+  const LabelledField({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(label: label, child: child),
+  );
+}
+
+/// A spinner that screen readers announce as loading.
+class AppSpinner extends StatelessWidget {
+  const AppSpinner({super.key, this.strokeWidth});
+
+  final double? strokeWidth;
+
+  @override
+  Widget build(BuildContext context) => CircularProgressIndicator(
+    strokeWidth: strokeWidth,
+    semanticsLabel: context.tr('a11y', 'loading'),
+  );
+}
+
+/// A loading bar that screen readers announce as loading.
+class AppLoadingBar extends StatelessWidget {
+  const AppLoadingBar({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      LinearProgressIndicator(semanticsLabel: context.tr('a11y', 'loading'));
+}
+
+/// A field that opens a picker instead of taking typing: a date, a time or a
+/// patient. Looks like a text field, shows keyboard focus like one and is
+/// announced as a button.
+class AppPickerField extends StatefulWidget {
+  const AppPickerField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.icon,
+    this.suffix,
+    this.errorText,
+    this.maxLines,
+  });
+
+  final String label;
+
+  /// Null while nothing is chosen: the label then fills the field.
+  final String? value;
+
+  /// Null locks the field.
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  /// Replaces [icon], such as a button that clears the value.
+  final Widget? suffix;
+  final String? errorText;
+  final int? maxLines;
+
+  @override
+  State<AppPickerField> createState() => _AppPickerFieldState();
+}
+
+class _AppPickerFieldState extends State<AppPickerField> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: widget.onTap != null,
+    child: InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (value) => setState(() => _focused = value),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InputDecorator(
+        isEmpty: widget.value == null,
+        isFocused: _focused,
+        decoration: InputDecoration(
+          enabled: widget.onTap != null,
+          labelText: widget.label,
+          errorText: widget.errorText,
+          suffixIcon:
+              widget.suffix ?? (widget.icon == null ? null : Icon(widget.icon)),
+        ),
+        child: widget.value == null
+            ? null
+            : Text(
+                widget.value!,
+                maxLines: widget.maxLines,
+                overflow: widget.maxLines == null
+                    ? null
+                    : TextOverflow.ellipsis,
+              ),
+      ),
+    ),
+  );
+}
 
 class AppPage extends StatelessWidget {
   const AppPage({
@@ -88,12 +212,15 @@ class AppSection extends StatelessWidget {
                 children: [
                   if (title != null)
                     Expanded(
-                      child: Text(
-                        title!,
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontSize: AppFontSize.title,
-                          fontWeight: FontWeight.w600,
+                      child: AppHeading(
+                        level: 2,
+                        child: Text(
+                          title!,
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontSize: AppFontSize.title,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -131,13 +258,16 @@ class AppPageHeading extends StatelessWidget {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: AppColors.ink,
-            fontSize: compact ? AppFontSize.pageCompact : AppFontSize.page,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
+        AppHeading(
+          level: 1,
+          child: Text(
+            title,
+            style: TextStyle(
+              color: AppColors.ink,
+              fontSize: compact ? AppFontSize.pageCompact : AppFontSize.page,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
           ),
         ),
         if (introduction != null && introduction!.isNotEmpty) ...[

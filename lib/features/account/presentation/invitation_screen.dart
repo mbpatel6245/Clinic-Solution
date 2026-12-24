@@ -293,7 +293,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
         if (!signedIn)
           _signInCard()
         else if (items == null)
-          const Center(child: CircularProgressIndicator())
+          const Center(child: AppSpinner())
         else if (items.isEmpty)
           SettingsCard(title: _t('inviteTitle'), child: Text(_t('inviteNone')))
         else

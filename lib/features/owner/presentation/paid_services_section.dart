@@ -147,7 +147,7 @@ class _OwnerPaidServicesSectionState extends State<OwnerPaidServicesSection> {
         : !(_paidLoaded && _notifyLoaded)
         ? const Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AppSpinner()),
           )
         : FutureBuilder<OwnerStats>(
             future: widget.stats,
@@ -221,7 +221,7 @@ class _OwnerPaidServicesSectionState extends State<OwnerPaidServicesSection> {
                     ],
                   ),
                 ),
-                Semantics(
+                LabelledField(
                   label: t('name_$key'),
                   child: Switch(
                     key: ValueKey('paid-$key-switch'),

@@ -6,6 +6,7 @@ import '../../core/sync/sync_contract.dart';
 import '../../shared/presentation/adaptive_workspace.dart';
 import '../patients/domain/patient_repository.dart';
 import 'foundation_controller.dart';
+import '../../ui/widgets/app_design.dart';
 
 /// Separately launched sandbox. Never initializes Firebase or accepts real PHI.
 class FoundationApp extends StatefulWidget {
@@ -115,7 +116,7 @@ class _FoundationAppState extends State<FoundationApp>
                     ),
                   ]),
                 if (state.loading)
-                  const Center(child: CircularProgressIndicator())
+                  const Center(child: AppSpinner())
                 else if (selected == 'patients')
                   _patients(context, state)
                 else if (selected == 'sync')

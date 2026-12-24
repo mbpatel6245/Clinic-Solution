@@ -156,12 +156,15 @@ class DoctorMyDay extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 5),
-                            Text(
-                              next.patientName,
-                              style: const TextStyle(
-                                color: AppColors.ink,
-                                fontSize: AppFontSize.section,
-                                fontWeight: FontWeight.w600,
+                            AppHeading(
+                              level: 2,
+                              child: Text(
+                                next.patientName,
+                                style: const TextStyle(
+                                  color: AppColors.ink,
+                                  fontSize: AppFontSize.section,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 5),

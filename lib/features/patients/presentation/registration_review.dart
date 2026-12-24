@@ -54,11 +54,14 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        l('review'),
-                        style: const TextStyle(
-                          fontSize: AppFontSize.headline,
-                          fontWeight: FontWeight.w600,
+                      AppHeading(
+                        level: 1,
+                        child: Text(
+                          l('review'),
+                          style: const TextStyle(
+                            fontSize: AppFontSize.headline,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -97,7 +100,7 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                             if (snapshot.hasError)
                               Text(l('loadError'))
                             else if (!snapshot.hasData)
-                              const LinearProgressIndicator()
+                              const AppLoadingBar()
                             else if (matches.isEmpty)
                               Text(l('none'))
                             else

@@ -28,6 +28,7 @@ class DeskIcon extends StatelessWidget {
     height: size,
     child: SvgPicture.asset(
       'assets/figma/phase2/n${queue ? '12_4553' : '4_17763'}_$name.svg',
+      excludeFromSemantics: true,
     ),
   );
 }
@@ -72,11 +73,14 @@ class DeskPanel extends StatelessWidget {
             spacing: 12,
             runSpacing: 8,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: AppFontSize.title,
-                  fontWeight: FontWeight.w600,
+              AppHeading(
+                level: 2,
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: AppFontSize.title,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               ?trailing,

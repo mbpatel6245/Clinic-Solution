@@ -359,12 +359,14 @@ class _ClinicPagePublisherSectionState
                       ),
                     const SizedBox(height: 14),
                     if (url != null)
-                      SelectableText(
-                        url,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontSize: AppFontSize.caption,
+                      SelectionArea(
+                        child: Text(
+                          url,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: AppFontSize.caption,
+                          ),
                         ),
                       ),
                     const Divider(height: 28),

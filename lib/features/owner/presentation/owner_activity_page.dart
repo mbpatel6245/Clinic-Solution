@@ -95,7 +95,7 @@ class _OwnerActivityPageState extends State<OwnerActivityPage> {
             ),
           if (_error != null) Text(ownerError(context, _error!)),
           if (_busy)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: AppSpinner())
           else if (_items.isEmpty && _error == null)
             Text(ownerText(context, 'activityNone'))
           else if (_more || _error != null)

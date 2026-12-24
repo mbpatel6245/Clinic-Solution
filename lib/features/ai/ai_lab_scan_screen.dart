@@ -328,7 +328,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     if (_busy) ...[
-                      const LinearProgressIndicator(),
+                      const AppLoadingBar(),
                       const SizedBox(height: AppSpacing.xs),
                       Text(_t('reading')),
                       const SizedBox(height: AppSpacing.md),
@@ -623,6 +623,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
         children: [
           Checkbox(
             value: row.included,
+            semanticLabel: row.analyte.text,
             onChanged: (v) => setState(() => row.included = v == true),
           ),
           SizedBox(

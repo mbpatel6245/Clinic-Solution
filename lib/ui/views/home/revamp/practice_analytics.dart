@@ -96,11 +96,14 @@ class PracticeAnalytics extends StatelessWidget {
               children: [
                 Text(l.text('attendanceHint')),
                 const SizedBox(height: 12),
-                Text(
-                  metrics.noShowRate == null
-                      ? '—'
-                      : '${(metrics.noShowRate! * 100).toStringAsFixed(1)}%',
-                  style: Theme.of(context).textTheme.headlineMedium,
+                AppHeading(
+                  level: 1,
+                  child: Text(
+                    metrics.noShowRate == null
+                        ? '—'
+                        : '${(metrics.noShowRate! * 100).toStringAsFixed(1)}%',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
                 ),
               ],
             ),

@@ -185,9 +185,12 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Text(
-          _t('${_stepKeys[_step]}Title'),
-          style: Theme.of(context).textTheme.headlineSmall,
+        AppHeading(
+          level: 2,
+          child: Text(
+            _t('${_stepKeys[_step]}Title'),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
@@ -226,7 +229,7 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
               icon: _busy
                   ? const SizedBox.square(
                       dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AppSpinner(strokeWidth: 2),
                     )
                   : const Icon(Icons.arrow_forward, size: 18),
               label: Text(_step == 3 ? _t('launch') : _t('continue')),
@@ -360,13 +363,16 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          _t('railTitle'),
-          style:
-              (compact
-                      ? theme.textTheme.headlineSmall
-                      : theme.textTheme.headlineMedium)
-                  ?.copyWith(fontWeight: FontWeight.w600),
+        AppHeading(
+          level: 1,
+          child: Text(
+            _t('railTitle'),
+            style:
+                (compact
+                        ? theme.textTheme.headlineSmall
+                        : theme.textTheme.headlineMedium)
+                    ?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(_t('railIntro'), style: theme.textTheme.bodySmall),

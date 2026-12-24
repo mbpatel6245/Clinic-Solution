@@ -72,16 +72,20 @@ class ClinicalCard extends StatelessWidget {
                   'assets/figma/phase3/$icon',
                   width: icon == '4_18896_imgCircleCheck.svg' ? 16 : 18,
                   height: icon == '4_18896_imgCircleCheck.svg' ? 16 : 18,
+                  excludeFromSemantics: true,
                 ),
                 const SizedBox(width: 10),
               ],
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: AppFontSize.title,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
+                child: AppHeading(
+                  level: 2,
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: AppFontSize.title,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
                   ),
                 ),
               ),
@@ -188,12 +192,15 @@ class ClinicalPatientBanner extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      patient.fullName,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: AppFontSize.titleLarge,
-                        fontWeight: FontWeight.w600,
+                    AppHeading(
+                      level: 2,
+                      child: Text(
+                        patient.fullName,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: AppFontSize.titleLarge,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),

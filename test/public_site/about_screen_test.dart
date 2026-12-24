@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 void main() {
   Future<void> pump(WidgetTester tester, Widget child, double width) async {
     tester.view.physicalSize = Size(width, 2600);
@@ -40,6 +42,7 @@ void main() {
 
       await tester.tap(find.text('Send email').first);
       await tester.pumpAndSettle();
+      await expectAccessible(tester);
       expect(opened.single.scheme, 'mailto');
       expect(opened.single.path, 'support@uvilo.in');
     });
@@ -60,6 +63,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(find.text('Orbyteza વિશે'), findsOneWidget);
     expect(
       find.textContaining('Orbyteza Tech LLP દ્વારા', findRichText: true),
@@ -96,6 +100,7 @@ void main() {
     await tester.tap(find.byType(Checkbox));
     await tester.tap(find.text('Open in my email app'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(opened.single.path, ClinicBrand.supportEmail);
   });
 

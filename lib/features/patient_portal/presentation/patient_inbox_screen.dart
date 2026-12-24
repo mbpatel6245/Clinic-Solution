@@ -214,7 +214,7 @@ class _ConversationsState extends State<_Conversations> {
           return Center(child: Text(portalText(context, 'loadError')));
         }
         if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AppSpinner());
         }
         final all = snapshot.data!;
         if (all.isEmpty) {
@@ -303,14 +303,20 @@ class _ConversationList extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        Text(portalText(context, 'assignedTitle'), style: text.titleMedium),
+        AppHeading(
+          level: 2,
+          child: Text(
+            portalText(context, 'assignedTitle'),
+            style: text.titleMedium,
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         TextField(
           onChanged: onQuery,
           decoration: InputDecoration(
             isDense: true,
             prefixIcon: const Icon(Icons.search, size: 20),
-            hintText: portalText(context, 'searchPatients'),
+            labelText: portalText(context, 'searchPatients'),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -558,7 +564,7 @@ class _Requests extends StatelessWidget {
         return Center(child: Text(portalText(context, 'loadError')));
       }
       if (!snapshot.hasData) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: AppSpinner());
       }
       final items = snapshot.data!
           .where((r) => office || (r.scope != 'admin' && r.scope != 'billing'))

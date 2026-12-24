@@ -157,15 +157,18 @@ class _AccessReviewPageState extends State<AccessReviewPage> {
           ),
           ReviewField(
             label: t('reviewReason'),
-            child: TextField(
-              key: const ValueKey('access-note'),
-              controller: _note,
-              maxLength: 500,
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: t('reviewReasonHint'),
+            child: LabelledField(
+              label: t('reviewReason'),
+              child: TextField(
+                key: const ValueKey('access-note'),
+                controller: _note,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: t('reviewReasonHint'),
+                ),
               ),
             ),
           ),

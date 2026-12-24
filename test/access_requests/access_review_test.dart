@@ -6,6 +6,8 @@ import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 class _Unused implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -63,6 +65,7 @@ void main() {
     expect(find.textContaining('Priya Nair · Receptionist'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('access-decide')));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(calls, isEmpty);
     await tester.tap(find.byKey(const ValueKey('access-decision-approve')));
     await tester.enterText(
@@ -90,6 +93,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('access-decide')));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(find.textContaining('changed since you opened it'), findsOneWidget);
   });
 
@@ -112,6 +116,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     await tester.enterText(find.byKey(const ValueKey('access-detail')), 'pls');
     await tester.tap(find.byKey(const ValueKey('access-send')));
     await tester.pumpAndSettle();
