@@ -7,7 +7,9 @@ void main() {
     final gate = TapGate();
     expect(gate.accepts(const PointerDownEvent(pointer: 1)), isTrue);
     expect(gate.accepts(const PointerUpEvent(pointer: 1)), isTrue);
+    expect(gate.isBehind, isFalse);
     gate.screenChanged();
+    expect(gate.isBehind, isTrue);
     // The whole second tap is dropped, also when its end comes after a frame.
     expect(gate.accepts(const PointerDownEvent(pointer: 2)), isFalse);
     gate.frameDrawn();

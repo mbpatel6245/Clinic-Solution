@@ -1,5 +1,4 @@
-import 'package:flutter/gestures.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 /// Decides which taps to ignore while the screen is behind.
@@ -11,6 +10,9 @@ import 'package:flutter/widgets.dart';
 class TapGate {
   final _ignored = <int>{};
   bool _behind = false;
+
+  /// True until the last tap's result is on the screen.
+  bool get isBehind => _behind;
 
   /// Whether [event] should reach the app.
   bool accepts(PointerEvent event) {
@@ -25,7 +27,7 @@ class TapGate {
     return false;
   }
 
-  /// A finger was lifted and the app now has something new to draw.
+  /// A tap was handled and the app now has something new to draw.
   void screenChanged() => _behind = true;
 
   /// The new screen is visible.
@@ -46,10 +48,21 @@ class ClinicWidgetsBinding extends WidgetsFlutterBinding {
   void handlePointerEvent(PointerEvent event) {
     if (!_gate.accepts(event)) return;
     super.handlePointerEvent(event);
-    if (event is PointerUpEvent &&
-        SchedulerBinding.instance.hasScheduledFrame) {
-      _gate.screenChanged();
-      addPostFrameCallback((_) => _gate.frameDrawn());
-    }
+    if (event is PointerUpEvent) _waitForScreen();
+  }
+
+  /// Taps made with a screen reader or voice control arrive here instead.
+  @override
+  void performSemanticsAction(SemanticsActionEvent action) {
+    final tap = action.type == SemanticsAction.tap;
+    if (tap && _gate.isBehind) return;
+    super.performSemanticsAction(action);
+    if (tap) _waitForScreen();
+  }
+
+  void _waitForScreen() {
+    if (!hasScheduledFrame) return;
+    _gate.screenChanged();
+    addPostFrameCallback((_) => _gate.frameDrawn());
   }
 }
