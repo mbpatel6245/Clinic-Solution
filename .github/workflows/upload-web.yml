@@ -1,0 +1,164 @@
+name: Upload web app
+
+# One try at putting the built site on HostGator, called by deploy-web.yml.
+# "connected" is false when this machine cannot reach the server; the caller
+# then tries again on another machine. Any later failure is a real one.
+on:
+  workflow_call:
+    outputs:
+      connected:
+        description: Whether this machine could reach the website and its SFTP server
+        value: ${{ jobs.upload.outputs.connected }}
+
+permissions:
+  contents: read
+
+env:
+  CPANEL_HOST: sh016.hostgator.in
+  CPANEL_PORT: 22
+  CPANEL_USER: mobituvx
+  CPANEL_DOMAIN: uvilo.in
+
+jobs:
+  upload:
+    name: Upload to HostGator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      connected: ${{ steps.connection.outputs.connected }}
+
+    steps:
+      - name: Check that HostGator answers this machine
+        id: connection
+        shell: bash
+        run: |
+          answers() {
+            for _ in 1 2; do
+              timeout 20 bash -c "exec 3<>/dev/tcp/$1/$2" 2> /dev/null && return 0
+              sleep 3
+            done
+            echo "::warning::$1 port $2 did not answer this machine."
+            return 1
+          }
+          if answers "$CPANEL_DOMAIN" 443 && answers "$CPANEL_HOST" "$CPANEL_PORT"; then
+            echo "connected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "connected=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Get the built site
+        if: steps.connection.outputs.connected == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: web-site
+          path: build/web
+
+      - name: Configure deployment key
+        if: steps.connection.outputs.connected == 'true'
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KEY_PASSPHRASE: ${{ secrets.CPANEL_SSH_KEY_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$SSH_PRIVATE_KEY" || { echo "Missing CPANEL_SSH_PRIVATE_KEY secret"; exit 1; }
+          test -n "$SSH_KEY_PASSPHRASE" || { echo "Missing CPANEL_SSH_KEY_PASSPHRASE secret"; exit 1; }
+          test -n "$SSH_KNOWN_HOSTS" || { echo "Missing CPANEL_SSH_KNOWN_HOSTS secret"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cpanel_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/cpanel_deploy ~/.ssh/known_hosts
+          cat > ~/.ssh/cpanel_askpass <<'EOF'
+          #!/bin/sh
+          printf '%s\n' "$SSH_KEY_PASSPHRASE"
+          EOF
+          chmod 700 ~/.ssh/cpanel_askpass
+          eval "$(ssh-agent -s)"
+          printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          printf 'SSH_AGENT_PID=%s\n' "$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/cpanel_askpass" SSH_ASKPASS_REQUIRE=force setsid ssh-add ~/.ssh/cpanel_deploy < /dev/null
+          rm -f ~/.ssh/cpanel_askpass
+
+      - name: Resolve cPanel document root
+        if: steps.connection.outputs.connected == 'true'
+        shell: bash
+        run: |
+          sftp_command=(
+            sftp
+            -b -
+            -P "$CPANEL_PORT"
+            -o IdentityAgent="$SSH_AUTH_SOCK"
+            -o PreferredAuthentications=publickey
+            -o PasswordAuthentication=no
+            -o KbdInteractiveAuthentication=no
+            -o StrictHostKeyChecking=yes
+            "$CPANEL_USER@$CPANEL_HOST"
+          )
+          live_main="/tmp/clinic-live-main-${GITHUB_RUN_ID}.js"
+          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
+            "https://$CPANEL_DOMAIN/main.dart.js?run=$GITHUB_RUN_ID" \
+            --output "$live_main"
+          live_hash="$(sha256sum "$live_main" | cut -d ' ' -f 1)"
+          candidates=(
+            "/home2/$CPANEL_USER/public_html/clinic"
+            "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
+            "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
+            "/home2/$CPANEL_USER/clinic"
+          )
+          matches=()
+          for index in "${!candidates[@]}"; do
+            candidate="${candidates[$index]}"
+            candidate_main="/tmp/clinic-candidate-${GITHUB_RUN_ID}-${index}.js"
+            if printf 'get %s/main.dart.js %s\n' "$candidate" "$candidate_main" | \
+                "${sftp_command[@]}" > /dev/null 2>&1; then
+              candidate_hash="$(sha256sum "$candidate_main" | cut -d ' ' -f 1)"
+              if [[ "$candidate_hash" == "$live_hash" ]]; then
+                matches+=("$candidate")
+              fi
+            fi
+          done
+          if [[ "${#matches[@]}" -ne 1 ]]; then
+            echo "Expected one cPanel directory matching the production app, found ${#matches[@]}." >&2
+            exit 1
+          fi
+          document_root="${matches[0]}"
+          case "$document_root" in
+            "/home2/$CPANEL_USER/"*) ;;
+            *) echo "Refusing unexpected document root: $document_root" >&2; exit 1 ;;
+          esac
+          printf 'CPANEL_PATH=%s/\n' "$document_root" >> "$GITHUB_ENV"
+          printf 'Deploying %s to %s\n' "$CPANEL_DOMAIN" "$document_root"
+
+      - name: Deploy to cPanel
+        if: steps.connection.outputs.connected == 'true'
+        shell: bash
+        run: |
+          {
+            printf 'cd %s\n' "$CPANEL_PATH"
+            printf 'put -r build/web/* .\n'
+            printf 'put build/web/.htaccess .htaccess\n'
+          } | sftp \
+              -b - \
+              -P "$CPANEL_PORT" \
+              -o IdentityAgent="$SSH_AUTH_SOCK" \
+              -o PreferredAuthentications=publickey \
+              -o PasswordAuthentication=no \
+              -o KbdInteractiveAuthentication=no \
+              -o StrictHostKeyChecking=yes \
+              "$CPANEL_USER@$CPANEL_HOST"
+
+      - name: Verify production website
+        if: steps.connection.outputs.connected == 'true'
+        shell: bash
+        run: |
+          production_sha="$(curl \
+            --fail \
+            --location \
+            --retry 3 \
+            --retry-delay 5 \
+            --show-error \
+            --silent \
+            "https://$CPANEL_DOMAIN/deployment.txt?run=$GITHUB_RUN_ID")"
+          test "$production_sha" = "$GITHUB_SHA" || {
+            echo "Production commit mismatch: expected $GITHUB_SHA, received $production_sha" >&2
+            exit 1
+          }

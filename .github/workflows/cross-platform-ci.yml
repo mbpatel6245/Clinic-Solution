@@ -132,6 +132,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Prepare Gradle downloads
+        if: matrix.target == 'Android'
+        uses: ./.github/actions/gradle-mirror
+
       - name: Enable desktop targets
         run: ${{ matrix.enable_command }}
 
