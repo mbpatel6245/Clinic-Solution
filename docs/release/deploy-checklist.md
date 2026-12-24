@@ -476,4 +476,16 @@ section 18 is not deployed yet, one run of each command covers both sections.
    any other `failed` has the reason in `error`; no new entry means the
    `notifyAccountCreated` function is not deployed.
 
+## 22. Free plan with every feature
+
+1. No functions, rules or index deploy is needed. Free keeps its 20 AI credits
+   a month.
+2. New clinics start with every module on. Existing clinics keep their
+   modules. AI stays off until the clinic turns on **AI assistance for
+   doctors** in Clinic profile.
+3. In **All clinics > Plans & income > Free > Edit**, turn every feature on.
+   Do this before turning on **Apply plan limits**, or Free clinics get no AI.
+4. WhatsApp, email and video cost money per use and have no limit per clinic
+   until you set one in **All clinics > Paid services**.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
