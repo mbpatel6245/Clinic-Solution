@@ -36,6 +36,16 @@ void main() {
     expect((await db.loadOutbox()).map((e) => e.key), [2]);
   });
 
+  test('erasing saved records keeps changes that are not sent', () async {
+    await db.saveDocuments({'clinics/c1/patients/p1': '{}'});
+    await db.saveQuery('q1', ['clinics/c1/patients/p1']);
+    await db.addOutbox(1, ['m1']);
+    await db.eraseCache();
+    expect(await db.loadDocuments(), isEmpty);
+    expect(await db.loadQueries(), isEmpty);
+    expect((await db.loadOutbox()).single.value, ['m1']);
+  });
+
   test('nothing readable is stored on disk', () async {
     await db.saveDocuments({
       'clinics/c1/patients/p1': '{"name":{"stringValue":"Asha Patel"}}',

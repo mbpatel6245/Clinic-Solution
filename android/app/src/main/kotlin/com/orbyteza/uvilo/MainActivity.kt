@@ -10,6 +10,17 @@ class MainActivity: FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createReminderChannel()
+        hideFromRecentApps()
+    }
+
+    /**
+     * Keeps patient details out of the recent-apps preview (Android 13+;
+     * OWASP MASVS-PLATFORM-3). Staff can still take a screenshot on purpose.
+     */
+    private fun hideFromRecentApps() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
     }
 
     /** The channel app-notification reminders arrive on (Android 8+). */

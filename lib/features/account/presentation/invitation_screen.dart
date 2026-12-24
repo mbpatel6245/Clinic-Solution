@@ -52,9 +52,12 @@ Future<Map<String, dynamic>> _defaultCall(
 /// Invited staff sign in here to see which clinic invited them, in which
 /// role, and accept or decline before an administrator grants access.
 class InvitationScreen extends StatefulWidget {
-  const InvitationScreen({super.key, this.auth, this.call});
+  const InvitationScreen({super.key, this.auth, this.call, this.onSignOut});
   final ClinicAuth? auth;
   final InvitationCall? call;
+
+  /// Ends the whole session. Without it, only the sign-in is ended.
+  final Future<void> Function(BuildContext context)? onSignOut;
   @override
   State<InvitationScreen> createState() => _InvitationScreenState();
 }
@@ -138,6 +141,8 @@ class _InvitationScreenState extends State<InvitationScreen> {
   }
 
   Future<void> _signOut() async {
+    final signOut = widget.onSignOut;
+    if (signOut != null) return signOut(context);
     await _auth.signOut();
     if (mounted) context.go('/login');
   }

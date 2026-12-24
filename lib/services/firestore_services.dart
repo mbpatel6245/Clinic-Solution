@@ -1793,7 +1793,6 @@ class FirebaseFireStore with ChangeNotifier {
   Future<UserModel?> fetchUser(String id) async {
     _isLoading = true;
     notifyListeners();
-    debugPrint('Fetch user ID: $id');
     try {
       return await getDocument(
         path: pathUser,

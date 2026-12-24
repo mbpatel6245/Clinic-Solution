@@ -60,6 +60,19 @@
   </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # Browser protections asked for by OWASP ASVS 5.0 (V3.4).
+  # docs/security/standards.md explains each one and what to update with it.
+  # Browsers remember this for a year: uvilo.in opens over HTTPS only.
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # The site never uses these; video calls open on 100ms's own page.
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=()"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  # Where the page may load from and send data to. A new outside service must
+  # be added here or the browser blocks it. gstatic: Firebase SDK, reCAPTCHA
+  # and fonts. unpkg: the PDF reader of the "printing" package, which also
+  # needs unsafe-eval; FlutterFire's loader needs unsafe-inline.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ https://unpkg.com/pdfjs-dist@6.2.108/ https://*.razorpay.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com https://*.razorpay.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://*.googleapis.com https://*.cloudfunctions.net https://www.gstatic.com https://fonts.gstatic.com https://www.google.com/recaptcha/ https://unpkg.com/pdfjs-dist@6.2.108/ https://*.razorpay.com; frame-src 'self' blob: https://clinical-solution-5dc1d.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.razorpay.com; form-action 'self' https://*.razorpay.com; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 </IfModule>
 
 <IfModule mod_rewrite.c>

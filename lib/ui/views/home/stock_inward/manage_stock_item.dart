@@ -95,7 +95,6 @@ class _ManageStockItemState extends State<ManageStockItem> {
   void setUpdateStockData() {
     final stock = widget.stock;
 
-    print("DOCID: ${widget.docId}, STOCK DATA: ${stock.toString()}");
     if (stock != null && isResetPOSList) {
       previousDocId = widget.docId;
       viewModel.onVisibilityChanged(stock.visibility);
@@ -502,16 +501,10 @@ class _ManageStockItemState extends State<ManageStockItem> {
 
   void addPowerOfSize({String name = "", String size = "0"}) {
     setState(() {
-      print(
-        "addPowerOfSize before clicked: posNameListController:${viewModel.posNameListController.length},posSizeListController:${viewModel.posSizeListController.length},powerOfSizeWidgetList:${viewModel.powerOfSizeWidgetList.length}",
-      );
       viewModel.posNameListController.add(TextEditingController(text: name));
       viewModel.posSizeListController.add(TextEditingController(text: size));
       viewModel.powerOfSizeWidgetList.add(
         buildPowerOfSize(viewModel.powerOfSizeWidgetList.length),
-      );
-      print(
-        "addPowerOfSize after clicked: posNameListController:${viewModel.posNameListController.length},posSizeListController:${viewModel.posSizeListController.length},powerOfSizeWidgetList:${viewModel.powerOfSizeWidgetList.length}",
       );
     });
   }

@@ -33,6 +33,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 | Shared Firestore reads and writes | `FirebaseFireStore` in `lib/services/firestore_services.dart` |
 | Shared models | `lib/data/datasources/` |
 | Database and auth interfaces | `lib/core/store/store.dart`, `lib/core/auth/clinic_auth.dart` |
+| Sign-out, idle lock, password rule | `lib/services/end_session.dart`, `lib/ui/widgets/idle_lock.dart`, `lib/core/auth/password_rule.dart` |
 | Theme tokens, shared widgets | `lib/core/design/app_theme.dart`, `lib/ui/widgets/app_design.dart`, `lib/ui/widgets/review_flow.dart` |
 | Cloud Functions | `functions/src/<topic>.ts`, exported from `functions/src/index.ts` |
 | Access rules, indexes | `firestore.rules`, `firestore.indexes.json` |

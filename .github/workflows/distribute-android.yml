@@ -87,7 +87,7 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$credentials" >> "$GITHUB_ENV"
 
       - name: Install Firebase CLI
-        run: npm install --global firebase-tools
+        run: npm install --global firebase-tools@14.18.0
 
       - name: Distribute to Firebase App Distribution
         shell: bash
