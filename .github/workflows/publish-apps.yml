@@ -215,27 +215,29 @@ jobs:
   upload-1:
     name: Upload
     needs: prepare
+    # Explicit: a skipped Android job would otherwise skip every later job.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     uses: ./.github/workflows/upload-downloads.yml
     secrets: inherit
 
   upload-2:
     name: Upload (machine 2)
     needs: upload-1
-    if: needs.upload-1.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-1.outputs.connected == 'false' }}
     uses: ./.github/workflows/upload-downloads.yml
     secrets: inherit
 
   upload-3:
     name: Upload (machine 3)
     needs: upload-2
-    if: needs.upload-2.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-2.outputs.connected == 'false' }}
     uses: ./.github/workflows/upload-downloads.yml
     secrets: inherit
 
   not-published:
     name: Downloads not updated
     needs: upload-3
-    if: needs.upload-3.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-3.outputs.connected == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
