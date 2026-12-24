@@ -1,4 +1,5 @@
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
+import 'package:clinic_solution/core/auth/password_rule.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -57,11 +58,6 @@ class AccountSecurityScreen extends StatefulWidget {
   State<AccountSecurityScreen> createState() => _AccountSecurityScreenState();
 }
 
-bool _strong(String v) =>
-    v.length >= 8 &&
-    RegExp(r'[A-Za-z]').hasMatch(v) &&
-    RegExp(r'\d').hasMatch(v);
-
 class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   late final ClinicAuth _auth = widget.auth ?? ClinicAuth.instance;
   late final AccountSecurityCall _call = widget.call ?? _defaultCall;
@@ -96,7 +92,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
 
   Future<void> _changePassword() async {
     final next = _next.text;
-    if (!_strong(next)) {
+    if (!PasswordRule.accepts(next, email: _auth.currentUser?.email ?? '')) {
       return setState(() => _message = _t('passwordRule'));
     }
     if (next != _confirm.text) {

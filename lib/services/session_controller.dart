@@ -7,12 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/auth/app_role.dart';
 import '../data/datasources/enterprise_models.dart';
+import 'local_clinic_data.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController({ClinicAuth? auth, ClinicStore? firestore})
     : _auth = auth ?? ClinicAuth.instance,
       _firestore = firestore ?? ClinicStore.instance {
-    _authSubscription = _auth.authStateChanges().listen(_loadUser);
+    _authSubscription = _auth.authStateChanges().listen(_onUser);
   }
 
   static const _roleKey = 'SESSION_ROLE';
@@ -58,6 +59,7 @@ class SessionController extends ChangeNotifier {
   bool _aiEnabled = false;
   bool _clinicSuspended = false, _accountSuspended = false;
   Timer? _reopenTimer;
+  bool _profileLoaded = false;
   bool _hadUser = false, _signingOut = false, _sessionExpired = false;
 
   AppRole get role => _role;
@@ -124,9 +126,22 @@ class SessionController extends ChangeNotifier {
 
   Future<void> refresh() => _loadUser(_auth.currentUser);
 
+  String? _loadedUid;
+
+  /// Confirming the password signs the same person in again. Loading their
+  /// workspace afresh would close what they have open.
+  void _onUser(User? user) {
+    if (user != null && user.uid == _loadedUid) return;
+    unawaited(_loadUser(user));
+  }
+
   Future<void> _loadUser(User? user) async {
     if (user == null) {
       _sessionExpired = _hadUser && !_signingOut;
+      final expired = _loadedUid;
+      if (_sessionExpired && _profileLoaded && expired != null) {
+        unawaited(LocalClinicData.endedUnchecked(expired));
+      }
       _hadUser = false;
       _signingOut = false;
     } else {
@@ -134,6 +149,8 @@ class SessionController extends ChangeNotifier {
       _sessionExpired = false;
       _signingOut = false;
     }
+    _loadedUid = user?.uid;
+    _profileLoaded = false;
     await _profileSubscription?.cancel();
     await _clinicSubscription?.cancel();
     _reopenTimer?.cancel();
@@ -181,6 +198,7 @@ class SessionController extends ChangeNotifier {
           (snapshot) async {
             final data = snapshot.data();
             if (data != null) {
+              _profileLoaded = (data['status'] ?? 'approved') == 'approved';
               _displayName = data['name']?.toString().trim().isNotEmpty == true
                   ? data['name'].toString().trim()
                   : _displayName;

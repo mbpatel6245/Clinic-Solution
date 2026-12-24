@@ -13,6 +13,7 @@ import 'core/platform/app_backend.dart';
 import 'core/platform/push_notifications.dart';
 import 'core/platform/firebase_runtime.dart';
 import 'core/platform/linux_backend.dart';
+import 'core/platform/open_login_page.dart';
 import 'core/platform/tap_gate.dart';
 import 'core/auth/clinic_auth.dart' show ClinicAuth;
 import 'core/auth/firebase_clinic_auth.dart';
@@ -27,8 +28,12 @@ import 'firebase_options.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'ui/navigation/initial_location.dart';
 import 'ui/navigation/navigation.dart';
+import 'services/end_session.dart';
+import 'services/local_clinic_data.dart';
 import 'services/session_controller.dart';
 import 'services/sync_status_service.dart';
+import 'ui/widgets/idle_lock.dart';
+import 'ui/widgets/sign_out.dart';
 
 void main() {
   ClinicWidgetsBinding.ensureInitialized();
@@ -51,6 +56,40 @@ class ClinicBootstrap extends StatefulWidget {
 
 class _ClinicBootstrapState extends State<ClinicBootstrap> {
   late Future<void> _initialization = _initializeServices();
+  bool _listening = false;
+
+  /// Erases the saved clinic data after a sign-out. Firestore only allows it
+  /// while nothing uses it, so the whole app starts again.
+  Future<void> _eraseAndRestart() async {
+    if (kIsWeb) return openLoginPage();
+    if (!mounted) return;
+    setState(() => _initialization = _restartStore());
+  }
+
+  Future<void> _restartStore() async {
+    // Let the screens and their listeners close first.
+    await WidgetsBinding.instance.endOfFrame;
+    try {
+      await FirebaseFirestore.instance.terminate();
+    } catch (error) {
+      debugPrint('Saved data could not be closed: $error');
+    }
+    await _initializeServices();
+  }
+
+  /// Runs before anything reads the store. A failure (another browser tab
+  /// still has it open) leaves the request for the next start.
+  Future<void> _eraseIfDue(FirebaseFirestore firestore) async {
+    if (!await LocalClinicData.eraseDue) return;
+    if (ClinicAuth.instance.currentUser != null) return;
+    try {
+      // Another tab can hold the data open; do not keep the app waiting.
+      await firestore.clearPersistence().timeout(const Duration(seconds: 5));
+      await LocalClinicData.erased();
+    } catch (error) {
+      debugPrint('Saved data could not be erased yet: $error');
+    }
+  }
 
   Future<void> _initializeServices() async {
     if (!FirebaseRuntime.isSupported) {
@@ -68,7 +107,6 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     final firestore = FirebaseFirestore.instance;
     ClinicStore.instance = FirestoreClinicStore(firestore);
     ClinicAuth.instance = FirebaseClinicAuth();
-    _startPushNotifications();
     if (kIsWeb) {
       try {
         firestore.settings = const Settings(
@@ -87,6 +125,16 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
         cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
       );
     }
+    if (FirebaseRuntime.supportsPersistentFirestoreCache) {
+      await _eraseIfDue(firestore);
+      eraseSavedClinicData = _eraseAndRestart;
+    }
+    if (_listening) return;
+    _listening = true;
+    ClinicAuth.instance.authStateChanges().listen((user) {
+      if (user != null) unawaited(LocalClinicData.cancelErase());
+    });
+    _startPushNotifications();
   }
 
   /// App notifications: handlers now, and a quiet re-registration after each
@@ -198,8 +246,12 @@ class MyApp extends StatelessWidget {
       title: kIsWeb ? null : ClinicBrand.name,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: PushNotifications.instance.messengerKey,
-      builder: (context, child) =>
-          AdaptiveTheme(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AdaptiveTheme(
+        child: IdleLock(
+          onSignOut: () => signOutToLogin(context),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,

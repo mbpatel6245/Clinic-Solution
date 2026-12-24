@@ -1,4 +1,5 @@
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
+import 'package:clinic_solution/core/auth/password_rule.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -72,9 +73,7 @@ class _EmailActionScreenState extends State<EmailActionScreen> {
 
   Future<void> _reset() async {
     final value = _password.text;
-    if (value.length < 8 ||
-        !RegExp(r'[A-Za-z]').hasMatch(value) ||
-        !RegExp(r'\d').hasMatch(value)) {
+    if (!PasswordRule.accepts(value)) {
       setState(() => _error = accountText(context, 'passwordRule'));
       return;
     }

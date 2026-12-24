@@ -818,7 +818,7 @@ export const approveInvitedMember = onDocumentUpdated(
       });
       await batch.commit();
     } catch (error) {
-      logger.error("Invitation approval failed", {clinicId, email, error});
+      logger.error("Invitation approval failed", {clinicId, inviteId: event.params.inviteId, code: String((error as {code?: unknown})?.code ?? "unknown")});
       await after.ref.update({
         approval_status: "failed",
         approval_error: (error instanceof Error ? error.message : "Unknown error")

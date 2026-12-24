@@ -47,12 +47,18 @@ abstract final class LinuxBackend {
     String? openedFor;
     Future<void> follow(User? user) async {
       if (user?.uid == openedFor) return;
+      final left = openedFor;
       openedFor = user?.uid;
       await store.usePersistence(
         user == null
             ? MemoryRestPersistence()
             : await EncryptedRestPersistence.open(user.uid),
       );
+      if (left == null) return;
+      // Unsent changes stay, encrypted, for the next time they sign in.
+      final saved = await EncryptedRestPersistence.open(left);
+      await saved.eraseCache();
+      await saved.close();
     }
 
     await follow(auth.currentUser);

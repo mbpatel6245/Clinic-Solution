@@ -20,9 +20,6 @@ class Validator {
         navigatorKey.currentContext!,
       )!.passwordRequired;
     }
-    if (value.length < 6) {
-      return AppLocalizations.of(navigatorKey.currentContext!)!.validPassword;
-    }
     return null;
   }
 

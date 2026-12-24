@@ -1,10 +1,8 @@
 import '../../features/account/presentation/invitation_screen.dart';
-import 'package:clinic_solution/core/platform/push_notifications.dart';
 import '../../features/account/presentation/account_security_screen.dart';
 import '../../features/access_requests/presentation/access_request_pages.dart';
 import '../../core/auth/app_role.dart';
 import '../../features/account/presentation/privacy_screen.dart';
-import '../../services/local/secure_data_viewmodel.dart';
 import '../../services/session_controller.dart';
 import 'package:provider/provider.dart';
 import '../../features/account/presentation/email_action_screen.dart';
@@ -22,6 +20,7 @@ import '../views/forgot/forgot_password_screen.dart';
 import '../views/home/home_screen.dart';
 import '../views/login/login_screen.dart';
 import '../views/register/register_screen.dart';
+import '../widgets/sign_out.dart';
 import 'initial_location.dart';
 import 'page_titles.dart';
 
@@ -120,7 +119,8 @@ final GoRouter router = GoRouter(
     ),
     GoRoute(
       path: '/invite',
-      pageBuilder: (context, state) => _page(state, const InvitationScreen()),
+      pageBuilder: (context, state) =>
+          _page(state, const InvitationScreen(onSignOut: signOutToLogin)),
     ),
     GoRoute(
       path: '/privacy',
@@ -145,18 +145,7 @@ final GoRouter router = GoRouter(
         state,
         AccountSecurityScreen(
           extraSide: _accessCard(context),
-          onSignedOut: (context) async {
-            await context.read<SessionController>().clear();
-            final secure = SecureDataViewModel();
-            try {
-              await secure.clearData();
-            } finally {
-              secure.dispose();
-            }
-            await PushNotifications.instance.unregisterBeforeSignOut();
-            await ClinicAuth.instance.signOut();
-            if (context.mounted) context.go('/${Constants.navLogin}');
-          },
+          onSignedOut: signOutToLogin,
         ),
       ),
     ),

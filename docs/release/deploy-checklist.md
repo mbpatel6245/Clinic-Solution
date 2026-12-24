@@ -437,4 +437,12 @@ section 18 is not deployed yet, one run of each command covers both sections.
    doctor, open that visit; signing it empty must be refused. As clinic admin,
    open **Team** and change a role.
 
+## 20. Sign-in and privacy gaps
+
+1. Functions: `firebase deploy --only functions:approveInvitedMember`. Its error
+   log no longer holds the invited person's email address. Nothing in the app
+   waits for this.
+2. Check on the live site: sign out and sign in again; leave a signed-in tab
+   for 30 minutes, then unlock it with the password.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

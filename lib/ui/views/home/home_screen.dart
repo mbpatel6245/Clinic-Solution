@@ -1,5 +1,4 @@
 import '../../../shared/presentation/adaptive_workspace.dart';
-import 'package:clinic_solution/core/platform/push_notifications.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../features/announcements/platform_announcement.dart';
 import '../../../features/owner/presentation/owner_accounts_page.dart';
@@ -19,18 +18,18 @@ import 'package:provider/provider.dart';
 
 import '../../../core/auth/app_role.dart';
 import '../../../core/auth/login_portal.dart';
+import '../../../core/auth/password_rule.dart';
 import '../../../features/patient_portal/presentation/patient_inbox_screen.dart';
 import '../../../features/access_requests/presentation/restricted_workspace.dart';
 import '../../../features/patient_portal/presentation/patient_portal_pages.dart';
-import '../../../core/constants/locale_key.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../core/utils/locale_provider.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/workflow_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../services/local/secure_data_viewmodel.dart';
 import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
+import '../../widgets/sign_out.dart';
 import 'appointment/tab_appointments.dart';
 import 'dashboard/clinic_overview.dart';
 import 'new_prescription/prescription_patient_chooser.dart';
@@ -73,13 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Counts taps on Book from the patient's home, so the form opens at once.
   int _bookRequests = 0;
   String? _lastClinicId;
-  final _secureData = SecureDataViewModel();
   late final _console = OwnerConsole();
   bool _passwordDialogShown = false;
 
   @override
   void dispose() {
-    _secureData.dispose();
     _console.dispose();
     super.dispose();
   }
@@ -140,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (session.mustChangePassword && !_passwordDialogShown) {
       _passwordDialogShown = true;
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _changePassword(context),
+        (_) => _setRequiredPassword(context),
       );
     }
     final otherClinic = session.clinicIds
@@ -939,11 +936,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await context.read<SessionController>().clear();
-    await _secureData.clearData();
-    await PushNotifications.instance.unregisterBeforeSignOut();
-    await ClinicAuth.instance.signOut();
-    if (context.mounted) context.go('/${Constants.navLogin}');
+    await signOutToLogin(context);
   }
 
   /// Phone version of the header language menu: a bottom sheet list.
@@ -1080,7 +1073,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: TextButton.icon(
                   onPressed: () {
                     Navigator.pop(dialogContext, false);
-                    _changePassword(context);
+                    // That page asks for the current password first.
+                    context.push('/account-security');
                   },
                   icon: const Icon(Icons.password_outlined),
                   label: Text(context.tr('home', 'changePassword')),
@@ -1146,35 +1140,25 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _changePassword(BuildContext context) async {
+  Future<void> _setRequiredPassword(BuildContext context) async {
     final password = TextEditingController();
     final confirmation = TextEditingController();
-    final required = context.read<SessionController>().mustChangePassword;
     String? problem;
     final saved = await showDialog<bool>(
       context: context,
-      barrierDismissible: !required,
+      barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setLocal) => PopScope(
-          canPop: !required,
+          canPop: false,
           child: AlertDialog(
-            title: Text(
-              required
-                  ? context.tr('home', 'setYourNewPassword')
-                  : context.tr('home', 'changePassword'),
-            ),
+            title: Text(context.tr('home', 'setYourNewPassword')),
             content: SizedBox(
               width: 420,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    context.tr(
-                      'home',
-                      required ? 'passwordRequiredHint' : 'passwordHint',
-                    ),
-                  ),
+                  Text(context.tr('home', 'passwordRequiredHint')),
                   const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: password,
@@ -1196,22 +1180,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             actions: [
-              if (!required)
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.tr('home', 'cancel')),
-                ),
               FilledButton(
                 onPressed: () {
-                  if (password.text.length < 8 ||
-                      password.text != confirmation.text) {
+                  final accepted = PasswordRule.accepts(
+                    password.text,
+                    email: ClinicAuth.instance.currentUser?.email ?? '',
+                  );
+                  if (!accepted || password.text != confirmation.text) {
                     setLocal(
-                      () => problem = context.tr(
-                        'home',
-                        password.text.length < 8
-                            ? 'passwordShort'
-                            : 'passwordDiffers',
-                      ),
+                      () => problem = accepted
+                          ? context.tr('home', 'passwordDiffers')
+                          : context.tr('account', 'passwordRule'),
                     );
                     return;
                   }

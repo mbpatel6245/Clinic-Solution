@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/app_role.dart';
+import '../../../core/auth/password_rule.dart';
 import '../../../core/constants/locale_key.dart';
 import '../../../l10n/ui_text.dart';
 import '../../widgets/app_design.dart';
@@ -106,7 +107,14 @@ class RegisterScreen extends StatelessWidget {
                           hintText: '',
                           labelText: AppLocalizations.of(context)!.password,
                           prefixIcon: Icons.lock,
-                          validator: Validator().validatePassword,
+                          validator: (value) =>
+                              Validator().validatePassword(value) ??
+                              (PasswordRule.accepts(
+                                    value!,
+                                    email: viewModel.emailController.text,
+                                  )
+                                  ? null
+                                  : context.tr('account', 'passwordRule')),
                         ),
                         const SizedBox(height: 16.0),
 

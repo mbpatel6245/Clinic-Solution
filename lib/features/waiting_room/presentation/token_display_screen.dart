@@ -8,6 +8,7 @@ import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../data/datasources/patient_intake.dart';
 import '../../../l10n/ui_text.dart';
+import '../../../ui/widgets/idle_lock.dart';
 import '../domain/token_board.dart';
 
 const _night = Color(0xFF0E2A2D);
@@ -57,17 +58,19 @@ class _TokenDisplayScreenState extends State<TokenDisplayScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<AppointmentModel>>(
-    stream: _stream,
-    builder: (context, snapshot) => TokenDisplayView(
-      clinic: widget.clinic,
-      appointments: snapshot.data ?? const [],
-      now: _now,
-      showNames: _names,
-      loading: !snapshot.hasData && !snapshot.hasError,
-      hasError: snapshot.hasError,
-      onToggleNames: () => setState(() => _names = !_names),
-      onClose: () => Navigator.of(context).maybePop(),
+  Widget build(BuildContext context) => IdleLockPause(
+    child: StreamBuilder<List<AppointmentModel>>(
+      stream: _stream,
+      builder: (context, snapshot) => TokenDisplayView(
+        clinic: widget.clinic,
+        appointments: snapshot.data ?? const [],
+        now: _now,
+        showNames: _names,
+        loading: !snapshot.hasData && !snapshot.hasError,
+        hasError: snapshot.hasError,
+        onToggleNames: () => setState(() => _names = !_names),
+        onClose: () => Navigator.of(context).maybePop(),
+      ),
     ),
   );
 }

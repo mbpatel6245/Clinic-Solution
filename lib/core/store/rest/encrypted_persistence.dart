@@ -156,6 +156,12 @@ class EncryptedRestPersistence extends GeneratedDatabase
     ]);
   }
 
+  /// Removes every saved record but keeps changes waiting to be sent.
+  Future<void> eraseCache() => transaction(() async {
+    await customStatement('DELETE FROM documents');
+    await customStatement('DELETE FROM queries');
+  });
+
   @override
   Future<List<MapEntry<int, List<String>>>> loadOutbox() async {
     final rows = await customSelect('SELECT * FROM outbox ORDER BY id').get();

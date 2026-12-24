@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
+import 'package:clinic_solution/core/auth/unlock_verifier.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
@@ -75,6 +78,11 @@ class LoginViewModel with ChangeNotifier {
           user.displayName ?? '',
           user.photoURL ?? '',
           user.phoneNumber ?? '',
+        );
+
+        // Lets this person unlock the screen later without internet.
+        unawaited(
+          UnlockVerifier.instance.remember(user.uid, passwordController.text),
         );
 
         // Notify UI of successful login

@@ -67,15 +67,15 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
     expect(auth.calls, ['check:code1']);
-    await tester.enterText(fields.at(0), 'Clinic2026');
+    await tester.enterText(fields.at(0), 'Asha#2026x');
     await tester.enterText(fields.at(1), 'Clinic2027');
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
     expect(auth.calls, ['check:code1']);
-    await tester.enterText(fields.at(1), 'Clinic2026');
+    await tester.enterText(fields.at(1), 'Asha#2026x');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
-    expect(auth.calls.last, 'reset:code1:Clinic2026');
+    expect(auth.calls.last, 'reset:code1:Asha#2026x');
     expect(find.byIcon(Icons.verified_outlined), findsOneWidget);
   });
 
