@@ -419,4 +419,22 @@ reception cannot complete an online booking.
    public page, then at reception choose it in the queue, complete the booking and check the patient
    in. Sign in as a patient and check their appointment is listed.
 
+## 19. Walk-in queue, empty prescriptions and admin limits
+
+Deploy the functions before the web app: the new app sends walk-in patients to
+the queue through the server, and an older server refuses that request. If
+section 18 is not deployed yet, one run of each command covers both sections.
+
+1. Functions: `firebase deploy --only functions`. Changed: `operationalCommand`
+   (new `walkIn` command), `operationalPractitioners` (nurses can read the
+   doctor list), `clinicalCommand` (refuses to sign an empty prescription, and
+   the first doctor to open an unassigned walk-in takes it) and
+   `sendTestNotification`.
+2. Rules: `firebase deploy --only firestore:rules`. Clinic admins can now list
+   and change staff only in the clinic they have open, and audit entries must
+   carry the writer's own id and the server time.
+3. Check: at reception, register a walk-in and see the token in the queue. As a
+   doctor, open that visit; signing it empty must be refused. As clinic admin,
+   open **Team** and change a role.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

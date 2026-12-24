@@ -57,6 +57,7 @@ class SessionController extends ChangeNotifier {
   bool _shareClinicalArtifactsWithPatients = false;
   bool _aiEnabled = false;
   bool _clinicSuspended = false, _accountSuspended = false;
+  Timer? _reopenTimer;
   bool _hadUser = false, _signingOut = false, _sessionExpired = false;
 
   AppRole get role => _role;
@@ -135,6 +136,7 @@ class SessionController extends ChangeNotifier {
     }
     await _profileSubscription?.cancel();
     await _clinicSubscription?.cancel();
+    _reopenTimer?.cancel();
     await _platformModulesSubscription?.cancel();
     await _ownerClinicsSubscription?.cancel();
     _loading = true;
@@ -247,6 +249,7 @@ class SessionController extends ChangeNotifier {
 
   void _listenToClinic() {
     _clinicSubscription?.cancel();
+    _reopenTimer?.cancel();
     _clinicSuspended = false;
     if (_activeClinicId.isEmpty) {
       _clinicName = 'Choose a clinic';
@@ -307,6 +310,21 @@ class SessionController extends ChangeNotifier {
     if (error is! StoreException || error.code != 'permission-denied') return;
     _clinicSuspended = _clinicIds.contains(_activeClinicId);
     notifyListeners();
+    if (!_clinicSuspended) return;
+    // A refused listener never recovers, so ask again until the clinic opens.
+    final clinicId = _activeClinicId;
+    _reopenTimer?.cancel();
+    _reopenTimer = Timer.periodic(const Duration(seconds: 30), (timer) async {
+      try {
+        await _firestore
+            .collection('clinics')
+            .doc(clinicId)
+            .get(const GetOptions(source: Source.server));
+      } catch (_) {
+        return;
+      }
+      if (timer.isActive && clinicId == _activeClinicId) _listenToClinic();
+    });
   }
 
   void _listenToPlatformModules() {
@@ -398,6 +416,7 @@ class SessionController extends ChangeNotifier {
     _authSubscription?.cancel();
     _profileSubscription?.cancel();
     _clinicSubscription?.cancel();
+    _reopenTimer?.cancel();
     _platformModulesSubscription?.cancel();
     _ownerClinicsSubscription?.cancel();
     super.dispose();
