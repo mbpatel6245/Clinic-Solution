@@ -87,7 +87,7 @@ const { chromium } = require('playwright');
     await page.getByRole('link', {name:'Get started', exact:false}).click();
     await page.waitForFunction(() => window.testBootstrapCount === 1);
     assert.equal(new URL(page.url()).pathname, '/register');
-    for (const route of ['/#/forgot','/#/home','/login','/register']) {
+    for (const route of ['/#/forgot','/#/home','/login','/register','/?mode=verifyEmail&oobCode=abc','/auth-action?mode=verifyEmail&oobCode=abc']) {
       await page.goto(origin + route);
       await page.waitForFunction(() => window.testBootstrapCount === 1);
     }

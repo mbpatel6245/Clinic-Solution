@@ -14,8 +14,17 @@ String accountText(BuildContext context, String key) =>
 /// undoing an email change) inside the app, so every state has clear copy in
 /// the patient's language instead of Firebase's generic page.
 class EmailActionScreen extends StatefulWidget {
-  const EmailActionScreen({super.key, required this.code, this.auth});
+  const EmailActionScreen({
+    super.key,
+    required this.code,
+    this.mode = '',
+    this.auth,
+  });
   final String code;
+
+  /// What the link says it is for. Only words the page when the code itself
+  /// can no longer be read, such as a verification link opened twice.
+  final String mode;
   final ClinicAuth? auth;
   @override
   State<EmailActionScreen> createState() => _EmailActionScreenState();
@@ -153,6 +162,12 @@ class _EmailActionScreenState extends State<EmailActionScreen> {
     );
     final body = switch (_stage) {
       _Stage.checking => const AppSpinner(),
+      _Stage.invalid ||
+      _Stage.expired when widget.mode == 'verifyEmail' => message(
+        Icons.mark_email_read_outlined,
+        accountText(context, 'verifyLinkUsedTitle'),
+        accountText(context, 'verifyLinkUsedBody'),
+      ),
       _Stage.invalid => message(
         Icons.link_off,
         accountText(context, 'linkInvalidTitle'),
@@ -180,12 +195,11 @@ class _EmailActionScreenState extends State<EmailActionScreen> {
       _Stage.done => message(
         Icons.verified_outlined,
         accountText(context, _doneKey),
-        accountText(
-          context,
-          _info?.kind == EmailActionKind.recoverEmail
-              ? 'emailRestoredBody'
-              : 'signInNow',
-        ),
+        accountText(context, switch (_info?.kind) {
+          EmailActionKind.recoverEmail => 'emailRestoredBody',
+          EmailActionKind.verifyEmail => 'emailVerifiedBody',
+          _ => 'signInNow',
+        }),
       ),
       _Stage.resetForm => Column(
         mainAxisSize: MainAxisSize.min,

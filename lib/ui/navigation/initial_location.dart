@@ -7,7 +7,7 @@ String initialClinicLocation({required bool web, required Uri uri}) {
   if (uri.queryParameters.containsKey('mode') && code != null) {
     return Uri(
       path: '/auth-action',
-      queryParameters: {'oobCode': code},
+      queryParameters: {'mode': uri.queryParameters['mode'], 'oobCode': code},
     ).toString();
   }
   if (uri.fragment.startsWith('/') && !uri.fragment.startsWith('//')) {

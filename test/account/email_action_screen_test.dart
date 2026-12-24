@@ -25,18 +25,23 @@ class _Auth extends Fake implements ClinicAuth {
   }) async => calls.add('reset:$code:$newPassword');
 }
 
-Widget _app(ClinicAuth auth, String code) => MaterialApp.router(
-  routerConfig: GoRouter(
-    routes: [
-      GoRoute(
-        path: '/',
-        builder: (_, _) => EmailActionScreen(code: code, auth: auth),
+Widget _app(ClinicAuth auth, String code, {String mode = ''}) =>
+    MaterialApp.router(
+      routerConfig: GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) =>
+                EmailActionScreen(code: code, mode: mode, auth: auth),
+          ),
+          GoRoute(path: '/login', builder: (_, _) => const Text('login page')),
+          GoRoute(
+            path: '/forgot',
+            builder: (_, _) => const Text('forgot page'),
+          ),
+        ],
       ),
-      GoRoute(path: '/login', builder: (_, _) => const Text('login page')),
-      GoRoute(path: '/forgot', builder: (_, _) => const Text('forgot page')),
-    ],
-  ),
-);
+    );
 
 void main() {
   testWidgets('expired links say so and offer a new one', (tester) async {
@@ -86,6 +91,22 @@ void main() {
     await tester.pumpWidget(_app(auth, 'v1'));
     await tester.pumpAndSettle();
     expect(auth.calls, ['check:v1', 'apply:v1']);
+    expect(find.text('Email verified successfully'), findsOneWidget);
     expect(find.byIcon(Icons.verified_outlined), findsOneWidget);
+  });
+
+  testWidgets('a verification link opened twice leads to sign-in', (
+    tester,
+  ) async {
+    final auth = _Auth(
+      const EmailActionInfo(EmailActionKind.other, ''),
+      checkError: const AuthException(code: 'invalid-action-code'),
+    );
+    await tester.pumpWidget(_app(auth, 'v1', mode: 'verifyEmail'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('already used'), findsOneWidget);
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.text('login page'), findsOneWidget);
   });
 }

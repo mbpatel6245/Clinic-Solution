@@ -60,7 +60,7 @@ void main() {
           'https://uvilo.in/?mode=resetPassword&oobCode=abc123&apiKey=k&lang=hi',
         ),
       ),
-      '/auth-action?oobCode=abc123',
+      '/auth-action?mode=resetPassword&oobCode=abc123',
     );
   });
 }

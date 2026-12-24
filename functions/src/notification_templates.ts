@@ -78,6 +78,16 @@ export function appointmentEvent(before: Record<string, unknown> | undefined, af
   return undefined;
 }
 
+/** The button of an email: where it leads and what it says. */
+export function emailButton(event: string | undefined, variables: Record<string, string>, appUrl: string): {button_url: string; button_label: string} {
+  const home = appUrl.replace(/\/+$/, "");
+  if (event === "email_verification" && variables.action_url) return {button_url: variables.action_url, button_label: "Verify email"};
+  if (event === "password_reset" && variables.action_url) return {button_url: variables.action_url, button_label: "Choose a new password"};
+  if (event === "member_invitation" && variables.action_url) return {button_url: variables.action_url, button_label: "Set your password"};
+  if (event === "account_approved" || event === "member_approved") return {button_url: `${home}/login`, button_label: "Sign in"};
+  return {button_url: `${home}/`, button_label: "Open Uvilo"};
+}
+
 /** Events that also go out as an app notification. */
 export function hasPushText(event: string): boolean {
   return Boolean(templateCatalog.find((item) => item.id === event)?.push?.body);

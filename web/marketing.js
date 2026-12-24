@@ -2,7 +2,12 @@
 (() => {
   const rootPath = new URL(document.baseURI).pathname;
   const isPublicPath = () => location.pathname === rootPath || location.pathname === `${rootPath}index.html`;
-  const isAppRoute = () => location.hash.startsWith('#/') || !isPublicPath();
+  // Links in account emails (verify, reset password) carry ?mode=...&oobCode=...
+  const isEmailLink = () => {
+    const query = new URLSearchParams(location.search);
+    return query.has('mode') && query.has('oobCode');
+  };
+  const isAppRoute = () => location.hash.startsWith('#/') || isEmailLink() || !isPublicPath();
   let appStarted = false;
   function openExperience() {
     if (!isAppRoute()) {

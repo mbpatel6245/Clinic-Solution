@@ -27,7 +27,7 @@ const str = (v: unknown, fallback = "") => typeof v === "string" && v.trim() ? v
 export function appActionLink(firebaseLink: string, appUrl: string): string {
   const source = new URL(firebaseLink);
   const target = new URL(appUrl);
-  target.pathname = "/";
+  target.pathname = "/auth-action";
   target.hash = "";
   target.search = "";
   for (const key of ["mode", "oobCode", "lang"]) {
@@ -107,8 +107,9 @@ export function createAuthEmailHandlers(deps: AuthEmailDeps) {
     try {
       const account = await deps.userByEmail(email);
       const link = appActionLink(await deps.verifyLink(email), deps.appUrl());
+      const profile = (await deps.db.doc(`users/${request.auth.uid}`).get()).data();
       await deps.enqueue(`verify:${request.auth.uid}:${Math.floor(t / 60_000)}`, "email_verification", {
-        email, name: account.displayName || "Member", clinic: "Uvilo",
+        email, name: account.displayName || str(profile?.name, "Member"), clinic: "Uvilo",
         locale: str(request.data?.locale, "en"), variables: {action_url: link},
       });
     } catch (error) {
