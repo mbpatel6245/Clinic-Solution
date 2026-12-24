@@ -1442,7 +1442,7 @@ class FirebaseFireStore with ChangeNotifier {
       ClinicProfile(
         id: document.id,
         name: name,
-        enabledModules: ClinicProfile.defaultModules,
+        enabledModules: ClinicProfile.newClinicModules,
         sharePrescriptionsWithPatients: sharePrescriptionsWithPatients,
       ),
     );
@@ -1455,7 +1455,7 @@ class FirebaseFireStore with ChangeNotifier {
     final clinic = ClinicProfile(
       id: document.id,
       name: name,
-      enabledModules: ClinicProfile.defaultModules,
+      enabledModules: ClinicProfile.newClinicModules,
     );
     await _saveClinicWithUniqueName(clinic);
     return document.id;
