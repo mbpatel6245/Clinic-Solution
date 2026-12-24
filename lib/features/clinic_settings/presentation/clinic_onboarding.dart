@@ -18,13 +18,19 @@ bool clinicSetupIncomplete(ClinicProfile clinic) =>
 
 /// One person to invite when the clinic launches.
 class OnboardingInvite {
-  OnboardingInvite({this.email = '', this.role = AppRole.doctor});
+  OnboardingInvite({
+    this.name = '',
+    this.email = '',
+    this.role = AppRole.doctor,
+  });
+  String name;
   String email;
   AppRole role;
 }
 
 typedef SaveClinic = Future<void> Function(ClinicProfile clinic);
-typedef InviteMember = Future<void> Function(String email, AppRole role);
+typedef InviteMember =
+    Future<void> Function(String name, String email, AppRole role);
 
 /// Roles a new clinic usually invites first.
 const onboardingRoles = [
@@ -94,7 +100,10 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
       case 2:
         for (final i in _invites) {
           final e = i.email.trim();
+          final n = i.name.trim();
+          if (n.isNotEmpty && e.isEmpty) return 'inviteNeedsEmail';
           if (e.isNotEmpty && !isEmailAddress(e)) return 'badEmail';
+          if (e.isNotEmpty && n.isEmpty) return 'inviteNeedsName';
         }
     }
     return '';
@@ -139,7 +148,7 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
       await widget.onSave(_draft);
       for (final i in _toSend) {
         try {
-          await widget.onInvite(i.email.trim(), i.role);
+          await widget.onInvite(i.name.trim(), i.email.trim(), i.role);
         } on StateError catch (error) {
           // Sent on an earlier try, or already working here: nothing to do.
           if (!_alreadyInvited.contains(error.message)) rethrow;
@@ -595,12 +604,26 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
             child: Flex(
-              // Phones: email on its own line so the role stays readable.
+              // Phones: one field per line so each stays readable.
               direction: AdaptiveTheme.isCompact(context)
                   ? Axis.vertical
                   : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _flexible(
+                  flex: 3,
+                  child: TextFormField(
+                    key: ValueKey('invite-name-$index'),
+                    initialValue: invite.name,
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: (v) => invite.name = v,
+                    decoration: InputDecoration(
+                      labelText: context.tr('team', 'name'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm, height: AppSpacing.sm),
                 _flexible(
                   flex: 3,
                   child: TextFormField(
@@ -707,7 +730,10 @@ class _ClinicOnboardingState extends State<ClinicOnboardingScreen> {
             AppDetail(label: _t('inviteTeam'), value: _t('noInvites'))
           else
             for (final i in _toSend)
-              AppDetail(label: i.role.displayName, value: i.email.trim()),
+              AppDetail(
+                label: i.role.displayName,
+                value: '${i.name.trim()} · ${i.email.trim()}',
+              ),
         ]),
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),

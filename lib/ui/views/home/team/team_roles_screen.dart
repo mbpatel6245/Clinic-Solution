@@ -109,7 +109,7 @@ class TeamRolesScreen extends StatelessWidget {
                       const SizedBox(height: AppSpacing.lg),
                       AppSection(
                         title:
-                            '${context.tr('team', 'waitingTitle')} (${pending.length + waiting.length})',
+                            '${context.tr('team', waiting.isEmpty ? 'invitedTitle' : 'waitingTitle')} (${pending.length + waiting.length})',
                         tone: AppPanelTone.highlight,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,7 +129,14 @@ class TeamRolesScreen extends StatelessWidget {
                                   '${_roleNames(invite)} · ${clinicNames[invite.clinicId] ?? ''}',
                                   _emailState(context, invite),
                                   if (invite.approvalError.isNotEmpty)
-                                    context.tr('team', 'approvalFailed'),
+                                    context.tr(
+                                      'team',
+                                      invite.approvalError.startsWith(
+                                            'plan-limit',
+                                          )
+                                          ? 'planFull'
+                                          : 'approvalFailed',
+                                    ),
                                 ],
                                 onApprove: isOwner
                                     ? () => _approveInvite(context, invite)

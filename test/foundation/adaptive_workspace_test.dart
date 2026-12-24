@@ -41,7 +41,6 @@ Widget preview({
   String selected = 'patients',
   ValueChanged<String>? select,
   Key? capture,
-  List<String> phoneBar = const [],
 }) => MaterialApp(
   theme: UviloTheme.light,
   builder: (context, child) => MediaQuery(
@@ -52,7 +51,6 @@ Widget preview({
     key: capture,
     child: AdaptiveWorkspace(
       destinations: items,
-      phoneBar: phoneBar,
       selectedId: selected,
       onSelect: select ?? (_) {},
       title: 'Patient directory',
@@ -117,19 +115,17 @@ Widget preview({
 );
 
 void main() {
-  testWidgets('the phone bar holds the most used pages in menu order', (
-    tester,
-  ) async {
+  testWidgets('the phone bar holds the first four pages', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(preview(phoneBar: ['settings', 'queue']));
+    await tester.pumpWidget(preview());
     await tester.pumpAndSettle();
     final labels = tester
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((d) => d.label)
         .toList();
-    expect(labels, ['Patients', 'Schedule', 'Queue', 'Settings', 'More']);
+    expect(labels, ['Patients', 'Schedule', 'Queue', 'Reports', 'More']);
   });
 
   for (final width in [320.0, 390.0, 600.0, 768.0, 960.0, 1200.0, 1512.0]) {

@@ -24,13 +24,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final saved = <ClinicProfile>[];
-    final invited = <(String, AppRole)>[];
+    final invited = <(String, String, AppRole)>[];
     await tester.pumpWidget(
       MaterialApp(
         home: ClinicOnboardingScreen(
           clinic: _clinic,
           onSave: (c) async => saved.add(c),
-          onInvite: (e, r) async => invited.add((e, r)),
+          onInvite: (n, e, r) async => invited.add((n, e, r)),
         ),
       ),
     );
@@ -77,14 +77,23 @@ void main() {
       'doctor@example.com',
     );
     await next();
+    expect(
+      find.text('Enter a name for each person you invite.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('invite-name-0')),
+      ' Asha Rao ',
+    );
+    await next();
     expect(saved, isEmpty);
     expect(invited, isEmpty);
 
     // Step 4: launch saves and invites.
-    expect(find.text('doctor@example.com'), findsOneWidget);
+    expect(find.text('Asha Rao · doctor@example.com'), findsOneWidget);
     await next();
     expect(saved.single.address, 'MG Road, Pune');
     expect(saved.single.openingTime, '09:30');
-    expect(invited, [('doctor@example.com', AppRole.doctor)]);
+    expect(invited, [('Asha Rao', 'doctor@example.com', AppRole.doctor)]);
   });
 }

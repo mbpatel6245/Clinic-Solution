@@ -18,7 +18,7 @@ New callable functions (region `asia-south1`):
 | --- | --- |
 | `patientPortalCommand` | Patient messages, visit change requests (including clinic offers of another time), corrections and consent. Redeploy after the Figma screens PR. |
 | `publicClinicCommand` | Check, publish and hide a clinic's public page |
-| `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
+| `invitationCommand` | Invited staff see, accept or decline their clinic invitation. Accepting opens that clinic at once (section 22) |
 | `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
 | `accountSecurityCommand` | "Sign out on all devices" and "Delete my account" requests (both need a sign-in within the last 10 minutes) |
 | `paymentCommand` | Razorpay payment links for invoices; start or cancel the clinic plan |
@@ -378,6 +378,12 @@ expire. Credits are on as soon as this is deployed.
 7. Packs are paid in full on Razorpay's page and credited only by the signed
    webhook, and only for the exact pack price; a different amount is marked
    `review: amount-mismatch` on the payment link for you to check.
+8. Every plan has every feature. New clinics start with every module on;
+   existing clinics keep theirs. AI stays off until the clinic turns on **AI
+   assistance for doctors** in Clinic profile. In **All clinics > Plans &
+   income > Free > Edit**, turn every feature on before **Apply plan limits**
+   is ever turned on, or Free clinics get no AI. WhatsApp, email and video have
+   no limit per clinic until you set one in **All clinics > Paid services**.
 
 ## 17. Platform owner console
 
@@ -476,16 +482,18 @@ section 18 is not deployed yet, one run of each command covers both sections.
    any other `failed` has the reason in `error`; no new entry means the
    `notifyAccountCreated` function is not deployed.
 
-## 22. Free plan with every feature
+## 22. Invited staff get in when they accept
 
-1. No functions, rules or index deploy is needed. Free keeps its 20 AI credits
-   a month.
-2. New clinics start with every module on. Existing clinics keep their
-   modules. AI stays off until the clinic turns on **AI assistance for
-   doctors** in Clinic profile.
-3. In **All clinics > Plans & income > Free > Edit**, turn every feature on.
-   Do this before turning on **Apply plan limits**, or Free clinics get no AI.
-4. WhatsApp, email and video cost money per use and have no limit per clinic
-   until you set one in **All clinics > Paid services**.
+1. Functions: `firebase deploy --only functions`, before or right after the
+   website goes live. Until then an accepted invitation still waits for the
+   platform owner's **Approve** button. No rules or indexes change.
+2. If you saved your own version of **New member invitation** in the
+   notification templates, that version is still sent: remove "pending
+   approval" from it.
+3. Check on the live site: invite a test address from **Team**, choose a
+   password from the email, sign in and accept. **Open clinic** opens that
+   clinic with the invited role only. A new clinic sign-up still waits for you.
+4. People who accepted earlier and still wait: they sign in and choose
+   **Try again**, or you press **Approve** as before.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

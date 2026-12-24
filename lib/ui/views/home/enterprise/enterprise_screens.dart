@@ -327,9 +327,10 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
         builder: (_) => ClinicOnboardingScreen(
           clinic: clinic,
           onSave: service.saveClinic,
-          onInvite: (email, role) => service.inviteTeamMember(
+          onInvite: (name, email, role) => service.inviteTeamMember(
             email,
             role,
+            name: name,
             clinicId: clinic.id,
             roles: [role],
             locale: locale,

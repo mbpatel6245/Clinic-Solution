@@ -29,7 +29,12 @@ class LoginViewModel with ChangeNotifier {
   String? _error;
   String? get error => _error;
 
-  Future<void> signIn(Function(User?) signInCallback) async {
+  /// [onInvited] runs instead of [signInCallback] for someone a clinic
+  /// invited who has not accepted yet: accepting is what opens their access.
+  Future<void> signIn(
+    Function(User?) signInCallback, {
+    required VoidCallback onInvited,
+  }) async {
     if (_signingIn) return;
     _signingIn = true;
     _error = null;
@@ -57,7 +62,12 @@ class LoginViewModel with ChangeNotifier {
                 'Your sign-in account exists, but its clinic profile is missing. Contact the Product Owner to restore access.',
           );
         }
-        if ((profile.data()?['status'] ?? 'approved') != 'approved') {
+        final status = profile.data()?['status'] ?? 'approved';
+        if (status == 'pending' && profile.data()?['invited_account'] == true) {
+          onInvited();
+          return;
+        }
+        if (status != 'approved') {
           await ClinicAuth.instance.signOut();
           throw AuthException(
             code: 'approval-pending',
