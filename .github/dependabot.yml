@@ -1,15 +1,15 @@
-# Weekly checks for package updates, grouped to keep the number of pull
-# requests small. Nothing is merged automatically.
+# Monthly checks for package updates. Each area gets one pull request, because
+# two that edit the same lock file conflict. Nothing is merged automatically.
 version: 2
 updates:
   - package-ecosystem: pub
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
       flutter-packages:
-        update-types: [minor, patch]
+        patterns: ["*"]
     ignore:
       # Pinned in pubspec.yaml: later versions switch to JNI.
       - dependency-name: path_provider_android
@@ -17,11 +17,11 @@ updates:
   - package-ecosystem: npm
     directory: /functions
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
       functions-packages:
-        update-types: [minor, patch]
+        patterns: ["*"]
     ignore:
       # The types must match the Node version the functions run on (22).
       - dependency-name: "@types/node"
@@ -30,7 +30,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 1
     groups:
       actions:
