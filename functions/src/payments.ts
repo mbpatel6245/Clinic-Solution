@@ -382,7 +382,7 @@ export async function sendVideoTransfer(db: Firestore, api: RazorpayApi, t: Vide
       account: t.account, amount: t.amountPaise, currency: "INR",
       notes: {clinic_id: t.clinicId, appointment_id: t.appointmentId},
       // Razorpay needs a future time; if the visit already ended, hold one more day.
-      on_hold: 1, on_hold_until: Math.max(t.holdUntil, Math.floor(nowMs / 1000) + 3600),
+      on_hold: true, on_hold_until: Math.max(t.holdUntil, Math.floor(nowMs / 1000) + 3600),
     }]});
     await ref.update({transfer_status: "created", transfer_id: String(result?.items?.[0]?.id ?? "")});
   } catch {
