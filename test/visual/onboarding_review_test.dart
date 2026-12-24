@@ -30,7 +30,7 @@ void main() {
               clinic: _clinic,
               initialStep: step,
               onSave: (_) async {},
-              onInvite: (_, _) async {},
+              onInvite: (_, _, _) async {},
             ),
           ),
           width: width,

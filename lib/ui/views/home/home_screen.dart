@@ -50,6 +50,7 @@ import '../../../data/datasources/patient_intake.dart';
 import '../../../l10n/app_languages.dart';
 import '../../../l10n/ui_text.dart';
 import '../../widgets/app_design.dart';
+import '../../navigation/menu_order.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -648,22 +649,10 @@ class _HomeScreenState extends State<HomeScreen> {
           page: const PatientInboxScreen(),
         ),
     ];
-    if (isFrontDeskOnly(session.roles)) {
-      const priority = [
-        AppFeature.dashboard,
-        AppFeature.reception,
-        AppFeature.appointments,
-        AppFeature.patients,
-        AppFeature.billing,
-        AppFeature.reminders,
-        AppFeature.patientInbox,
-        AppFeature.staffMessages,
-      ];
-      destinations.sort(
-        (a, b) =>
-            priority.indexOf(a.feature).compareTo(priority.indexOf(b.feature)),
-      );
-    }
+    final order = menuOrder(session.roles, allClinics: session.isAllClinics);
+    destinations.sort(
+      (a, b) => order.indexOf(a.feature).compareTo(order.indexOf(b.feature)),
+    );
     if (destinations.isEmpty) {
       // Figma 55: nothing this account's roles may open here.
       return RestrictedWorkspaceScreen(
@@ -769,15 +758,6 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedId: selectedFeature.name,
         onSelect: (id) =>
             _selectFeature(destinations, AppFeature.values.byName(id)),
-        phoneBar: [
-          for (final feature in const [
-            AppFeature.dashboard,
-            AppFeature.reception,
-            AppFeature.appointments,
-            AppFeature.patients,
-          ])
-            feature.name,
-        ],
         title: destinations[selectedIndex].label,
         clinicLabel: session.clinicName,
         actions: [

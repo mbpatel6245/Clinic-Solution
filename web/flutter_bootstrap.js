@@ -20,5 +20,6 @@ _flutter.loader.load({
     const appRunner = await engineInitializer.initializeEngine();
     await appRunner.runApp();
     loading?.remove();
+    document.getElementById('legal-text')?.remove();
   },
 });
