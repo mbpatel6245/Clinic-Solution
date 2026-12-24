@@ -16,7 +16,7 @@ Uvilo does not fully meet level 1 or level 2 yet. The open gaps are below.
 
 | Area | How |
 | --- | --- |
-| Access control (ASVS V8) | `firestore.rules` and every callable check sign-in, role and clinic on the server |
+| Access control (ASVS V8) | `firestore.rules` and the callables check sign-in, role and clinic on the server (rules read in full, callables sampled; emulator tests run in CI) |
 | Input checks (V2) | Callables validate fields and lengths; public booking is rate limited |
 | Tokens and passwords (V6, V7) | Firebase Authentication; password asked again before sensitive account actions; "sign out on all devices" |
 | Connections (V12, MASVS-NETWORK) | HTTPS only. Certificates are not pinned |
