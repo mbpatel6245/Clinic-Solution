@@ -171,8 +171,8 @@ jobs:
           path: out/uvilo-macos.zip
           retention-days: 7
 
-  publish:
-    name: Upload to the website
+  prepare:
+    name: Prepare the downloads
     needs: [android, windows, linux, macos]
     # Publish whatever built: a missing Mac runner must not hold back the rest.
     if: ${{ !cancelled() && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
@@ -202,85 +202,43 @@ jobs:
           cat downloads/manifest.json
           ls -l downloads
 
-      - name: Configure deployment key
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
-          SSH_KEY_PASSPHRASE: ${{ secrets.CPANEL_SSH_KEY_PASSPHRASE }}
-          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
-        run: |
-          test -n "$SSH_PRIVATE_KEY" || { echo "Missing CPANEL_SSH_PRIVATE_KEY secret"; exit 1; }
-          test -n "$SSH_KEY_PASSPHRASE" || { echo "Missing CPANEL_SSH_KEY_PASSPHRASE secret"; exit 1; }
-          test -n "$SSH_KNOWN_HOSTS" || { echo "Missing CPANEL_SSH_KNOWN_HOSTS secret"; exit 1; }
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cpanel_deploy
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/cpanel_deploy ~/.ssh/known_hosts
-          cat > ~/.ssh/cpanel_askpass <<'ASKPASS'
-          #!/bin/sh
-          printf '%s\n' "$SSH_KEY_PASSPHRASE"
-          ASKPASS
-          chmod 700 ~/.ssh/cpanel_askpass
-          eval "$(ssh-agent -s)"
-          printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
-          printf 'SSH_AGENT_PID=%s\n' "$SSH_AGENT_PID" >> "$GITHUB_ENV"
-          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/cpanel_askpass" SSH_ASKPASS_REQUIRE=force setsid ssh-add ~/.ssh/cpanel_deploy < /dev/null
-          rm -f ~/.ssh/cpanel_askpass
+      - name: Keep the files for the upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: downloads-bundle
+          path: downloads
+          retention-days: 3
 
-      - name: Upload to the website's downloads folder
-        shell: bash
-        run: |
-          sftp_command=(
-            sftp -b -
-            -P "$CPANEL_PORT"
-            -o IdentityAgent="$SSH_AUTH_SOCK"
-            -o PreferredAuthentications=publickey
-            -o PasswordAuthentication=no
-            -o KbdInteractiveAuthentication=no
-            -o StrictHostKeyChecking=yes
-            "$CPANEL_USER@$CPANEL_HOST"
-          )
-          # Find the document root the same way the web deploy does: the one
-          # folder whose main.dart.js matches the live site.
-          live_main="$RUNNER_TEMP/live-main.js"
-          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
-            "https://$CPANEL_DOMAIN/main.dart.js?run=$GITHUB_RUN_ID" --output "$live_main"
-          live_hash="$(sha256sum "$live_main" | cut -d ' ' -f 1)"
-          candidates=(
-            "/home2/$CPANEL_USER/public_html/clinic"
-            "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
-            "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
-            "/home2/$CPANEL_USER/clinic"
-          )
-          matches=()
-          for index in "${!candidates[@]}"; do
-            candidate="${candidates[$index]}"
-            candidate_main="$RUNNER_TEMP/candidate-$index.js"
-            if printf 'get %s/main.dart.js %s\n' "$candidate" "$candidate_main" | \
-                "${sftp_command[@]}" > /dev/null 2>&1; then
-              if [[ "$(sha256sum "$candidate_main" | cut -d ' ' -f 1)" == "$live_hash" ]]; then
-                matches+=("$candidate")
-              fi
-            fi
-          done
-          if [[ "${#matches[@]}" -ne 1 ]]; then
-            echo "Expected one cPanel directory matching the production app, found ${#matches[@]}." >&2
-            exit 1
-          fi
-          target="${matches[0]}/downloads"
-          # Installers first, the manifest last, so the page never links to a
-          # file that is not there yet. "-mkdir" ignores an existing folder.
-          {
-            printf -- '-mkdir %s\n' "$target"
-            printf 'cd %s\n' "$target"
-            for file in downloads/*; do
-              [[ "$(basename "$file")" == manifest.json ]] && continue
-              printf 'put %s\n' "$file"
-            done
-            printf 'put downloads/manifest.json\n'
-          } | "${sftp_command[@]}"
+  # HostGator does not answer some of GitHub's machines, so upload from up to
+  # three different machines, each starting only if the one before could not
+  # connect (the same pattern as deploy-web.yml).
+  upload-1:
+    name: Upload
+    needs: prepare
+    uses: ./.github/workflows/upload-downloads.yml
+    secrets: inherit
 
-      - name: Check the published manifest
-        run: |
-          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 \
-            "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" | \
-            python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["build"]==sys.argv[1], m; print(m)' "$GITHUB_RUN_NUMBER"
+  upload-2:
+    name: Upload (machine 2)
+    needs: upload-1
+    if: needs.upload-1.outputs.connected == 'false'
+    uses: ./.github/workflows/upload-downloads.yml
+    secrets: inherit
+
+  upload-3:
+    name: Upload (machine 3)
+    needs: upload-2
+    if: needs.upload-2.outputs.connected == 'false'
+    uses: ./.github/workflows/upload-downloads.yml
+    secrets: inherit
+
+  not-published:
+    name: Downloads not updated
+    needs: upload-3
+    if: needs.upload-3.outputs.connected == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::HostGator did not answer any of three GitHub machines, so the downloads were not uploaded. Run this workflow again."
+          exit 1
