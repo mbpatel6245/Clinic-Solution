@@ -49,15 +49,16 @@ or customer statistic that the current product does not supply.
 ## App downloads
 
 The homepage has a Download section (`#download`, linked from the header and
-footer) with cards for Android, iPhone & iPad, macOS and Linux, plus a link to
+footer) with cards for Windows, macOS, Linux, Android and iPhone & iPad, plus a link to
 use Uvilo in the browser. The visitor's own device is highlighted.
 
 Links come from `downloads/manifest.json` on the website, not from this repo.
 Until a platform is listed there its card shows "Coming soon". To publish:
 
 1. GitHub → Actions → **Publish app downloads** → Run workflow (or push a tag
-   such as `v1.0.1`). It builds the Android APK, the macOS app (zip) and the
-   Linux bundle (tar.gz), uploads them to `/downloads/` over the same cPanel
+   such as `v1.0.1`). It builds the Windows app (zip, with the Visual C++
+   runtime DLLs), the macOS app (zip) and the Linux bundle (tar.gz), plus the
+   Android APK when the run's `android` box is ticked, uploads them to `/downloads/` over the same cPanel
    SFTP key as the web deploy, then writes the manifest.
 2. iPhone & iPad cannot be installed from a website. Once the app is on the
    App Store or TestFlight, paste its link in the run's `ios_url` field.

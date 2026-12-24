@@ -41,22 +41,23 @@ const server = http.createServer((req, res) => {
     await desktop.goto(origin + '/');
     const section = desktop.locator('#download');
     await section.scrollIntoViewIfNeeded();
-    assert.equal(await section.locator('.app-card').count(), 4);
+    assert.equal(await section.locator('.app-card').count(), 5);
     assert.deepEqual(await section.locator('h3').evaluateAll((h) => h.map((x) => x.firstChild.textContent.trim())),
-      ['Android', 'iPhone & iPad', 'macOS', 'Linux']);
+      ['Windows', 'macOS', 'Linux', 'Android', 'iPhone & iPad']);
     await desktop.waitForTimeout(300);
-    assert.equal(await section.locator('[data-app-link]:not([href])').count(), 4, 'no manifest: all coming soon');
+    assert.equal(await section.locator('[data-app-link]:not([href])').count(), 5, 'no manifest: all coming soon');
     assert.equal(await section.locator('.app-card.current').getAttribute('data-platform'), 'linux');
     assert.equal(await desktop.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name: 'Download'}).count(), 1);
 
     manifest = {version: '1.0.0', build: '12', platforms: {
+      windows: {url: 'uvilo-windows-x64.zip?v=12', file: true, label: 'Download for Windows', note: 'ZIP with uvilo.exe', size: 26214400},
       android: {url: 'uvilo-android.apk?v=12', file: true, label: 'Download APK', note: 'APK file', size: 31457280, version: '1.0.0'},
       macos: {url: 'uvilo-macos.zip?v=12', file: true, label: 'Download for Mac', note: 'ZIP with Uvilo.app', size: 52428800},
       linux: {url: 'uvilo-linux-x64.tar.gz?v=12', file: true, label: 'Download for Linux', note: 'x64 tar.gz', size: 4194304},
       ios: {url: 'javascript:alert(1)', label: 'Bad'},
     }};
     await desktop.reload();
-    await desktop.waitForFunction(() => document.querySelectorAll('#download [data-app-link][href]').length === 3);
+    await desktop.waitForFunction(() => document.querySelectorAll('#download [data-app-link][href]').length === 4);
     const linux = section.locator('[data-platform=linux]');
     assert.equal(await linux.locator('a').getAttribute('href'), `${origin}/downloads/uvilo-linux-x64.tar.gz?v=12`);
     assert.equal(await linux.locator('[data-app-status]').textContent(), 'Version 1.0.0');
@@ -74,8 +75,15 @@ const server = http.createServer((req, res) => {
     const phone = await browser.newPage({viewport: {width: 390, height: 900}, deviceScaleFactor: 2,
       userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'});
     await phone.goto(origin + '/#download');
-    await phone.waitForFunction(() => document.querySelectorAll('#download [data-app-link][href]').length === 3);
+    await phone.waitForFunction(() => document.querySelectorAll('#download [data-app-link][href]').length === 4);
     assert.equal(await phone.locator('.app-card.current').getAttribute('data-platform'), 'android');
+    const pc = await browser.newPage({viewport: {width: 1280, height: 900},
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'});
+    await pc.goto(origin + '/#download');
+    await pc.waitForFunction(() => document.querySelectorAll('#download [data-app-link][href]').length === 4);
+    assert.equal(await pc.locator('.app-card.current').getAttribute('data-platform'), 'windows');
+    assert.equal(await pc.locator('[data-platform=windows] a').getAttribute('class'), 'button');
+    await pc.locator('#download').screenshot({path: `${shots}/download-1280-windows.png`});
     await phone.locator('#download').screenshot({path: `${shots}/download-390.png`});
     assert.equal(await phone.evaluate(() => document.documentElement.dataset.experience || ''), '', 'homepage stays public');
     assert.deepEqual(errors, []);

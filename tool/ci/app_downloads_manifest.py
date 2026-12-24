@@ -10,6 +10,7 @@ import json
 import os
 
 FILES = {
+    'windows': ('uvilo-windows-x64.zip', 'Download for Windows', 'ZIP with uvilo.exe'),
     'android': ('uvilo-android.apk', 'Download APK', 'APK file'),
     'macos': ('uvilo-macos.zip', 'Download for Mac', 'ZIP with Uvilo.app'),
     'linux': ('uvilo-linux-x64.tar.gz', 'Download for Linux', 'x64 tar.gz'),

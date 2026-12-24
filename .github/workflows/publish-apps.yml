@@ -1,6 +1,6 @@
 name: Publish app downloads
 
-# Builds the Android, macOS and Linux apps and uploads them, with
+# Builds the Windows, macOS and Linux apps (and Android when asked) and uploads them, with
 # downloads/manifest.json, to https://uvilo.in/downloads/ so the
 # Download section on the public homepage links to them. Run it by hand from
 # the Actions tab (Mac minutes are expensive on a private repository) or by
@@ -8,6 +8,11 @@ name: Publish app downloads
 on:
   workflow_dispatch:
     inputs:
+      android:
+        description: Also build and publish the Android APK
+        type: boolean
+        required: false
+        default: false
       ios_url:
         description: App Store or TestFlight link for iPhone & iPad (optional; blank keeps the current one)
         required: false
@@ -33,6 +38,8 @@ env:
 jobs:
   android:
     name: Android APK
+    # Desktop apps first; Android only when the run asks for it.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.android }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -103,6 +110,41 @@ jobs:
           path: out/uvilo-linux-x64.tar.gz
           retention-days: 7
 
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Windows unzip for the Flutter SDK download
+        run: choco install unzip --no-progress -y
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get
+      - run: flutter build windows --release --build-number "${{ github.run_number }}"
+      - name: Package as uvilo-windows-x64.zip
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          if (-not (Test-Path "$release/uvilo.exe")) { throw "uvilo.exe not found in $release" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item -Recurse $release out/Uvilo
+          # Flutter apps need the Visual C++ runtime; ship it beside uvilo.exe
+          # so PCs without the redistributable can still start the app.
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR/System32/$dll" out/Uvilo/
+          }
+          Compress-Archive -Path out/Uvilo -DestinationPath out/uvilo-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-windows
+          path: out/uvilo-windows-x64.zip
+          retention-days: 7
+
   macos:
     name: macOS app
     runs-on: macos-latest
@@ -129,11 +171,11 @@ jobs:
           path: out/uvilo-macos.zip
           retention-days: 7
 
-  publish:
-    name: Upload to the website
-    needs: [android, linux, macos]
-    # Publish whatever built: a missing Mac runner must not hold back Android.
-    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
+  prepare:
+    name: Prepare the downloads
+    needs: [android, windows, linux, macos]
+    # Publish whatever built: a missing Mac runner must not hold back the rest.
+    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -160,85 +202,45 @@ jobs:
           cat downloads/manifest.json
           ls -l downloads
 
-      - name: Configure deployment key
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
-          SSH_KEY_PASSPHRASE: ${{ secrets.CPANEL_SSH_KEY_PASSPHRASE }}
-          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
-        run: |
-          test -n "$SSH_PRIVATE_KEY" || { echo "Missing CPANEL_SSH_PRIVATE_KEY secret"; exit 1; }
-          test -n "$SSH_KEY_PASSPHRASE" || { echo "Missing CPANEL_SSH_KEY_PASSPHRASE secret"; exit 1; }
-          test -n "$SSH_KNOWN_HOSTS" || { echo "Missing CPANEL_SSH_KNOWN_HOSTS secret"; exit 1; }
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cpanel_deploy
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/cpanel_deploy ~/.ssh/known_hosts
-          cat > ~/.ssh/cpanel_askpass <<'ASKPASS'
-          #!/bin/sh
-          printf '%s\n' "$SSH_KEY_PASSPHRASE"
-          ASKPASS
-          chmod 700 ~/.ssh/cpanel_askpass
-          eval "$(ssh-agent -s)"
-          printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
-          printf 'SSH_AGENT_PID=%s\n' "$SSH_AGENT_PID" >> "$GITHUB_ENV"
-          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/cpanel_askpass" SSH_ASKPASS_REQUIRE=force setsid ssh-add ~/.ssh/cpanel_deploy < /dev/null
-          rm -f ~/.ssh/cpanel_askpass
+      - name: Keep the files for the upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: downloads-bundle
+          path: downloads
+          retention-days: 3
 
-      - name: Upload to the website's downloads folder
-        shell: bash
-        run: |
-          sftp_command=(
-            sftp -b -
-            -P "$CPANEL_PORT"
-            -o IdentityAgent="$SSH_AUTH_SOCK"
-            -o PreferredAuthentications=publickey
-            -o PasswordAuthentication=no
-            -o KbdInteractiveAuthentication=no
-            -o StrictHostKeyChecking=yes
-            "$CPANEL_USER@$CPANEL_HOST"
-          )
-          # Find the document root the same way the web deploy does: the one
-          # folder whose main.dart.js matches the live site.
-          live_main="$RUNNER_TEMP/live-main.js"
-          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
-            "https://$CPANEL_DOMAIN/main.dart.js?run=$GITHUB_RUN_ID" --output "$live_main"
-          live_hash="$(sha256sum "$live_main" | cut -d ' ' -f 1)"
-          candidates=(
-            "/home2/$CPANEL_USER/public_html/clinic"
-            "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
-            "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
-            "/home2/$CPANEL_USER/clinic"
-          )
-          matches=()
-          for index in "${!candidates[@]}"; do
-            candidate="${candidates[$index]}"
-            candidate_main="$RUNNER_TEMP/candidate-$index.js"
-            if printf 'get %s/main.dart.js %s\n' "$candidate" "$candidate_main" | \
-                "${sftp_command[@]}" > /dev/null 2>&1; then
-              if [[ "$(sha256sum "$candidate_main" | cut -d ' ' -f 1)" == "$live_hash" ]]; then
-                matches+=("$candidate")
-              fi
-            fi
-          done
-          if [[ "${#matches[@]}" -ne 1 ]]; then
-            echo "Expected one cPanel directory matching the production app, found ${#matches[@]}." >&2
-            exit 1
-          fi
-          target="${matches[0]}/downloads"
-          # Installers first, the manifest last, so the page never links to a
-          # file that is not there yet. "-mkdir" ignores an existing folder.
-          {
-            printf -- '-mkdir %s\n' "$target"
-            printf 'cd %s\n' "$target"
-            for file in downloads/*; do
-              [[ "$(basename "$file")" == manifest.json ]] && continue
-              printf 'put %s\n' "$file"
-            done
-            printf 'put downloads/manifest.json\n'
-          } | "${sftp_command[@]}"
+  # HostGator does not answer some of GitHub's machines, so upload from up to
+  # three different machines, each starting only if the one before could not
+  # connect (the same pattern as deploy-web.yml).
+  upload-1:
+    name: Upload
+    needs: prepare
+    # Explicit: a skipped Android job would otherwise skip every later job.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    uses: ./.github/workflows/upload-downloads.yml
+    secrets: inherit
 
-      - name: Check the published manifest
-        run: |
-          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 \
-            "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" | \
-            python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["build"]==sys.argv[1], m; print(m)' "$GITHUB_RUN_NUMBER"
+  upload-2:
+    name: Upload (machine 2)
+    needs: upload-1
+    if: ${{ !cancelled() && needs.upload-1.outputs.connected == 'false' }}
+    uses: ./.github/workflows/upload-downloads.yml
+    secrets: inherit
+
+  upload-3:
+    name: Upload (machine 3)
+    needs: upload-2
+    if: ${{ !cancelled() && needs.upload-2.outputs.connected == 'false' }}
+    uses: ./.github/workflows/upload-downloads.yml
+    secrets: inherit
+
+  not-published:
+    name: Downloads not updated
+    needs: upload-3
+    if: ${{ !cancelled() && needs.upload-3.outputs.connected == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::HostGator did not answer any of three GitHub machines, so the downloads were not uploaded. Run this workflow again."
+          exit 1

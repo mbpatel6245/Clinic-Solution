@@ -1,0 +1,159 @@
+name: Upload app downloads
+
+# One try at putting the app installers and downloads/manifest.json on
+# HostGator, called by publish-apps.yml. "connected" is false when this
+# machine cannot reach the server; the caller then tries another machine.
+on:
+  workflow_call:
+    outputs:
+      connected:
+        description: Whether this machine could reach the website and its SFTP server
+        value: ${{ jobs.upload.outputs.connected }}
+
+permissions:
+  contents: read
+
+env:
+  CPANEL_HOST: sh016.hostgator.in
+  CPANEL_PORT: 22
+  CPANEL_USER: mobituvx
+  CPANEL_DOMAIN: uvilo.in
+
+jobs:
+  upload:
+    name: Upload to HostGator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      connected: ${{ steps.connection.outputs.connected }}
+    steps:
+      - name: Check that HostGator answers this machine
+        id: connection
+        shell: bash
+        run: |
+          answers() {
+            for _ in 1 2; do
+              timeout 20 bash -c "exec 3<>/dev/tcp/$1/$2" 2> /dev/null && return 0
+              sleep 3
+            done
+            echo "::warning::$1 port $2 did not answer this machine."
+            return 1
+          }
+          if answers "$CPANEL_DOMAIN" 443 && answers "$CPANEL_HOST" "$CPANEL_PORT"; then
+            echo "connected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "connected=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Get the files to publish
+        if: steps.connection.outputs.connected == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: downloads-bundle
+          path: downloads
+
+      - name: Keep downloads this run did not rebuild
+        if: steps.connection.outputs.connected == 'true'
+        # The prepare machine may not have reached the site; merge here too.
+        run: |
+          curl --silent --fail --location "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" \
+            --output "$RUNNER_TEMP/live-manifest.json" || echo '{}' > "$RUNNER_TEMP/live-manifest.json"
+          python3 - "$RUNNER_TEMP/live-manifest.json" downloads/manifest.json <<'PY'
+          import json, sys
+          try:
+              live = json.load(open(sys.argv[1])).get('platforms', {})
+          except ValueError:
+              live = {}
+          new = json.load(open(sys.argv[2]))
+          for name, entry in (live if isinstance(live, dict) else {}).items():
+              if name in ('windows', 'macos', 'linux', 'android', 'ios') and isinstance(entry, dict):
+                  new['platforms'].setdefault(name, entry)
+          json.dump(new, open(sys.argv[2], 'w'), indent=2)
+          print(json.dumps(new, indent=2))
+          PY
+
+      - name: Configure deployment key
+        if: steps.connection.outputs.connected == 'true'
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KEY_PASSPHRASE: ${{ secrets.CPANEL_SSH_KEY_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$SSH_PRIVATE_KEY" || { echo "Missing CPANEL_SSH_PRIVATE_KEY secret"; exit 1; }
+          test -n "$SSH_KEY_PASSPHRASE" || { echo "Missing CPANEL_SSH_KEY_PASSPHRASE secret"; exit 1; }
+          test -n "$SSH_KNOWN_HOSTS" || { echo "Missing CPANEL_SSH_KNOWN_HOSTS secret"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cpanel_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/cpanel_deploy ~/.ssh/known_hosts
+          cat > ~/.ssh/cpanel_askpass <<'ASKPASS'
+          #!/bin/sh
+          printf '%s\n' "$SSH_KEY_PASSPHRASE"
+          ASKPASS
+          chmod 700 ~/.ssh/cpanel_askpass
+          eval "$(ssh-agent -s)"
+          printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          printf 'SSH_AGENT_PID=%s\n' "$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/cpanel_askpass" SSH_ASKPASS_REQUIRE=force setsid ssh-add ~/.ssh/cpanel_deploy < /dev/null
+          rm -f ~/.ssh/cpanel_askpass
+
+      - name: Upload to the website's downloads folder
+        if: steps.connection.outputs.connected == 'true'
+        shell: bash
+        run: |
+          sftp_command=(
+            sftp -b -
+            -P "$CPANEL_PORT"
+            -o IdentityAgent="$SSH_AUTH_SOCK"
+            -o PreferredAuthentications=publickey
+            -o PasswordAuthentication=no
+            -o KbdInteractiveAuthentication=no
+            -o StrictHostKeyChecking=yes
+            "$CPANEL_USER@$CPANEL_HOST"
+          )
+          # Find the document root the same way the web deploy does: the one
+          # folder whose main.dart.js matches the live site.
+          live_main="$RUNNER_TEMP/live-main.js"
+          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
+            "https://$CPANEL_DOMAIN/main.dart.js?run=$GITHUB_RUN_ID" --output "$live_main"
+          live_hash="$(sha256sum "$live_main" | cut -d ' ' -f 1)"
+          candidates=(
+            "/home2/$CPANEL_USER/public_html/clinic"
+            "/home2/$CPANEL_USER/$CPANEL_DOMAIN"
+            "/home2/$CPANEL_USER/public_html/$CPANEL_DOMAIN"
+            "/home2/$CPANEL_USER/clinic"
+          )
+          matches=()
+          for index in "${!candidates[@]}"; do
+            candidate="${candidates[$index]}"
+            candidate_main="$RUNNER_TEMP/candidate-$index.js"
+            if printf 'get %s/main.dart.js %s\n' "$candidate" "$candidate_main" | \
+                "${sftp_command[@]}" > /dev/null 2>&1; then
+              if [[ "$(sha256sum "$candidate_main" | cut -d ' ' -f 1)" == "$live_hash" ]]; then
+                matches+=("$candidate")
+              fi
+            fi
+          done
+          if [[ "${#matches[@]}" -ne 1 ]]; then
+            echo "Expected one cPanel directory matching the production app, found ${#matches[@]}." >&2
+            exit 1
+          fi
+          target="${matches[0]}/downloads"
+          # Installers first, the manifest last, so the page never links to a
+          # file that is not there yet. "-mkdir" ignores an existing folder.
+          {
+            printf -- '-mkdir %s\n' "$target"
+            printf 'cd %s\n' "$target"
+            for file in downloads/*; do
+              [[ "$(basename "$file")" == manifest.json ]] && continue
+              printf 'put %s\n' "$file"
+            done
+            printf 'put downloads/manifest.json\n'
+          } | "${sftp_command[@]}"
+
+      - name: Check the published manifest
+        if: steps.connection.outputs.connected == 'true'
+        run: |
+          curl --fail --location --show-error --silent --retry 3 --retry-delay 5 \
+            "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" | \
+            python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["build"]==sys.argv[1], m; print(m)' "$GITHUB_RUN_NUMBER"
