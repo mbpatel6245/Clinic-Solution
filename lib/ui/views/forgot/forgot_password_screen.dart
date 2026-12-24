@@ -51,9 +51,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       borderRadius: BorderRadius.circular(AppRadius.lg),
       border: Border.all(color: AppColors.line),
     );
-    Widget title(String value) => Text(
-      value,
-      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    Widget title(String value) => AppHeading(
+      level: 2,
+      child: Text(
+        value,
+        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      ),
     );
     return ChangeNotifierProvider.value(
       value: _viewModel,

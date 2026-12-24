@@ -88,7 +88,7 @@ class _FindClinicScreenState extends State<FindClinicScreen> {
                 return Text(publicText(context, 'loadError'));
               }
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: AppSpinner());
               }
               final items = snapshot.data!
                   .where((c) => c.matches(_query))
@@ -163,7 +163,7 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
             ? Center(child: Text(publicText(context, 'loadError')))
             : !snapshot.hasData &&
                   snapshot.connectionState != ConnectionState.active
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: AppSpinner())
             : clinic == null
             ? Center(
                 child: Padding(
@@ -189,9 +189,12 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      clinic.name,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                    AppHeading(
+                      level: 1,
+                      child: Text(
+                        clinic.name,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
                     ),
                     if (clinic.city.isNotEmpty || clinic.address.isNotEmpty)
                       Text(

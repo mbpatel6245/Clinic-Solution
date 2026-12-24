@@ -12,6 +12,8 @@ import 'clinical_artifact_document.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_components.dart';
 import '../../../l10n/app_languages.dart';
+import '../../../ui/widgets/app_design.dart';
+import '../../../l10n/ui_text.dart';
 
 abstract final class ClinicalArtifactPdf {
   static List<(String, String)> sections(
@@ -174,19 +176,22 @@ class _ClinicalArtifactPrintScreenState
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
-              child: DropdownButton<String>(
-                value: _language,
-                items: [
-                  for (final language in AppLanguages.all)
-                    DropdownMenuItem(
-                      value: language.code,
-                      child: Text(language.nativeName),
-                    ),
-                ],
-                onChanged: (value) => setState(() {
-                  _language = value!;
-                  _build();
-                }),
+              child: LabelledField(
+                label: context.tr('a11y', 'language'),
+                child: DropdownButton<String>(
+                  value: _language,
+                  items: [
+                    for (final language in AppLanguages.all)
+                      DropdownMenuItem(
+                        value: language.code,
+                        child: Text(language.nativeName),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _language = value!;
+                    _build();
+                  }),
+                ),
               ),
             ),
             Expanded(
@@ -202,7 +207,7 @@ class _ClinicalArtifactPrintScreenState
                     );
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: AppSpinner());
                   }
                   return PdfPreview(
                     key: ValueKey((_language, snapshot.data)),

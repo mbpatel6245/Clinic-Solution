@@ -262,7 +262,7 @@ class OwnerLoader<T> extends StatelessWidget {
       if (loading) {
         return const Padding(
           padding: EdgeInsets.all(AppSpacing.lg),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: AppSpinner()),
         );
       }
       if (snap.hasError) {

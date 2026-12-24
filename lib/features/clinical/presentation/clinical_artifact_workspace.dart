@@ -211,7 +211,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                       ClinicalPatientBanner(patient: _patient!),
                       const SizedBox(height: 20),
                       const SizedBox(height: 20),
-                      if (_busy) const LinearProgressIndicator(),
+                      if (_busy) const AppLoadingBar(),
                       if (_error) Text(c('remoteError')),
                       StreamBuilder<List<ClinicalArtifact>>(
                         key: ValueKey((_clinic, _uid, _patient!.id)),
@@ -224,9 +224,7 @@ class _ClinicalArtifactWorkspaceState extends State<ClinicalArtifactWorkspace> {
                             );
                           }
                           if (!snapshot.hasData) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
+                            return const Center(child: AppSpinner());
                           }
                           final items =
                               snapshot.data!

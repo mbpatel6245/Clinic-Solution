@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../support/accessibility.dart';
+
 class _User extends Fake implements User {
   _User(this.log);
   final List<String> log;
@@ -64,6 +66,7 @@ void main() {
     final auth = _Auth();
     await tester.pumpWidget(_app(auth));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(find.text('Not verified yet'), findsOneWidget);
 
     await tester.enterText(_field('New password'), 'short');
@@ -92,6 +95,7 @@ void main() {
     final auth = _Auth(), calls = <String>[];
     await tester.pumpWidget(_app(auth, calls: calls));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     await tester.ensureVisible(find.text('Sign out on all devices'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out on all devices'));
@@ -116,6 +120,7 @@ void main() {
     final auth = _Auth(), calls = <String>[];
     await tester.pumpWidget(_app(auth, calls: calls));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     final button = find.widgetWithText(OutlinedButton, 'Delete my account');
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();

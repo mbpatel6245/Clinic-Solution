@@ -231,7 +231,7 @@ class _PatientWorkspaceViewState extends State<PatientWorkspaceView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.historyLoading)
-            const LinearProgressIndicator()
+            const AppLoadingBar()
           else if (widget.historyError)
             AppSection(child: Text(l.text('loadError')))
           else if (analytics) ...[
@@ -472,14 +472,17 @@ class _PatientHeader extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    patient.fullName,
-                    style: TextStyle(
-                      color: AppColors.ink,
-                      fontSize: compact
-                          ? AppFontSize.pageCompact
-                          : AppFontSize.page,
-                      fontWeight: FontWeight.w600,
+                  AppHeading(
+                    level: 1,
+                    child: Text(
+                      patient.fullName,
+                      style: TextStyle(
+                        color: AppColors.ink,
+                        fontSize: compact
+                            ? AppFontSize.pageCompact
+                            : AppFontSize.page,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   AppStatusPill(

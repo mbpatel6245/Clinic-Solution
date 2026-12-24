@@ -10,7 +10,13 @@ abstract final class AppColors {
   static const canvas = Color(0xFFF4FBFB);
   static const surface = Colors.white;
   static const line = Color(0xFFB9DDE0);
-  static const soft = Color(0xFFE5F3F4);
+
+  /// Light enough that [primary] text on it keeps 4.5:1 contrast.
+  static const soft = Color(0xFFE9F6F7);
+
+  /// Outline of a control people type in or choose from. At least 3:1 on
+  /// white and canvas; [line] is only for panels and dividers.
+  static const control = Color(0xFF6B8F94);
   static const softLine = Color(0xFFCCE5E7);
   static const navigation = Color(0xFFEAF7F8);
   static const info = Color(0xFF4E6786);
@@ -25,6 +31,9 @@ abstract final class AppColors {
   static const allergySoft = Color(0xFFFAEEE8);
   static const allergyLine = Color(0xFFEEDDD5);
   static const inverse = Colors.white;
+
+  /// Tint behind a row or icon that has keyboard focus.
+  static const focus = Color(0x40007C83);
 
   /// A switch that can't be changed: quieter than a live one, still visible.
   static const switchLocked = Color(0xFF7F9A9E);
@@ -200,6 +209,15 @@ abstract final class AppTheme {
     );
   }
 
+  /// A ring around the button that has keyboard focus.
+  static ButtonStyle _focusRing(ButtonStyle style) => style.copyWith(
+    side: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? const BorderSide(color: AppColors.ink, width: 2)
+          : style.side?.resolve(states),
+    ),
+  );
+
   /// Material draws an "off" switch in the outline colour, and ours is the pale
   /// panel line, so the switch disappeared on white. Off is a dark outlined
   /// track, on is solid teal, and a locked switch still shows which one it is.
@@ -244,9 +262,11 @@ abstract final class AppTheme {
         );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      borderSide: const BorderSide(color: AppColors.line),
+      borderSide: const BorderSide(color: AppColors.control),
     );
     return ThemeData(
+      // Rows, links and icon buttons reached with the keyboard.
+      focusColor: AppColors.focus,
       colorScheme: scheme,
       useMaterial3: true,
       fontFamily: 'Inter',
@@ -293,25 +313,29 @@ abstract final class AppTheme {
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.inverse,
-          minimumSize: const Size(44, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+        style: _focusRing(
+          FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.inverse,
+            minimumSize: const Size(44, 42),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.ink,
-          backgroundColor: AppColors.surface,
-          side: const BorderSide(color: AppColors.line),
-          minimumSize: const Size(44, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+        style: _focusRing(
+          OutlinedButton.styleFrom(
+            foregroundColor: AppColors.ink,
+            backgroundColor: AppColors.surface,
+            side: const BorderSide(color: AppColors.line),
+            minimumSize: const Size(44, 42),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
           ),
         ),
       ),
@@ -339,20 +363,24 @@ abstract final class AppTheme {
         indicatorColor: AppColors.primary,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          minimumSize: const Size(48, 42),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+        style: _focusRing(
+          ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size(48, 42),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          minimumSize: const Size(48, 42),
+        style: _focusRing(
+          TextButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            minimumSize: const Size(48, 42),
+          ),
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(

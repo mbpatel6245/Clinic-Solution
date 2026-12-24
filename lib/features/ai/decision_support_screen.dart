@@ -411,9 +411,12 @@ class _DecisionSupportScreenState extends State<DecisionSupportScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           alignment: WrapAlignment.spaceBetween,
           children: [
-            Text(
-              _t('draftTitle'),
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            AppHeading(
+              level: 2,
+              child: Text(
+                _t('draftTitle'),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
             if (_ran)
               Text(
@@ -423,7 +426,7 @@ class _DecisionSupportScreenState extends State<DecisionSupportScreen> {
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const AppLoadingBar(),
         if (!_ran && !_busy)
           ClinicalCard(
             title: _t('startTitle'),
@@ -533,62 +536,59 @@ class _DecisionSupportScreenState extends State<DecisionSupportScreen> {
       _Decision.dismissed => _t('statusDismissed'),
       _Decision.pending => _t('statusPending'),
     };
-    return Opacity(
-      opacity: item.decision == _Decision.dismissed ? 0.6 : 1,
-      child: ClinicalCard(
-        key: ValueKey('ai-support-item-$index'),
-        title: item.title,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              item.sources.map(_source).join('\n'),
-              style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (item.editing)
-              TextField(
-                controller: item.detail,
-                minLines: 2,
-                maxLines: 5,
-                decoration: InputDecoration(labelText: _t('editWording')),
-              )
-            else
-              Text(item.detail.text),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton(
-                  key: ValueKey('ai-support-accept-$index'),
-                  onPressed: () => _decide(item, _Decision.accepted),
-                  child: Text(
-                    item.decision == _Decision.accepted
-                        ? '${_t('accepted')} ✓'
-                        : _t('accept'),
-                  ),
+    return ClinicalCard(
+      key: ValueKey('ai-support-item-$index'),
+      title: item.title,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            item.sources.map(_source).join('\n'),
+            style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (item.editing)
+            TextField(
+              controller: item.detail,
+              minLines: 2,
+              maxLines: 5,
+              decoration: InputDecoration(labelText: _t('editWording')),
+            )
+          else
+            Text(item.detail.text),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton(
+                key: ValueKey('ai-support-accept-$index'),
+                onPressed: () => _decide(item, _Decision.accepted),
+                child: Text(
+                  item.decision == _Decision.accepted
+                      ? '${_t('accepted')} ✓'
+                      : _t('accept'),
                 ),
-                OutlinedButton(
-                  onPressed: () => item.editing
-                      ? _decide(item, item.decision)
-                      : setState(() => item.editing = true),
-                  child: Text(item.editing ? _t('done') : _t('edit')),
-                ),
-                OutlinedButton(
-                  key: ValueKey('ai-support-dismiss-$index'),
-                  onPressed: () => _decide(item, _Decision.dismissed),
-                  child: Text(_t('dismiss')),
-                ),
-                Text(
-                  status,
-                  style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+              OutlinedButton(
+                onPressed: () => item.editing
+                    ? _decide(item, item.decision)
+                    : setState(() => item.editing = true),
+                child: Text(item.editing ? _t('done') : _t('edit')),
+              ),
+              OutlinedButton(
+                key: ValueKey('ai-support-dismiss-$index'),
+                onPressed: () => _decide(item, _Decision.dismissed),
+                child: Text(_t('dismiss')),
+              ),
+              Text(
+                status,
+                style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

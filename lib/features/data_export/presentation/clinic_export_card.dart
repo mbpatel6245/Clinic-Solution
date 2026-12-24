@@ -111,7 +111,7 @@ class _ClinicExportCardState extends State<ClinicExportCard> {
           ),
           if (_busy) ...[
             const SizedBox(height: AppSpacing.md),
-            const LinearProgressIndicator(),
+            const AppLoadingBar(),
             const SizedBox(height: AppSpacing.xs),
             Text(
               _progress == null

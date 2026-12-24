@@ -201,7 +201,7 @@ class TeamRolesScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (loading)
-                                const Center(child: CircularProgressIndicator())
+                                const Center(child: AppSpinner())
                               else if (members.isEmpty)
                                 AppSection(
                                   child: Center(

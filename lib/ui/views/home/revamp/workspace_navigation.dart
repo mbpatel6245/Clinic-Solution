@@ -258,7 +258,7 @@ class _WorkspaceSidebarState extends State<WorkspaceSidebar> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: l.text('findTool'),
+                  labelText: l.text('findTool'),
                   prefixIcon: const Icon(Icons.search, size: 20),
                 ),
                 onChanged: (v) =>

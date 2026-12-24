@@ -7,6 +7,7 @@ import '../../../ui/widgets/review_flow.dart';
 import '../data/patient_portal_repository.dart';
 import 'patient_portal_sections.dart';
 import 'portal_chat.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Figma review flows for patient requests:
 /// 58 staff reschedule review, 62 clinician correction review (and the
@@ -203,15 +204,18 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
         : _r.patientName;
     final noteField = ReviewField(
       label: t('messageToPatient'),
-      child: TextField(
-        key: const ValueKey('review-note'),
-        controller: _note,
-        maxLength: 500,
-        minLines: 2,
-        maxLines: 4,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: t(reschedule ? 'offerNoteHint' : 'noteHint'),
+      child: LabelledField(
+        label: t('messageToPatient'),
+        child: TextField(
+          key: const ValueKey('review-note'),
+          controller: _note,
+          maxLength: 500,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: t(reschedule ? 'offerNoteHint' : 'noteHint'),
+          ),
         ),
       ),
     );
@@ -294,15 +298,20 @@ class _StaffRequestReviewPageState extends State<StaffRequestReviewPage> {
       if (_billing && _r.field != 'question')
         ReviewField(
           label: t('approvedAmount'),
-          child: TextField(
-            key: const ValueKey('review-amount'),
-            controller: _amount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: t(
-                'approvedAmountHint',
-              ).replaceAll('{amount}', _money(context, _r.invoicePaid)),
+          child: LabelledField(
+            label: t('approvedAmount'),
+            child: TextField(
+              key: const ValueKey('review-amount'),
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: t(
+                  'approvedAmountHint',
+                ).replaceAll('{amount}', _money(context, _r.invoicePaid)),
+              ),
             ),
           ),
         ),

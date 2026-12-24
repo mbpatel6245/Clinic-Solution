@@ -50,6 +50,7 @@ import 'revamp/patient_workspace.dart';
 import '../../../data/datasources/patient_intake.dart';
 import '../../../l10n/app_languages.dart';
 import '../../../l10n/ui_text.dart';
+import '../../widgets/app_design.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -122,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Scaffold(body: SizedBox.shrink());
     }
     if (session.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: AppSpinner()));
     }
     final workspaceScope =
         '${ClinicAuth.instance.currentUser?.uid}:${session.activeClinicId}';
@@ -748,6 +749,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: SvgPicture.asset(
                     'assets/figma/phase2/n4_18003_$icon.svg',
                     colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                    excludeFromSemantics: true,
                   ),
                 );
         },

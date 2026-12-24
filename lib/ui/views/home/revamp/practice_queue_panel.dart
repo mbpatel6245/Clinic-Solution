@@ -5,6 +5,7 @@ import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../services/firestore_services.dart';
+import '../../../widgets/app_design.dart';
 
 class PracticeQueuePanel extends StatefulWidget {
   const PracticeQueuePanel({super.key, required this.onQueue, this.onBook});
@@ -73,7 +74,7 @@ class _PracticeQueuePanelState extends State<PracticeQueuePanel> {
                 child: Text(l.text('loadError')),
               )
             else if (!snapshot.hasData)
-              const LinearProgressIndicator()
+              const AppLoadingBar()
             else
               Expanded(
                 child: items.isEmpty

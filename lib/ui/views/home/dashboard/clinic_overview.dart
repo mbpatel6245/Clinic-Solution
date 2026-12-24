@@ -102,9 +102,12 @@ class _ClinicOverviewState extends State<ClinicOverview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            strings.clinicOverview,
-            style: Theme.of(context).textTheme.headlineSmall,
+          AppHeading(
+            level: 1,
+            child: Text(
+              strings.clinicOverview,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -199,9 +202,12 @@ class FinanceLedgerScreen extends StatelessWidget {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    strings.incomeAndExpense,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  AppHeading(
+                    level: 2,
+                    child: Text(
+                      strings.incomeAndExpense,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   ),
                   FilledButton.icon(
                     onPressed: () => _showFinanceDialog(context),

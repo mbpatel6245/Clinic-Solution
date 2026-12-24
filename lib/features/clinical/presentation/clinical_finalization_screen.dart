@@ -6,6 +6,7 @@ import '../../../data/datasources/clinical_models.dart';
 import 'clinical_components.dart';
 import 'prescription_review.dart';
 import '../../../shared/presentation/guarded_dialog_content.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Every visible signed/released state comes from a fresh server read. Network
 /// errors preserve the same operation ID; finalization never replays on resume.
@@ -118,7 +119,7 @@ class _ClinicalFinalizationScreenState
               builder: (context, snapshot) {
                 if (snapshot.hasError) return Text(l('remoteError'));
                 if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(child: AppSpinner());
                 }
                 return ListView(
                   children: [
@@ -246,7 +247,7 @@ class _ClinicalFinalizationScreenState
           busy: _busy || _error,
           notice: Column(
             children: [
-              if (_busy) const LinearProgressIndicator(),
+              if (_busy) const AppLoadingBar(),
               if (_error) Text(l('remoteError')),
               if (_error)
                 TextButton(
@@ -285,6 +286,7 @@ class _ClinicalFinalizationScreenState
                           'assets/figma/phase3/4_18896_imgPrinter.svg',
                           width: 16,
                           height: 16,
+                          excludeFromSemantics: true,
                         ),
                         label: Text(l('print')),
                       ),

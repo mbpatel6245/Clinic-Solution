@@ -16,6 +16,7 @@ import 'clinical_artifact_review.dart';
 import 'lab_ai_import.dart';
 import '../../ai/ai_access.dart';
 import '../../ai/ai_lab_scan_screen.dart';
+import '../../../ui/widgets/app_design.dart';
 
 class ClinicalArtifactEditor extends StatefulWidget {
   const ClinicalArtifactEditor({
@@ -792,7 +793,7 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                 icon: _busy
                     ? const SizedBox.square(
                         dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AppSpinner(strokeWidth: 2),
                       )
                     : const Icon(Icons.fact_check_outlined),
                 label: Text(l('saveReview')),

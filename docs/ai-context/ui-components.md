@@ -16,6 +16,10 @@
 | `AppMetricCard`, `AppMetricGrid` | KPI tiles, two per row on phones |
 | `ResponsiveGrid` | Equal cards that wrap by width |
 | `WorkspaceTabs` | Scrollable tabs inside a page |
+| `AppHeading` | Marks a title as a heading for screen readers (1 page, 2 section) |
+| `LabelledField` | Names an input or switch whose label is separate text |
+| `AppPickerField` | A field that opens a date, time or patient picker |
+| `AppSpinner`, `AppLoadingBar` | Loading indicators that are announced |
 
 Usual page: `AppPage` > `Column` > `AppPageHeading`, then `AppSection`s.
 

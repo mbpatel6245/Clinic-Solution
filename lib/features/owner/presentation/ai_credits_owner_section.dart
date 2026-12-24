@@ -204,7 +204,7 @@ class _OwnerAiCreditsSectionState extends State<OwnerAiCreditsSection> {
           : s == null
           ? const Padding(
               padding: EdgeInsets.all(AppSpacing.lg),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AppSpinner()),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

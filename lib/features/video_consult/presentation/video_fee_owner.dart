@@ -253,10 +253,15 @@ class _AccountDialogState extends State<_AccountDialog> {
           children: [
             Text(t('payoutAccountHint')),
             const SizedBox(height: AppSpacing.md),
-            TextField(
-              key: const ValueKey('owner-route-account'),
-              controller: _controller,
-              decoration: const InputDecoration(hintText: 'acc_XXXXXXXXXXXXXX'),
+            LabelledField(
+              label: widget.title,
+              child: TextField(
+                key: const ValueKey('owner-route-account'),
+                controller: _controller,
+                decoration: const InputDecoration(
+                  hintText: 'acc_XXXXXXXXXXXXXX',
+                ),
+              ),
             ),
           ],
         ),

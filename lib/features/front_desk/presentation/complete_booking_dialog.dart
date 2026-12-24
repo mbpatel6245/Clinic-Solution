@@ -9,6 +9,7 @@ import '../../../l10n/ui_text.dart';
 import '../../appointments/presentation/operational_schedule.dart';
 import '../../appointments/data/operational_repository.dart';
 import '../../patients/presentation/patient_picker.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Whether a booking still needs a registered patient or a doctor before the
 /// patient can be checked in. Online requests arrive like this.
@@ -188,7 +189,7 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
                     if (doctors.hasError)
                       Text(_t('completeFailed'))
                     else if (!doctors.hasData)
-                      const LinearProgressIndicator()
+                      const AppLoadingBar()
                     else
                       DropdownButtonFormField<String>(
                         key: ValueKey(('complete-doctor', doctor)),
@@ -208,8 +209,12 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
                             : (v) => setState(() => _doctor = v),
                       ),
                     const SizedBox(height: AppSpacing.md),
-                    InkWell(
+                    AppPickerField(
                       key: const ValueKey('complete-time'),
+                      label: _t('completeTime'),
+                      icon: Icons.schedule,
+                      value:
+                          '${DateFormat.yMMMEd(Localizations.localeOf(context).toString()).format(_booked)}, ${_time.format(context)}',
                       onTap: _busy
                           ? null
                           : () async {
@@ -221,15 +226,6 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
                                 setState(() => _time = time);
                               }
                             },
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: _t('completeTime'),
-                          suffixIcon: const Icon(Icons.schedule),
-                        ),
-                        child: Text(
-                          '${DateFormat.yMMMEd(Localizations.localeOf(context).toString()).format(_booked)}, ${_time.format(context)}',
-                        ),
-                      ),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: AppSpacing.sm),
@@ -247,7 +243,9 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
             actions: [
               TextButton(
                 onPressed: _busy ? null : () => Navigator.pop(context, false),
-                child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+                child: Text(
+                  MaterialLocalizations.of(context).cancelButtonLabel,
+                ),
               ),
               FilledButton(
                 key: const ValueKey('complete-save'),

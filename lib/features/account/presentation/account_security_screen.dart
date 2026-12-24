@@ -241,9 +241,14 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                title,
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              AppHeading(
+                level: 2,
+                child: Text(
+                  title,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               ...children,

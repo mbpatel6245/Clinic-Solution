@@ -112,7 +112,7 @@ class _OwnerPlansPageState extends State<OwnerPlansPage> {
           stream: _billing,
           builder: (context, snap) {
             if (snap.hasError) return Text(t('err_generic'));
-            if (!snap.hasData) return const LinearProgressIndicator();
+            if (!snap.hasData) return const AppLoadingBar();
             final enforced = snap.data!['enforce_plans'] == true;
             final plans = ownerPlans(snap.data);
             return Column(

@@ -58,7 +58,10 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
     Widget svg(String name, double size) => SizedBox(
       width: size,
       height: size,
-      child: SvgPicture.asset('assets/figma/phase2/n4_18003_$name.svg'),
+      child: SvgPicture.asset(
+        'assets/figma/phase2/n4_18003_$name.svg',
+        excludeFromSemantics: true,
+      ),
     );
     final compact = AdaptiveTheme.isCompact(context);
     Widget summary(String title, String value, {Widget? icon}) => Card(
@@ -182,11 +185,14 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    l('directory'),
-                    style: const TextStyle(
-                      fontSize: AppFontSize.title,
-                      fontWeight: FontWeight.w600,
+                  AppHeading(
+                    level: 2,
+                    child: Text(
+                      l('directory'),
+                      style: const TextStyle(
+                        fontSize: AppFontSize.title,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -196,7 +202,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                         padding: const EdgeInsets.all(14),
                         child: svg('imgSearch1', 16),
                       ),
-                      hintText: l('search'),
+                      labelText: l('search'),
                     ),
                     onChanged: (v) => setState(() {
                       _search = v;
@@ -212,7 +218,7 @@ class _PatientDirectoryViewState extends State<PatientDirectoryView> {
                         child: Text(l('retry')),
                       ),
                   ] else if (widget.loading)
-                    const LinearProgressIndicator()
+                    const AppLoadingBar()
                   else if (page.items.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(24),

@@ -8,6 +8,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../revamp/prescription_preview.dart';
+import '../../../widgets/app_design.dart';
 
 class TabPrescriptionList extends StatefulWidget {
   const TabPrescriptionList({
@@ -41,16 +42,19 @@ class _TabPrescriptionListState extends State<TabPrescriptionList> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              strings.prescriptionList,
-              style: Theme.of(context).textTheme.headlineSmall,
+            AppHeading(
+              level: 1,
+              child: Text(
+                strings.prescriptionList,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _search,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: strings.searchPatient,
+                labelText: strings.searchPatient,
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
@@ -76,7 +80,7 @@ class _TabPrescriptionListState extends State<TabPrescriptionList> {
                     );
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: AppSpinner());
                   }
                   final query = _search.text.toLowerCase().trim();
                   final records = snapshot.data!.where((record) {
@@ -332,9 +336,12 @@ class _PrescriptionDetails extends StatelessWidget {
               _detail(strings.investigation, record.investigation),
               _detail(strings.advice, record.advice),
               const Divider(height: 28),
-              Text(
-                strings.medicines,
-                style: Theme.of(context).textTheme.titleMedium,
+              AppHeading(
+                level: 2,
+                child: Text(
+                  strings.medicines,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
               const SizedBox(height: 8),
               if (record.medicines.isEmpty)

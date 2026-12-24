@@ -33,10 +33,7 @@ class _TreatmentPlanCardState extends State<TreatmentPlanCard> {
               Text(plan.patientName),
               Chip(label: Text(l.text(plan.status.name))),
               if (_busy)
-                const SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator(),
-                )
+                const SizedBox.square(dimension: 22, child: AppSpinner())
               else
                 PopupMenuButton<TreatmentPlanStatus>(
                   onSelected: _changeStatus,
@@ -182,7 +179,7 @@ class _TreatmentPlanCardState extends State<TreatmentPlanCard> {
             stream: stream,
             builder: (context, snapshot) {
               if (snapshot.hasError) return Text(l.text('loadError'));
-              if (!snapshot.hasData) return const LinearProgressIndicator();
+              if (!snapshot.hasData) return const AppLoadingBar();
               if (snapshot.data!.isEmpty) return Text(l.text('noSittingLogs'));
               return SingleChildScrollView(
                 child: Column(

@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/design/app_typography.dart';
 import '../../core/design/clinic_brand.dart';
 import '../../core/design/uvilo_theme.dart';
+import '../../ui/widgets/app_design.dart';
 
 final class WorkspaceDestination {
   const WorkspaceDestination({
@@ -338,12 +339,15 @@ class AdaptiveWorkspace extends StatelessWidget {
                               ),
                             if (compact) const SizedBox(width: 4),
                             Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              child: AppHeading(
+                                level: 1,
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
                               ),
                             ),
                             if (!compact) ...actions,

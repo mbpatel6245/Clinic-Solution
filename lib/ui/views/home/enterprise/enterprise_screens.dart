@@ -1149,7 +1149,10 @@ class _GlobalNotificationSettingsCard extends StatelessWidget {
   }) => ExpansionTile(
     tilePadding: EdgeInsets.zero,
     initiallyExpanded: true,
-    title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    title: AppHeading(
+      level: 2,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
     children: children
         .map(
           (child) => Padding(
@@ -1213,7 +1216,7 @@ class _PlatformDataScreenState extends State<PlatformDataScreen> {
                 ? _PlatformDataExplorer(clinics: snapshot.data!)
                 : snapshot.hasError
                 ? Text(ownerError(context, snapshot.error!))
-                : const Center(child: CircularProgressIndicator()),
+                : const Center(child: AppSpinner()),
           ),
       ],
     ),
@@ -1351,7 +1354,7 @@ class PatientPortalScreen extends StatelessWidget {
                     child: snapshot.hasError
                         ? Text(context.tr('portal', 'loadError'))
                         : !snapshot.hasData
-                        ? const LinearProgressIndicator()
+                        ? const AppLoadingBar()
                         : visits.isEmpty
                         ? Text(context.tr('admin', 'noClinicVisitsYet'))
                         : Column(
@@ -1585,12 +1588,15 @@ class _PortalHeader extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    name.isEmpty ? context.tr('admin', 'myCare') : name,
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: AppFontSize.headline,
-                      fontWeight: FontWeight.w600,
+                  AppHeading(
+                    level: 1,
+                    child: Text(
+                      name.isEmpty ? context.tr('admin', 'myCare') : name,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: AppFontSize.headline,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   AppStatusPill(
@@ -1695,7 +1701,7 @@ class _PlatformDataExplorerState extends State<_PlatformDataExplorer> {
               if (!snapshot.hasData) {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpacing.lg),
-                  child: CircularProgressIndicator(),
+                  child: AppSpinner(),
                 );
               }
               final query = _query.trim().toLowerCase();
@@ -1928,7 +1934,7 @@ class ReceptionScreen extends StatelessWidget {
           return Center(
             child: clinic.hasError
                 ? Text(RevampLabels.of(context).text('loadError'))
-                : const CircularProgressIndicator(),
+                : const AppSpinner(),
           );
         }
         if (clinic.data!.id != session.activeClinicId) {
@@ -2371,7 +2377,7 @@ class VaccinationScreen extends StatelessWidget {
         );
       }
       if (!snapshot.hasData) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: AppSpinner());
       }
       final records = snapshot.data!
           .where((record) => patient == null || record.patientId == patient!.id)
@@ -2900,14 +2906,17 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
                       : 'Columns: $columns',
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _csv,
-                  minLines: 8,
-                  maxLines: 16,
-                  decoration: InputDecoration(
-                    hintText: generic
-                        ? 'Paste ${_module.displayName} JSON here…'
-                        : 'Paste ${_module.displayName} CSV here…',
+                LabelledField(
+                  label: _module.displayName,
+                  child: TextField(
+                    controller: _csv,
+                    minLines: 8,
+                    maxLines: 16,
+                    decoration: InputDecoration(
+                      hintText: generic
+                          ? 'Paste ${_module.displayName} JSON here…'
+                          : 'Paste ${_module.displayName} CSV here…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

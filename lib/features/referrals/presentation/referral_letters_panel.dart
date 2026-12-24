@@ -171,7 +171,7 @@ class ReferralLettersView extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           if (loading)
-            const LinearProgressIndicator()
+            const AppLoadingBar()
           else if (hasError)
             AppSection(child: Text(t('loadError')))
           else if (letters.isEmpty)

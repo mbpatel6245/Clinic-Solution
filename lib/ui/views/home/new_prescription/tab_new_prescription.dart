@@ -425,7 +425,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                 .streamPrescriptionTemplates(),
             builder: (context, snapshot) {
               if (snapshot.hasError) return Text(l.text('loadError'));
-              if (!snapshot.hasData) return const LinearProgressIndicator();
+              if (!snapshot.hasData) return const AppLoadingBar();
               if (snapshot.data!.isEmpty) return Text(l.text('noTemplates'));
               return SingleChildScrollView(
                 child: Column(
@@ -716,7 +716,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       );
     }
     if (_clinicalLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AppSpinner());
     }
     if (_clinicalLoadError) {
       return Center(
@@ -799,7 +799,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                               );
                             }
                             if (!snapshot.hasData) {
-                              return const LinearProgressIndicator();
+                              return const AppLoadingBar();
                             }
                             if (snapshot.data!.isEmpty) {
                               return const SizedBox.shrink();
@@ -1433,17 +1433,18 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
     required VoidCallback onTap,
     VoidCallback? onClear,
   }) {
-    return InkWell(
+    return AppPickerField(
+      label: label,
+      value: value.isEmpty ? '—' : value,
       onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: onClear == null
-              ? const Icon(Icons.calendar_today_outlined)
-              : IconButton(onPressed: onClear, icon: const Icon(Icons.clear)),
-        ),
-        child: Text(value.isEmpty ? '—' : value),
-      ),
+      icon: Icons.calendar_today_outlined,
+      suffix: onClear == null
+          ? null
+          : IconButton(
+              tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+              onPressed: onClear,
+              icon: const Icon(Icons.clear),
+            ),
     );
   }
 }

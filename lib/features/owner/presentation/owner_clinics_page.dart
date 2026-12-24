@@ -494,13 +494,16 @@ class _ClinicDetailState extends State<_ClinicDetail> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
-                    key: const Key('owner-note'),
-                    controller: _note,
-                    maxLines: 5,
-                    minLines: 3,
-                    maxLength: 4000,
-                    decoration: InputDecoration(hintText: t('noteHint')),
+                  LabelledField(
+                    label: t('privateNote'),
+                    child: TextField(
+                      key: const Key('owner-note'),
+                      controller: _note,
+                      maxLines: 5,
+                      minLines: 3,
+                      maxLength: 4000,
+                      decoration: InputDecoration(hintText: t('noteHint')),
+                    ),
                   ),
                   OutlinedButton(
                     key: const Key('owner-note-save'),
@@ -598,9 +601,12 @@ class _ClinicDetailState extends State<_ClinicDetail> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${plan['name'] ?? ''}'.isEmpty ? t('noPlan') : '${plan['name']}',
-            style: Theme.of(context).textTheme.titleLarge,
+          AppHeading(
+            level: 2,
+            child: Text(
+              '${plan['name'] ?? ''}'.isEmpty ? t('noPlan') : '${plan['name']}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
           if (sub != null)
             Text(

@@ -167,7 +167,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
               ),
               const SizedBox(height: 16),
               if (widget.loading)
-                const LinearProgressIndicator()
+                const AppLoadingBar()
               else if (widget.hasError)
                 Text(l.text('loadError'))
               else if (rows.isEmpty)
@@ -232,7 +232,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                       : selected.practitionerName,
                 ),
                 if (_busy)
-                  const LinearProgressIndicator()
+                  const AppLoadingBar()
                 else
                   Wrap(
                     spacing: 8,
@@ -320,7 +320,7 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
-                decoration: InputDecoration(hintText: d('search')),
+                decoration: InputDecoration(labelText: d('search')),
                 onChanged: _busy
                     ? null
                     : (v) => setState(() {

@@ -70,7 +70,7 @@ class RestrictedWorkspaceScreen extends StatelessWidget {
                   children: [
                     Text(t('${key}Body')),
                     const SizedBox(height: AppSpacing.sm),
-                    const SelectableText(ClinicBrand.supportEmail),
+                    const SelectionArea(child: Text(ClinicBrand.supportEmail)),
                     const SizedBox(height: AppSpacing.lg),
                     Wrap(
                       spacing: AppSpacing.sm,
@@ -131,9 +131,12 @@ class RestrictedWorkspaceScreen extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              t(wrongClinic ? 'wrongClinicLead' : 'noAccessLead'),
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            AppHeading(
+              level: 1,
+              child: Text(
+                t(wrongClinic ? 'wrongClinicLead' : 'noAccessLead'),
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
             Text(
               t(wrongClinic ? 'wrongClinicBody' : 'noAccessBody'),

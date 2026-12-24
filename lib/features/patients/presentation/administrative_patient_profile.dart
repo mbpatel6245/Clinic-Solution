@@ -51,7 +51,7 @@ class _AdministrativePatientProfileState
           return AppPage(child: Text(PatientLabels.of(context)('loadError')));
         }
         if (profile.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AppSpinner());
         }
         if (profile.data == null) {
           return AppPage(child: Text(PatientLabels.of(context)('noMatch')));

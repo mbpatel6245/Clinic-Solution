@@ -44,7 +44,7 @@ class _NotificationTemplatesScreenState
             );
           }
           if (!catalog.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AppSpinner());
           }
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _templates,
@@ -57,7 +57,7 @@ class _NotificationTemplatesScreenState
                 );
               }
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: AppSpinner());
               }
               final saved = {
                 for (final doc in snapshot.data!.docs) doc.id: doc.data(),
@@ -348,7 +348,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                     templatePreview(_subject.text),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                SelectableText(templatePreview(_body.text)),
+                SelectionArea(child: Text(templatePreview(_body.text))),
                 const SizedBox(height: 20),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,

@@ -268,11 +268,14 @@ class _LocationTile extends StatelessWidget {
                   spacing: AppSpacing.sm,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: muted ? AppColors.inkMuted : null,
+                    AppHeading(
+                      level: 2,
+                      child: Text(
+                        name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: muted ? AppColors.inkMuted : null,
+                        ),
                       ),
                     ),
                     Text(

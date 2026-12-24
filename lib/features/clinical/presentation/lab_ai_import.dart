@@ -8,6 +8,7 @@ import '../../../l10n/ui_text.dart';
 import '../../../services/clinical_ai_service.dart';
 import '../../../services/session_controller.dart';
 import '../../ai/ai_access.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Turns pasted report text into a server-verified draft.
 typedef LabDraftPreparer = Future<Map<String, dynamic>> Function(String text);
@@ -145,14 +146,17 @@ class _LabAiDialogState extends State<_LabAiDialog> {
             if (rows == null || rows.isEmpty) ...[
               Text(_t('intro')),
               const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: _text,
-                minLines: 6,
-                maxLines: 12,
-                maxLength: 20000,
-                decoration: InputDecoration(
-                  hintText: _t('pasteHint'),
-                  border: const OutlineInputBorder(),
+              LabelledField(
+                label: _t('title'),
+                child: TextField(
+                  controller: _text,
+                  minLines: 6,
+                  maxLines: 12,
+                  maxLength: 20000,
+                  decoration: InputDecoration(
+                    hintText: _t('pasteHint'),
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
               ),
             ] else ...[
@@ -175,7 +179,7 @@ class _LabAiDialogState extends State<_LabAiDialog> {
             if (_busy)
               const Padding(
                 padding: EdgeInsets.only(top: AppSpacing.sm),
-                child: LinearProgressIndicator(),
+                child: AppLoadingBar(),
               ),
             if (_message.isNotEmpty)
               Padding(

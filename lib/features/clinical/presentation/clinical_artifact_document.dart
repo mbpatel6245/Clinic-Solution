@@ -22,6 +22,7 @@ class ClinicalArtifactIcon extends StatelessWidget {
     height: name == '4_19096_imgDownload.svg' || name == '4_19096_imgShare2.svg'
         ? 16
         : 18,
+    excludeFromSemantics: true,
   );
 }
 

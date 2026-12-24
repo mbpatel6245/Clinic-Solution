@@ -10,6 +10,7 @@ import 'clinical_artifact_document.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_artifact_pdf.dart';
 import 'clinical_components.dart';
+import '../../../ui/widgets/app_design.dart';
 
 class PatientClinicalCopies extends StatefulWidget {
   const PatientClinicalCopies({super.key, required this.userId});
@@ -32,7 +33,7 @@ class _PatientClinicalCopiesState extends State<PatientClinicalCopies> {
         child: snapshot.hasError
             ? Text(c('remoteError'))
             : !snapshot.hasData
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: AppSpinner())
             : snapshot.data!.isEmpty
             ? Text(l('empty'))
             : Column(
@@ -102,7 +103,7 @@ class _PatientCopyViewState extends State<_PatientCopyView> {
           body: copy == null
               ? Center(
                   child: snapshot.connectionState == ConnectionState.waiting
-                      ? const CircularProgressIndicator()
+                      ? const AppSpinner()
                       : Text(c('remoteError')),
                 )
               : ReviewFlowPage(

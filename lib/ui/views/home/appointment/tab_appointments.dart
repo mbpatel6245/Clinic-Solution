@@ -141,9 +141,12 @@ class _TabAppointmentsState extends State<TabAppointments> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  strings.appointments,
-                  style: Theme.of(context).textTheme.headlineSmall,
+                AppHeading(
+                  level: 1,
+                  child: Text(
+                    strings.appointments,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                 ),
                 FilledButton.icon(
                   onPressed: widget.patientOnly
@@ -195,7 +198,7 @@ class _TabAppointmentsState extends State<TabAppointments> {
                     );
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: AppSpinner());
                   }
                   final now = DateTime.now();
                   final startToday = DateTime(now.year, now.month, now.day);
@@ -695,10 +698,13 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                AppHeading(
+                  level: 2,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -902,11 +908,14 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _t('bookSummary'),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          AppHeading(
+            level: 2,
+            child: Text(
+              _t('bookSummary'),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Container(
@@ -961,7 +970,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
             child: _saving
                 ? const SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: AppSpinner(strokeWidth: 2),
                   )
                 : Text(editing ? strings.save : _t('bookConfirm')),
           ),
@@ -988,9 +997,12 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       key: const ValueKey('booking-confirmation'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          _t('bookDoneTitle'),
-          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+        AppHeading(
+          level: 1,
+          child: Text(
+            _t('bookDoneTitle'),
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
@@ -1062,9 +1074,14 @@ class _AppointmentFormState extends State<_AppointmentForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _t('bookBefore'),
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              AppHeading(
+                level: 2,
+                child: Text(
+                  _t('bookBefore'),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               for (final (title, hint) in steps)
@@ -1146,12 +1163,15 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      widget.appointment == null
-                                          ? strings.bookAppointment
-                                          : _t('bookEditTitle'),
-                                      style: text.headlineSmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
+                                    AppHeading(
+                                      level: 1,
+                                      child: Text(
+                                        widget.appointment == null
+                                            ? strings.bookAppointment
+                                            : _t('bookEditTitle'),
+                                        style: text.headlineSmall?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(height: AppSpacing.xs),
@@ -1277,13 +1297,7 @@ class _PickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label),
-        child: Text(value),
-      ),
-    );
+    return AppPickerField(label: label, value: value, onTap: onTap);
   }
 }
 

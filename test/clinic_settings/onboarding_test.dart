@@ -4,6 +4,8 @@ import 'package:clinic_solution/features/clinic_settings/presentation/clinic_onb
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 const _clinic = ClinicProfile(id: 'c1', name: 'Maruti Clinic');
 
 void main() {
@@ -35,6 +37,7 @@ void main() {
     Future<void> next() async {
       await tester.tap(find.byKey(const ValueKey('onboarding-next')));
       await tester.pumpAndSettle();
+      await expectAccessible(tester);
     }
 
     // Step 1 needs address, phone and the authority confirmation.

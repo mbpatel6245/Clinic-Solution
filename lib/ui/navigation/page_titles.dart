@@ -101,10 +101,10 @@ bool isPublicContentPage(String location) =>
     publicPageMeta.containsKey(location) || location.startsWith('/c/');
 
 /// Sets the web page's title, description and canonical address for the
-/// screen it wraps. On public pages it also turns on Flutter's accessibility
-/// tree, which puts the page's text in the HTML for screen readers and
-/// search engines (Flutter otherwise only paints it). Does nothing to native
-/// apps.
+/// screen it wraps. It also turns on Flutter's accessibility tree, which puts
+/// the page's text in the HTML for screen readers and search engines (Flutter
+/// otherwise only paints it until someone finds its hidden "Enable
+/// accessibility" button). Does nothing to native apps.
 class PageMetaScope extends StatefulWidget {
   const PageMetaScope({super.key, required this.location, required this.child});
 
@@ -121,7 +121,7 @@ class _PageMetaScopeState extends State<PageMetaScope> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb && isPublicContentPage(widget.location)) {
+    if (kIsWeb) {
       _semantics = SemanticsBinding.instance.ensureSemantics();
     }
   }

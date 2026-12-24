@@ -6,6 +6,8 @@ import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 class _Unused implements ClinicStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -86,6 +88,7 @@ void main() {
     expect(find.text('Review reschedule request'), findsWidgets);
     await tester.tap(find.text('Send offer for this time'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(calls, isEmpty);
     await tester.enterText(
       find.byKey(const ValueKey('review-note')),
@@ -120,6 +123,7 @@ void main() {
     expect(find.text('Review your new appointment offer'), findsWidgets);
     await tester.tap(find.text('Accept and confirm new time'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(calls, isEmpty);
     await tester.tap(find.byKey(const ValueKey('offer-reviewed')));
     await tester.pumpAndSettle();
@@ -145,6 +149,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('offer-reviewed')));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     await tester.tap(find.text('Accept and confirm new time'));
     await tester.pumpAndSettle();
     expect(find.text('That appointment time is unavailable'), findsWidgets);
@@ -168,6 +173,7 @@ void main() {
     expect(find.textContaining('No adjustment approved'), findsOneWidget);
     await tester.tap(find.text('Approve and record'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(calls, isEmpty, reason: 'a note is required');
     await tester.enterText(
       find.byKey(const ValueKey('review-note')),
@@ -223,6 +229,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     await tester.tap(find.byKey(const ValueKey('request-send')));
     await tester.pumpAndSettle();
     expect(calls, isEmpty);

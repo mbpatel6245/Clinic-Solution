@@ -95,13 +95,16 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      r.clinicalPrintContext['name']?.toString() ??
-                          widget.clinicName,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: AppFontSize.pageCompact,
-                        fontWeight: FontWeight.w600,
+                    AppHeading(
+                      level: 1,
+                      child: Text(
+                        r.clinicalPrintContext['name']?.toString() ??
+                            widget.clinicName,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: AppFontSize.pageCompact,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     if (r.clinicalPrintContext['address']

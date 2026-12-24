@@ -5,6 +5,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../core/design/revamp_labels.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/ui_text.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// The age as it was recorded ("42 years"), or the date of birth.
 String patientAge(BuildContext context, PatientModel patient) {
@@ -65,32 +66,15 @@ class PatientPickerField extends StatelessWidget {
       if (patient != null) onSelected(patient);
     }
 
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      child: InkWell(
-        onTap: enabled ? choose : null,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InputDecorator(
-          isEmpty: selected == null,
-          decoration: InputDecoration(
-            enabled: enabled,
-            labelText: context.tr('picker', 'patient'),
-            errorText: errorText,
-            suffixIcon: const Icon(Icons.search),
-          ),
-          child: selected == null
-              ? null
-              : Text(
-                  [
-                    selected.fullName,
-                    patientSummary(context, selected),
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-        ),
-      ),
+    return AppPickerField(
+      label: context.tr('picker', 'patient'),
+      errorText: errorText,
+      icon: Icons.search,
+      maxLines: 1,
+      value: selected == null
+          ? null
+          : [selected.fullName, patientSummary(context, selected)].join(' · '),
+      onTap: enabled ? choose : null,
     );
   }
 }

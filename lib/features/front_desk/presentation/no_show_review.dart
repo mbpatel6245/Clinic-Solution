@@ -8,6 +8,7 @@ import '../../../shared/presentation/guarded_dialog_content.dart';
 import '../../../ui/widgets/review_flow.dart';
 import '../../patients/presentation/patient_labels.dart';
 import 'front_desk_components.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Figma 60: review a late arrival before recording a no-show. Returns the
 /// reason to store, or null when staff leave the visit as it is.
@@ -101,30 +102,36 @@ class _NoShowReviewState extends State<_NoShowReview> {
             ),
             ReviewField(
               label: _t('contactAttempt'),
-              child: TextField(
-                key: const ValueKey('no-show-contact'),
-                controller: _contact,
-                maxLength: 160,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: _t('contactAttemptHint'),
+              child: LabelledField(
+                label: _t('contactAttempt'),
+                child: TextField(
+                  key: const ValueKey('no-show-contact'),
+                  controller: _contact,
+                  maxLength: 160,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: _t('contactAttemptHint'),
+                  ),
                 ),
               ),
             ),
             ReviewField(
               label: _t('reason'),
-              child: TextField(
-                key: const ValueKey('no-show-reason'),
-                controller: _reason,
-                maxLength: 500,
-                minLines: 1,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: d('noShowHint'),
-                  hintMaxLines: 3,
+              child: LabelledField(
+                label: _t('reason'),
+                child: TextField(
+                  key: const ValueKey('no-show-reason'),
+                  controller: _reason,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: d('noShowHint'),
+                    hintMaxLines: 3,
+                  ),
+                  onChanged: (_) => setState(() {}),
                 ),
-                onChanged: (_) => setState(() {}),
               ),
             ),
             Material(

@@ -134,12 +134,15 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          text,
-          style: const TextStyle(
-            color: AppColors.ink,
-            fontSize: AppFontSize.title,
-            fontWeight: FontWeight.w600,
+        AppHeading(
+          level: 2,
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: AppFontSize.title,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -557,7 +560,13 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                   if (_dob)
                     FormField<DateTime>(
                       validator: (_) => _birth == null ? s.requiredField : null,
-                      builder: (state) => InkWell(
+                      builder: (state) => AppPickerField(
+                        label: l.text('dob'),
+                        errorText: state.errorText,
+                        icon: Icons.calendar_today_outlined,
+                        value: _birth == null
+                            ? l.text('selectDate')
+                            : DateFormat.yMMMd(locale).format(_birth!),
                         onTap: _busy
                             ? null
                             : () async {
@@ -574,20 +583,6 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                                   });
                                 }
                               },
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: l.text('dob'),
-                            errorText: state.errorText,
-                            suffixIcon: const Icon(
-                              Icons.calendar_today_outlined,
-                            ),
-                          ),
-                          child: Text(
-                            _birth == null
-                                ? l.text('selectDate')
-                                : DateFormat.yMMMd(locale).format(_birth!),
-                          ),
-                        ),
                       ),
                     )
                   else
@@ -742,7 +737,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                   ],
                 );
               }
-              if (!snapshot.hasData) return const LinearProgressIndicator();
+              if (!snapshot.hasData) return const AppLoadingBar();
               final query = _query.toLowerCase();
               final digits = query.replaceAll(RegExp(r'\D'), '');
               final matches = snapshot.data!
@@ -871,7 +866,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const AppLoadingBar(),
         if (!_existing)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -947,12 +942,17 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            _booking ? s.bookAppointment : l.text('addPatient'),
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontSize: AppFontSize.subheading,
-                              fontWeight: FontWeight.w600,
+                          child: AppHeading(
+                            level: 1,
+                            child: Text(
+                              _booking
+                                  ? s.bookAppointment
+                                  : l.text('addPatient'),
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: AppFontSize.subheading,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),

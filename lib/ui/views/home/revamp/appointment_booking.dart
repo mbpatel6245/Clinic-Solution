@@ -62,7 +62,7 @@ class _AppointmentBookingState extends State<AppointmentBooking> {
           return AppPage(child: AppSection(child: Text(l.text('loadError'))));
         }
         if (!clinic.hasData || !appointments.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AppSpinner());
         }
         final session = context.watch<SessionController>();
         if (!session.can(AppFeature.appointments)) {
@@ -207,10 +207,13 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l.text('bookAnAppointment'),
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                        AppHeading(
+                          level: 1,
+                          child: Text(
+                            l.text('bookAnAppointment'),
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
                         ),
                         Text(
                           DateFormat.yMMMMEEEEd(locale).format(date),
@@ -444,10 +447,10 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(
+                              AppHeading(level: 2, child: Text(
                                 '${l.text(group)} (${items.length})',
                                 style: Theme.of(context).textTheme.titleMedium,
-                              ),
+                              )),
                               const SizedBox(height: 12),
                               ResponsiveGrid(
                                 minimumItemWidth: 160,
@@ -536,7 +539,7 @@ class _AppointmentBookingViewState extends State<AppointmentBookingView> {
                           Text(
                             l.text('selectedSlot'),
                             style: const TextStyle(
-                              color: Colors.white70,
+                              color: Colors.white,
                               fontSize: AppFontSize.label,
                             ),
                           ),

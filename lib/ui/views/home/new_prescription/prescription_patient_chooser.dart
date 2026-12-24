@@ -65,7 +65,7 @@ class _PrescriptionPatientChooserState
               if (snapshot.hasError) {
                 return Text(RevampLabels.of(context).text('loadError'));
               }
-              if (!snapshot.hasData) return const LinearProgressIndicator();
+              if (!snapshot.hasData) return const AppLoadingBar();
               return PatientSearchList(
                 patients: snapshot.data!,
                 onSelected: widget.onSelected,

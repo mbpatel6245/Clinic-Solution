@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/encrypted_clinical_draft_repository.dart';
 import '../domain/clinical_draft_repository.dart';
 import 'clinical_components.dart';
+import '../../../ui/widgets/app_design.dart';
 
 /// Explicit device-local recovery, independent from Firestore's write queue.
 /// The caller supplies an authenticated, patient/encounter-specific scope.
@@ -170,7 +171,7 @@ class _ClinicalDraftActionsState extends State<ClinicalDraftActions> {
         if (_busy)
           const SizedBox.square(
             dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: AppSpinner(strokeWidth: 2),
           ),
       ],
     );

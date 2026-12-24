@@ -295,14 +295,17 @@ class LegalScreen extends StatelessWidget {
               children: [
                 for (final (i, (title, body)) in sections.indexed) ...[
                   if (i > 0) const Divider(height: AppSpacing.xl),
-                  Text(
-                    title,
-                    style: theme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  AppHeading(
+                    level: 2,
+                    child: Text(
+                      title,
+                      style: theme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  SelectableText(body, style: theme.bodyMedium),
+                  SelectionArea(child: Text(body, style: theme.bodyMedium)),
                 ],
               ],
             ),

@@ -197,9 +197,12 @@ class NotFoundScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          t('notFoundLead'),
-          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+        AppHeading(
+          level: 1,
+          child: Text(
+            t('notFoundLead'),
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(t('notFoundBody'), style: text.bodySmall),
@@ -327,9 +330,12 @@ class SessionExpiredScreen extends StatelessWidget {
           child: const Icon(Icons.lock_outline, color: AppColors.primary),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(
-          t('expiredLead'),
-          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+        AppHeading(
+          level: 1,
+          child: Text(
+            t('expiredLead'),
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(t('expiredLeadBody'), style: text.bodySmall),
@@ -552,9 +558,12 @@ class _ContactScreenState extends State<ContactScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              t('sendEnquiry'),
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            AppHeading(
+              level: 2,
+              child: Text(
+                t('sendEnquiry'),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
@@ -660,9 +669,14 @@ class _ContactScreenState extends State<ContactScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t('howHelp'),
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              AppHeading(
+                level: 2,
+                child: Text(
+                  t('howHelp'),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               for (final (label, body) in const [
                 ('topicSupport', 'supportBody'),

@@ -1,4 +1,7 @@
 {
+  "a11y.language": "Language",
+  "a11y.loading": "Loading",
+  "a11y.topic": "Topic",
   "about.business": "Sales and partnerships",
   "about.businessBody": "Pricing for clinic networks, onboarding, integrations and partnerships.",
   "about.company": "Company",

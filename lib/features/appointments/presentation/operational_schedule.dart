@@ -429,7 +429,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
             );
           }
           if (!roster.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AppSpinner());
           }
           final doctors = roster.data!;
           _doctor ??= own ? widget.ownDoctorId : doctors.firstOrNull?.id;
@@ -466,11 +466,14 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                     runSpacing: 12,
                     alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Text(
-                        l(own ? 'myCalendar' : 'schedule'),
-                        style: TextStyle(
-                          fontSize: appPageTitleSize(context),
-                          fontWeight: FontWeight.w600,
+                      AppHeading(
+                        level: 1,
+                        child: Text(
+                          l(own ? 'myCalendar' : 'schedule'),
+                          style: TextStyle(
+                            fontSize: appPageTitleSize(context),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       Wrap(
@@ -571,7 +574,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                   if (snapshot.hasError)
                     Text(l('loadError'))
                   else if (!snapshot.hasData)
-                    const LinearProgressIndicator()
+                    const AppLoadingBar()
                   else
                     AppSection(
                       title: l(own ? 'myAppointments' : 'bookedThisDay'),
@@ -649,8 +652,11 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                         onSelected: (p) => setState(() => _patient = p.id),
                       ),
                       const SizedBox(height: 16),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      AppPickerField(
+                        label: l('visitTime'),
+                        icon: Icons.schedule,
+                        value:
+                            '${DateFormat.MMMEd(Localizations.localeOf(context).toString()).format(_day)}, ${_time.format(context)}',
                         onTap: locked
                             ? null
                             : () async {
@@ -666,16 +672,6 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                                   });
                                 }
                               },
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            enabled: !locked,
-                            labelText: l('visitTime'),
-                            suffixIcon: const Icon(Icons.schedule),
-                          ),
-                          child: Text(
-                            '${DateFormat.MMMEd(Localizations.localeOf(context).toString()).format(_day)}, ${_time.format(context)}',
-                          ),
-                        ),
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<int>(

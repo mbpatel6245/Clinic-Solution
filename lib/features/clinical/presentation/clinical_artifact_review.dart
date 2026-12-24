@@ -315,7 +315,7 @@ class _ClinicalArtifactReviewScreenState
                   builder: (context, snapshot) {
                     if (snapshot.hasError) return Text(c('remoteError'));
                     if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
+                      return const Center(child: AppSpinner());
                     }
                     return ListView(
                       children: [
@@ -401,7 +401,7 @@ class _ClinicalArtifactReviewScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_busy) const LinearProgressIndicator(),
+            if (_busy) const AppLoadingBar(),
             if (_artifact.kind == ClinicalArtifactKind.labOrder &&
                 _artifact.orderStatus.isNotEmpty)
               Align(

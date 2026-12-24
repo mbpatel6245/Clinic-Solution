@@ -2,6 +2,8 @@ import 'package:clinic_solution/features/public_site/presentation/system_pages.d
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accessibility.dart';
+
 void main() {
   Future<void> pump(WidgetTester tester, Widget child) async {
     tester.view.physicalSize = const Size(1400, 2000);
@@ -33,6 +35,7 @@ void main() {
     );
     await tester.tap(find.text('Open in my email app'));
     await tester.pumpAndSettle();
+    await expectAccessible(tester);
     expect(opened, isEmpty);
     expect(find.text('Required'), findsWidgets);
 

@@ -57,12 +57,15 @@ class AboutScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
-          Text(
-            t('supportTitle'),
-            style: const TextStyle(
-              color: AppColors.ink,
-              fontSize: AppFontSize.pageCompact,
-              fontWeight: FontWeight.w600,
+          AppHeading(
+            level: 2,
+            child: Text(
+              t('supportTitle'),
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: AppFontSize.pageCompact,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -185,7 +188,7 @@ class _Hero extends StatelessWidget {
         Text(
           t('eyebrow').toUpperCase(),
           style: const TextStyle(
-            color: Colors.white70,
+            color: Colors.white,
             fontSize: AppFontSize.caption,
             letterSpacing: 1.2,
             fontWeight: FontWeight.w600,
@@ -217,7 +220,7 @@ class _Hero extends StatelessWidget {
           child: Text(
             t('tagline'),
             style: const TextStyle(
-              color: Colors.white70,
+              color: Colors.white,
               fontSize: AppFontSize.bodyLarge,
               height: 1.6,
             ),
@@ -271,12 +274,15 @@ class _Section extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppColors.ink,
-            fontSize: AppFontSize.titleLarge,
-            fontWeight: FontWeight.w600,
+        AppHeading(
+          level: 2,
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: AppFontSize.titleLarge,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -395,12 +401,15 @@ class _ContactCard extends StatelessWidget {
             Icon(icon, color: AppColors.primary),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: AppFontSize.title,
-                  fontWeight: FontWeight.w600,
+              child: AppHeading(
+                level: 3,
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: AppFontSize.title,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -416,12 +425,14 @@ class _ContactCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SelectableText(
-          email,
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontSize: AppFontSize.bodyLarge,
-            fontWeight: FontWeight.w600,
+        SelectionArea(
+          child: Text(
+            email,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: AppFontSize.bodyLarge,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
