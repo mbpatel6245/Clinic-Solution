@@ -283,9 +283,6 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                     key: ValueKey('public-${selectedClinic.id}'),
                     clinicId: selectedClinic.id,
                     clinicName: selectedClinic.name,
-                    defaultCode: selectedClinic.code.isEmpty
-                        ? selectedClinic.name
-                        : selectedClinic.code,
                   ),
                   if (clinicVideoEnabled) ...[
                     const SizedBox(height: AppSpacing.lg),

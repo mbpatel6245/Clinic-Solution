@@ -119,16 +119,27 @@ class PublicClinicRepository {
               ..sort((a, b) => a.name.compareTo(b.name)),
       );
 
-  Stream<PublicClinic?> byCode(String code) => _pages
-      .where('published', isEqualTo: true)
-      .where('code', isEqualTo: code.toLowerCase())
-      .limit(1)
-      .snapshots()
-      .map(
-        (s) => s.docs.isEmpty
-            ? null
-            : PublicClinic.fromMap(s.docs.first.data(), s.docs.first.id),
-      );
+  /// The clinic at [code], also when it is an address the clinic used before:
+  /// posters with the old address stay on the wall.
+  Stream<PublicClinic?> byCode(String code) async* {
+    final wanted = code.toLowerCase();
+    final published = _pages.where('published', isEqualTo: true);
+    await for (final now
+        in published.where('code', isEqualTo: wanted).limit(1).snapshots()) {
+      if (now.docs.isNotEmpty) {
+        yield _page(now.docs.first);
+        continue;
+      }
+      final before = await published
+          .where('previous_codes', arrayContains: wanted)
+          .limit(1)
+          .get();
+      yield before.docs.isEmpty ? null : _page(before.docs.first);
+    }
+  }
+
+  static PublicClinic _page(QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+      PublicClinic.fromMap(doc.data(), doc.id);
 
   Stream<PublicClinic?> forClinic(String clinicId) => _pages
       .doc(clinicId)
@@ -155,6 +166,21 @@ class ClinicPagePublisher {
 
   final String clinicId;
   final PublicClinicCommand _command;
+
+  /// The clinic's address so far, or a new random one that is still free.
+  /// Null when the server cannot be reached.
+  Future<String?> suggestCode() async {
+    try {
+      final result = await _command({
+        'clinicId': clinicId,
+        'action': 'address',
+      });
+      final code = '${result['code'] ?? ''}';
+      return code.isEmpty ? null : code;
+    } on ClinicCallableFailure {
+      return null;
+    }
+  }
 
   Future<PublishOutcome> run(
     String action, {

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/app_theme.dart';
+import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/views/home/appointment/tab_appointments.dart';
 import '../../../core/platform/page_meta.dart';
 import '../../../ui/navigation/page_titles.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/public_clinic_repository.dart';
+import 'app_download_banner.dart';
 
 String publicText(BuildContext context, String key) =>
     context.tr('public', key);
@@ -29,8 +31,15 @@ String publicDays(BuildContext context, List<int> days) {
 }
 
 class _PublicFrame extends StatelessWidget {
-  const _PublicFrame({required this.title, required this.child});
+  const _PublicFrame({
+    required this.title,
+    required this.child,
+    this.offerApp = false,
+  });
   final String title;
+
+  /// Invites phone visitors to the Uvilo app above the page.
+  final bool offerApp;
   final Widget child;
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -47,7 +56,16 @@ class _PublicFrame extends StatelessWidget {
         ),
       ],
     ),
-    body: SafeArea(child: child),
+    body: SafeArea(
+      child: offerApp
+          ? Column(
+              children: [
+                const AppDownloadBanner(),
+                Expanded(child: child),
+              ],
+            )
+          : child,
+    ),
   );
 }
 
@@ -149,7 +167,6 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
   late final _clinic = (widget.repository ?? PublicClinicRepository()).byCode(
     widget.code,
   );
-  bool _booked = false;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<PublicClinic?>(
@@ -159,31 +176,14 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
       if (clinic != null) overridePageMeta(context, clinicPageMeta(clinic));
       return _PublicFrame(
         title: clinic?.name ?? publicText(context, 'clinicPage'),
+        offerApp: true,
         child: snapshot.hasError
             ? Center(child: Text(publicText(context, 'loadError')))
             : !snapshot.hasData &&
                   snapshot.connectionState != ConnectionState.active
             ? const Center(child: AppSpinner())
             : clinic == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        publicText(context, 'clinicNotFound'),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      FilledButton(
-                        onPressed: () => context.go('/find'),
-                        child: Text(publicText(context, 'findClinicTitle')),
-                      ),
-                    ],
-                  ),
-                ),
-              )
+            ? const _ClinicNotFound()
             : AppPage(
                 maxWidth: 960,
                 child: Column(
@@ -248,31 +248,16 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     if (clinic.acceptingBookings)
                       FilledButton.icon(
-                        onPressed: () async {
-                          final saved = await showPublicBookingForm(
-                            context,
-                            clinicId: clinic.id,
-                            doctors: clinic.doctors,
-                            hours: BookingHours(
-                              opens: clinic.openingTime,
-                              closes: clinic.closingTime,
-                              days: clinic.workingDays,
-                            ),
-                          );
-                          if (saved == true && mounted) {
-                            setState(() => _booked = true);
-                          }
-                        },
+                        // Its own address, so the browser's back button
+                        // returns here and a reload keeps the form open.
+                        onPressed: () => context.go(
+                          '/c/${Uri.encodeComponent(widget.code)}/book',
+                        ),
                         icon: const Icon(Icons.event_available_outlined),
                         label: Text(publicText(context, 'requestAppointment')),
                       )
                     else
                       Text(publicText(context, 'notTakingBookings')),
-                    if (_booked)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.md),
-                        child: Text(publicText(context, 'bookingReceived')),
-                      ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       publicText(context, 'publicPrivacyNote'),
@@ -281,6 +266,95 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                   ],
                 ),
               ),
+      );
+    },
+  );
+}
+
+class _ClinicNotFound extends StatelessWidget {
+  const _ClinicNotFound();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            publicText(context, 'clinicNotFound'),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            onPressed: () => context.go('/find'),
+            child: Text(publicText(context, 'findClinicTitle')),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The booking form of one clinic, at /c/CODE/book.
+class PublicBookingScreen extends StatefulWidget {
+  const PublicBookingScreen({
+    super.key,
+    required this.code,
+    this.repository,
+    this.submit,
+  });
+  final String code;
+  final PublicClinicRepository? repository;
+
+  /// Tests replace the network with this.
+  final Future<void> Function(AppointmentModel appointment)? submit;
+
+  @override
+  State<PublicBookingScreen> createState() => _PublicBookingScreenState();
+}
+
+class _PublicBookingScreenState extends State<PublicBookingScreen> {
+  late final _updates = (widget.repository ?? PublicClinicRepository()).byCode(
+    widget.code,
+  );
+
+  /// Once shown, the form stays: a lost connection or an edit by the clinic
+  /// must not take it away while someone is typing.
+  PublicClinic? _clinic;
+
+  void _back() => context.go('/c/${Uri.encodeComponent(widget.code)}');
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<PublicClinic?>(
+    stream: _updates,
+    builder: (context, snapshot) {
+      final clinic = _clinic ??= snapshot.data;
+      if (clinic != null) overridePageMeta(context, clinicPageMeta(clinic));
+      return _PublicFrame(
+        title: clinic?.name ?? publicText(context, 'clinicPage'),
+        child: clinic != null
+            ? AppPage(
+                maxWidth: 980,
+                child: clinic.acceptingBookings
+                    ? PublicBookingForm(
+                        clinicId: clinic.id,
+                        doctors: clinic.doctors,
+                        hours: BookingHours(
+                          opens: clinic.openingTime,
+                          closes: clinic.closingTime,
+                          days: clinic.workingDays,
+                        ),
+                        onClose: _back,
+                        submit: widget.submit,
+                      )
+                    : Text(publicText(context, 'notTakingBookings')),
+              )
+            : snapshot.hasError
+            ? Center(child: Text(publicText(context, 'loadError')))
+            : snapshot.connectionState == ConnectionState.waiting
+            ? const Center(child: AppSpinner())
+            : const _ClinicNotFound(),
       );
     },
   );

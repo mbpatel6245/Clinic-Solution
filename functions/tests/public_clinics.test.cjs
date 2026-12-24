@@ -2,7 +2,7 @@ const {test,after}=require('node:test');
 const assert=require('node:assert/strict');
 const {initializeApp,deleteApp}=require('firebase-admin/app');
 const {getFirestore}=require('firebase-admin/firestore');
-const {createPublicClinicHandler,publishProblems}=require('../lib/public_clinics.js');
+const {createPublicClinicHandler,publishProblems,randomPageCode}=require('../lib/public_clinics.js');
 if(!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST??''))throw Error('Local Firestore emulator required');
 const app=initializeApp({projectId:'demo-clinic-public'}),db=getFirestore(app);
 after(()=>deleteApp(app));
@@ -50,4 +50,39 @@ test('only clinic administrators publish or unpublish',async()=>{
   await run({auth:f.admin,data:{clinicId:f.id,action:'publish',code:`page-${n}`}});
   await run({auth:f.admin,data:{clinicId:f.id,action:'unpublish'}});
   assert.equal((await db.doc(`public_clinics/${f.id}`).get()).data().published,false);
+});
+
+const call=(f,action,extra={})=>run({auth:f.admin,data:{clinicId:f.id,action,...extra}});
+const pageOf=async(f)=>(await db.doc(`public_clinics/${f.id}`).get()).data();
+
+test('a new clinic gets a random valid address, a known clinic keeps its own',async()=>{
+  const codes=Array.from({length:500},randomPageCode);
+  assert.ok(codes.every(c=>/^[a-z][a-z2-9]{7}$/.test(c)));
+  assert.equal(new Set(codes).size,500);
+  const f=await setup({code:'MARUTI'});
+  const {code}=await call(f,'address');
+  assert.match(code,/^[a-z][a-z2-9]{7}$/);
+  assert.equal(await pageOf(f),undefined,'suggesting an address stores nothing');
+  const published=await call(f,'publish',{code});
+  assert.equal(published.code,code);
+  await call(f,'unpublish');
+  assert.equal((await call(f,'address')).code,code);
+  const g=await setup();
+  assert.match((await call(g,'publish')).code,/^[a-z][a-z2-9]{7}$/);
+  await assert.rejects(run({auth:f.reception,data:{clinicId:f.id,action:'address'}}),e=>e.code==='permission-denied');
+});
+
+test('changing the address keeps the old one for this clinic only',async()=>{
+  const f=await setup(),g=await setup(),a=`old-${f.id}`.toLowerCase().slice(0,40),b=`new-${f.id}`.toLowerCase().slice(0,40);
+  await call(f,'publish',{code:a});
+  await call(f,'publish',{code:b});
+  assert.deepEqual([(await pageOf(f)).code,(await pageOf(f)).previous_codes],[b,[a]]);
+  await call(f,'publish',{code:b,city:'Surat'});
+  assert.deepEqual((await pageOf(f)).previous_codes,[a]);
+  for(const code of [a,b]){
+    assert.deepEqual((await call(g,'preview',{code})).problems,['codeTaken']);
+    await assert.rejects(call(g,'publish',{code}),e=>e.code==='already-exists');
+  }
+  await call(f,'publish',{code:a});
+  assert.deepEqual([(await pageOf(f)).code,(await pageOf(f)).previous_codes],[a,[b]]);
 });

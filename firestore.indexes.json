@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "public_clinics",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "published", "order": "ASCENDING"},
+        {"fieldPath": "previous_codes", "arrayConfig": "CONTAINS"}
+      ]
+    },
+    {
       "collectionGroup": "video_payments",
       "queryScope": "COLLECTION",
       "fields": [

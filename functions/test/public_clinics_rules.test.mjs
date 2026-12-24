@@ -25,6 +25,7 @@ test('visitors read published pages only',async()=>{
   await assertFails(getDoc(doc(visitor,'public_clinics/draft')));
   await assertSucceeds(getDocs(query(collection(visitor,'public_clinics'),where('published','==',true))));
   await assertSucceeds(getDocs(query(collection(visitor,'public_clinics'),where('published','==',true),where('code','==','maruti'))));
+  await assertSucceeds(getDocs(query(collection(visitor,'public_clinics'),where('published','==',true),where('previous_codes','array-contains','maruti-old'))));
   await assertFails(getDocs(collection(visitor,'public_clinics')));
 });
 test('nobody writes pages directly, not even administrators',async()=>{

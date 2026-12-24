@@ -1399,7 +1399,6 @@
   "public.adminsOnly": "শুধু ক্লিনিক অ্যাডমিন পেজ প্রকাশ করতে পারেন।",
   "public.anyDoctor": "যেকোনো উপলব্ধ ডাক্তার",
   "public.bookingQr": "বুকিং QR কোড",
-  "public.bookingReceived": "অনুরোধ পাওয়া গেছে। ক্লিনিক আপনার ভিজিট নিশ্চিত করবে।",
   "public.checkReadiness": "প্রস্তুতি যাচাই করুন",
   "public.city": "শহর",
   "public.clinicNotFound": "এই ক্লিনিক পেজ পাওয়া যাচ্ছে না।",

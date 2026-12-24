@@ -45,6 +45,7 @@ void main() {
     final meta = clinicPageMeta(clinic);
     expect(meta.title, 'Maruti Clinic, Surat | Book on Uvilo');
     expect(meta.canonicalPath, '/c/maruti');
+    expect(pageMetaFor('/c/maruti/book').canonicalPath, '/c/maruti');
     expect(meta.description, contains('Dr. Asha Patel'));
     final data = meta.structuredData!;
     expect(data['@type'], 'MedicalClinic');

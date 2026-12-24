@@ -476,4 +476,18 @@ section 18 is not deployed yet, one run of each command covers both sections.
    any other `failed` has the reason in `error`; no new entry means the
    `notifyAccountCreated` function is not deployed.
 
+## 22. Clinic page addresses, QR poster and app download banner
+
+1. Deploy before merging or right after:
+   `firebase deploy --only firestore:indexes,functions:publicClinicCommand`.
+   Until then a new clinic's page address starts empty instead of random, and
+   an unknown address says "could not be loaded" instead of "not found".
+2. Check: in **Clinic settings > Public page**, a clinic that never published
+   shows a random address. Publish, change the address, publish again: both
+   addresses open the page, and another clinic cannot take either.
+3. When the app is live in a store, put its public listing address in
+   `lib/core/platform/app_store_links.dart` and deploy the website. The
+   download banner then shows on phones of that kind, and new posters name
+   the store. Clinics must print the poster again to get the new text.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

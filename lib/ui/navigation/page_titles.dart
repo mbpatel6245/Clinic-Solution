@@ -89,7 +89,8 @@ PageMeta pageMetaFor(String location) {
     // The clinic page replaces this with the clinic's own details.
     return PageMeta(
       title: 'Clinic on Uvilo',
-      canonicalPath: location,
+      // The booking form is part of the clinic's page for search engines.
+      canonicalPath: location.replaceFirst(RegExp(r'/book$'), ''),
       indexable: true,
     );
   }

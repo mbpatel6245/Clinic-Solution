@@ -1,6 +1,8 @@
 import 'package:clinic_solution/features/public_site/data/public_clinic_repository.dart';
 import 'package:clinic_solution/features/public_site/presentation/clinic_page_publisher.dart';
+import 'package:clinic_solution/core/platform/app_store_links.dart';
 import 'package:clinic_solution/core/platform/public_booking_client.dart';
+import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:clinic_solution/ui/views/home/appointment/tab_appointments.dart';
@@ -77,10 +79,13 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () => showPublicBookingForm(
-              context,
-              clinicId: clinic.id,
-              doctors: clinic.doctors,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => bookingFormForTesting(
+                clinicId: clinic.id,
+                doctors: clinic.doctors,
+                submit: (_) async {},
+              ),
             ),
             child: const Text('open'),
           ),
@@ -132,6 +137,30 @@ void main() {
     expect((await unpublish.run('unpublish')).status, 'unpublished');
   });
 
+  test('a new clinic is offered a random address, none when offline', () async {
+    final online = ClinicPagePublisher(
+      'c1',
+      command: (input) async {
+        expect(input, {'clinicId': 'c1', 'action': 'address'});
+        return {'status': 'address', 'code': 'k7m3pq9x'};
+      },
+    );
+    expect(await online.suggestCode(), 'k7m3pq9x');
+    final offline = ClinicPagePublisher(
+      'c1',
+      command: (_) async => throw const ClinicCallableFailure('unavailable'),
+    );
+    expect(await offline.suggestCode(), isNull);
+  });
+
+  test('stores are named only once the app is listed there', () {
+    expect(liveStoreNames(play: '', apple: ''), isEmpty);
+    expect(liveStoreNames(play: 'https://p', apple: ''), ['Google Play']);
+    expect(storeUrlFor(TargetPlatform.iOS, play: 'p', apple: 'a'), 'a');
+    expect(storeUrlFor(TargetPlatform.android, play: 'p', apple: 'a'), 'p');
+    expect(storeUrlFor(TargetPlatform.windows, play: 'p', apple: 'a'), '');
+  });
+
   test('the poster PDF builds with a QR code', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final bytes = await bookingPosterPdf(
@@ -139,6 +168,9 @@ void main() {
       url: publicClinicUrl('maruti-surat'),
       headline: 'Book your visit online',
       instruction: 'Scan with your phone camera',
+      appTitle: 'Get the Uvilo app',
+      appBody: 'Download it free: Google Play · App Store.',
+      poweredBy: 'Online booking by Uvilo',
       language: 'en',
     );
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
