@@ -18,7 +18,7 @@ New callable functions (region `asia-south1`):
 | --- | --- |
 | `patientPortalCommand` | Patient messages, visit change requests (including clinic offers of another time), corrections and consent. Redeploy after the Figma screens PR. |
 | `publicClinicCommand` | Check, publish and hide a clinic's public page |
-| `invitationCommand` | Invited staff see, accept or decline their clinic invitation |
+| `invitationCommand` | Invited staff see, accept or decline their clinic invitation. Accepting opens that clinic at once (section 22) |
 | `approveInvitedMember` (updated) | Refuses to grant access when the invitee declined |
 | `accountSecurityCommand` | "Sign out on all devices" and "Delete my account" requests (both need a sign-in within the last 10 minutes) |
 | `paymentCommand` | Razorpay payment links for invoices; start or cancel the clinic plan |
@@ -476,7 +476,21 @@ section 18 is not deployed yet, one run of each command covers both sections.
    any other `failed` has the reason in `error`; no new entry means the
    `notifyAccountCreated` function is not deployed.
 
-## 22. Clinic page addresses, QR poster and app download banner
+## 22. Invited staff get in when they accept
+
+1. Functions: `firebase deploy --only functions`, before or right after the
+   website goes live. Until then an accepted invitation still waits for the
+   platform owner's **Approve** button. No rules or indexes change.
+2. If you saved your own version of **New member invitation** in the
+   notification templates, that version is still sent: remove "pending
+   approval" from it.
+3. Check on the live site: invite a test address from **Team**, choose a
+   password from the email, sign in and accept. **Open clinic** opens that
+   clinic with the invited role only. A new clinic sign-up still waits for you.
+4. People who accepted earlier and still wait: they sign in and choose
+   **Try again**, or you press **Approve** as before.
+
+## 23. Clinic page addresses, QR poster and app download banner
 
 1. Deploy before merging or right after:
    `firebase deploy --only firestore:indexes,functions:publicClinicCommand`.

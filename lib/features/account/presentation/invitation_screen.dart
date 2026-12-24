@@ -50,7 +50,7 @@ Future<Map<String, dynamic>> _defaultCall(
 }
 
 /// Invited staff sign in here to see which clinic invited them, in which
-/// role, and accept or decline before an administrator grants access.
+/// role, and accept or decline. Accepting opens the clinic at once.
 class InvitationScreen extends StatefulWidget {
   const InvitationScreen({super.key, this.auth, this.call, this.onSignOut});
   final ClinicAuth? auth;
@@ -122,17 +122,29 @@ class _InvitationScreenState extends State<InvitationScreen> {
   }
 
   Future<void> _answer(ClinicInvitation invite, bool accept) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _message = '';
+    });
     try {
-      await _call(invite.clinicId, {
+      final result = await _call(invite.clinicId, {
         'action': accept ? 'accept' : 'decline',
         'inviteId': invite.id,
       });
       if (!mounted) return;
-      setState(
-        () => _message = _t(accept ? 'inviteAccepted' : 'inviteDeclined'),
-      );
+      if (result['reason'] == 'plan-limit') {
+        setState(() => _message = _t('invitePlanFull'));
+      }
       await _load();
+    } on ClinicCallableFailure catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _message = _t(switch (error.details['reason']) {
+          'verify-email' => 'inviteVerifyEmail',
+          null => 'tryAgain',
+          _ => 'inviteRefused',
+        }),
+      );
     } catch (_) {
       if (mounted) setState(() => _message = _t('tryAgain'));
     } finally {
@@ -149,15 +161,17 @@ class _InvitationScreenState extends State<InvitationScreen> {
 
   Widget _invite(ClinicInvitation i) {
     final theme = Theme.of(context);
-    final answered = i.response.isNotEmpty || i.status == 'approved';
-    final state = i.status == 'approved'
+    final approved = i.status == 'approved';
+    // Accepted, but the clinic could not be opened yet: they can try again.
+    final waiting = !approved && i.response == 'accepted';
+    final state = approved
         ? _t('inviteAccessGranted')
-        : i.response == 'accepted'
-        ? _t('inviteAwaitingApproval')
+        : waiting
+        ? _t('inviteNotOpen')
         : i.response == 'declined'
         ? _t('inviteDeclined')
         : _t('invitePending');
-    final tone = i.status == 'approved'
+    final tone = approved
         ? AppStatusTone.positive
         : i.response == 'declined'
         ? AppStatusTone.neutral
@@ -180,19 +194,29 @@ class _InvitationScreenState extends State<InvitationScreen> {
             AppDetail(label: _t('inviteRole'), value: roles),
             const SizedBox(height: AppSpacing.sm),
             Text(_t('inviteScopeNote'), style: theme.textTheme.bodySmall),
-            if (!answered) ...[
+            if (approved) ...[
+              const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  onPressed: () => context.go('/home'),
+                  child: Text(_t('inviteOpen')),
+                ),
+              ),
+            ] else if (i.response != 'declined') ...[
               const SizedBox(height: AppSpacing.md),
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  OutlinedButton(
-                    onPressed: _busy ? null : () => _answer(i, false),
-                    child: Text(_t('inviteDecline')),
-                  ),
+                  if (!waiting)
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _answer(i, false),
+                      child: Text(_t('inviteDecline')),
+                    ),
                   FilledButton(
                     onPressed: _busy ? null : () => _answer(i, true),
-                    child: Text(_t('inviteAccept')),
+                    child: Text(_t(waiting ? 'inviteRetry' : 'inviteAccept')),
                   ),
                 ],
               ),

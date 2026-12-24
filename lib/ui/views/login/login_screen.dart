@@ -44,9 +44,14 @@ class LoginScreen extends StatelessWidget {
                 if (viewModel.signingIn || !viewModel.validateForm(_formKey)) {
                   return;
                 }
-                viewModel.signIn((user) {
-                  if (context.mounted) context.go('/${Constants.navHome}');
-                });
+                viewModel.signIn(
+                  (user) {
+                    if (context.mounted) context.go('/${Constants.navHome}');
+                  },
+                  onInvited: () {
+                    if (context.mounted) context.go('/invite');
+                  },
+                );
               }
 
               return Form(
