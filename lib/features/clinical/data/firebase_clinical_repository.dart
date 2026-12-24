@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:http/http.dart' as http;
 import '../../../data/datasources/clinical_models.dart';
 import '../domain/clinical_repository.dart';
@@ -21,7 +21,7 @@ class FirebaseClinicalRepository
        _auth = auth ?? ClinicAuth.instance,
        _user = (auth ?? ClinicAuth.instance).currentUser?.uid,
        _client = client ?? http.Client(),
-       _project = projectId ?? Firebase.app().options.projectId;
+       _project = projectId ?? AppBackend.projectId;
   final String clinicId, _project;
   final String? _user;
   final ClinicStore _db;

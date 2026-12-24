@@ -29,7 +29,7 @@ Two backends implement `ClinicStore` and `ClinicAuth`, chosen at start-up in `li
 | Web, Android, iOS, macOS, Windows | `FirestoreClinicStore` | `FirebaseClinicAuth` |
 | Linux | `RestClinicStore`, started by `LinuxBackend` | `RestClinicAuth` |
 
-**Known gap:** `operational_schedule.dart`, `operational_repository.dart` and `firebase_clinical_repository.dart` still call `Firebase.app()` for the project id, which does not exist on Linux. Use `AppBackend.projectId` in new code, and do not copy those lines.
+Need the project id? Use `AppBackend.projectId`: `Firebase.app()` throws on Linux. `test/linux/no_firebase_plugin_test.dart` fails if a screen, feature or service imports a Firebase plugin.
 
 ## Tenancy and access
 

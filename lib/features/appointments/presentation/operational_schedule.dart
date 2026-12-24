@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:provider/provider.dart';
@@ -85,7 +85,7 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
       key: ValueKey('${widget.clinic.id}:$own'),
       clinic: widget.clinic,
       scope: RegistrationDraftStore.scope(
-        Firebase.app().options.projectId,
+        AppBackend.projectId,
         userId!,
         widget.clinic.id,
       ),
