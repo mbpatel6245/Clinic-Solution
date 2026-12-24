@@ -1,6 +1,6 @@
 name: Publish app downloads
 
-# Builds the Android, macOS and Linux apps and uploads them, with
+# Builds the Windows, macOS and Linux apps (and Android when asked) and uploads them, with
 # downloads/manifest.json, to https://uvilo.in/downloads/ so the
 # Download section on the public homepage links to them. Run it by hand from
 # the Actions tab (Mac minutes are expensive on a private repository) or by
@@ -8,6 +8,11 @@ name: Publish app downloads
 on:
   workflow_dispatch:
     inputs:
+      android:
+        description: Also build and publish the Android APK
+        type: boolean
+        required: false
+        default: false
       ios_url:
         description: App Store or TestFlight link for iPhone & iPad (optional; blank keeps the current one)
         required: false
@@ -33,6 +38,8 @@ env:
 jobs:
   android:
     name: Android APK
+    # Desktop apps first; Android only when the run asks for it.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.android }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -103,6 +110,41 @@ jobs:
           path: out/uvilo-linux-x64.tar.gz
           retention-days: 7
 
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Windows unzip for the Flutter SDK download
+        run: choco install unzip --no-progress -y
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get
+      - run: flutter build windows --release --build-number "${{ github.run_number }}"
+      - name: Package as uvilo-windows-x64.zip
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          if (-not (Test-Path "$release/uvilo.exe")) { throw "uvilo.exe not found in $release" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item -Recurse $release out/Uvilo
+          # Flutter apps need the Visual C++ runtime; ship it beside uvilo.exe
+          # so PCs without the redistributable can still start the app.
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR/System32/$dll" out/Uvilo/
+          }
+          Compress-Archive -Path out/Uvilo -DestinationPath out/uvilo-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-windows
+          path: out/uvilo-windows-x64.zip
+          retention-days: 7
+
   macos:
     name: macOS app
     runs-on: macos-latest
@@ -131,9 +173,9 @@ jobs:
 
   publish:
     name: Upload to the website
-    needs: [android, linux, macos]
-    # Publish whatever built: a missing Mac runner must not hold back Android.
-    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
+    needs: [android, windows, linux, macos]
+    # Publish whatever built: a missing Mac runner must not hold back the rest.
+    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

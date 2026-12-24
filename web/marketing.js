@@ -41,7 +41,8 @@
   // Mark the card for the visitor's own device.
   const ua = navigator.userAgent;
   const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
-  const platform = /Android/i.test(ua) ? 'android'
+  const platform = /Windows/.test(ua) ? 'windows'
+    : /Android/i.test(ua) ? 'android'
     : /iPhone|iPad|iPod/.test(ua) || touchMac ? 'ios'
     : /Macintosh|Mac OS X/.test(ua) ? 'macos'
     : /Linux|X11|CrOS/.test(ua) ? 'linux' : '';
