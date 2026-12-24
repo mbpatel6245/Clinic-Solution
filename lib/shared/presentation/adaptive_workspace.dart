@@ -97,12 +97,14 @@ class AdaptiveWorkspace extends StatelessWidget {
     this.actions = const [],
     this.compactActions = const [],
     this.compactMenu = const [],
-    this.phoneBar = const [],
     this.figmaNavigation = false,
     this.navigationIconBuilder,
     this.workspaceLabel = '',
     this.footer,
   });
+
+  /// Most used first: the phone's bottom bar holds the first four and the
+  /// rest are under More.
   final List<WorkspaceDestination> destinations;
   final String selectedId, title, clinicLabel;
   final ValueChanged<String> onSelect;
@@ -118,23 +120,12 @@ class AdaptiveWorkspace extends StatelessWidget {
   /// phone lists are empty, phones show [actions] in a row under the header.
   final List<WorkspaceMenuAction> compactMenu;
 
-  /// Ids that get a place in the phone's bottom bar before the others, most
-  /// used first. The bar holds four; everything else is under More.
-  final List<String> phoneBar;
   final bool figmaNavigation;
   final Widget Function(String id)? navigationIconBuilder;
   final String workspaceLabel;
   final Widget? footer;
 
   static const double sidebarBreakpoint = 1000;
-
-  List<WorkspaceDestination> _phoneBarDestinations() {
-    final chosen = [
-      for (final id in phoneBar) ...destinations.where((d) => d.id == id),
-      ...destinations.where((d) => !phoneBar.contains(d.id)),
-    ].take(4).toSet();
-    return destinations.where(chosen.contains).toList();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +397,7 @@ class AdaptiveWorkspace extends StatelessWidget {
                   MediaQuery.viewInsetsOf(context).bottom == 0
               ? Builder(
                   builder: (c) {
-                    final visible = _phoneBarDestinations();
+                    final visible = destinations.take(4).toList();
                     final extra = destinations.length > 4;
                     final index = visible.indexWhere((d) => d.id == selectedId);
                     return DecoratedBox(
