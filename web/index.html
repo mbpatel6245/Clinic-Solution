@@ -130,13 +130,15 @@
         "@id": "https://uvilo.in/#faq",
         "mainEntity": [
           { "@type": "Question", "name": "What is the difference between Free, Solo, Clinic and Network?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Free is for small clinics with up to 100 clinical records a month. Solo removes the record cap and adds automation. Clinic supports more doctors, staff and locations. Network is custom for larger groups with negotiated capacity, onboarding and support." } },
+            "acceptedAnswer": { "@type": "Answer", "text": "Every plan has every feature. Free covers 1 doctor, 2 staff and 100 clinical records a month, with 20 AI credits to start. Solo has unlimited records, 5 staff and 200 AI credits a month. Clinic covers 5 doctors, 10 staff and 2 locations with 600 AI credits a month. Network is a custom plan for larger groups." } },
           { "@type": "Question", "name": "Can patients use Uvilo too?",
             "acceptedAnswer": { "@type": "Answer", "text": "Yes. The patient portal brings appointment booking, prescriptions, lab reports and invoices into one place. Patients can also find doctors and clinics through the public directory." } },
           { "@type": "Question", "name": "Can reception and doctors have different access?",
             "acceptedAnswer": { "@type": "Answer", "text": "Yes. Clinic settings separate administrative and clinical permissions so you can configure access by role for doctors, reception and other staff." } },
           { "@type": "Question", "name": "What does AI-assisted clinical review mean?",
             "acceptedAnswer": { "@type": "Answer", "text": "Clinical Decision Support and AI lab scanning surface relevant suggestions to the clinician. The clinician reviews and acts on any result. Nothing is automatic or diagnostic." } },
+          { "@type": "Question", "name": "What are AI credits?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Each AI draft uses a few credits: 1 for a translation or decision support, 2 for a visit summary or lab results from text, and 5 for a scanned lab report. Free clinics get 20 credits once. Solo gets 200 and Clinic 600 every month. Top-up credits do not expire." } },
           { "@type": "Question", "name": "Can I bring existing patient records?",
             "acceptedAnswer": { "@type": "Answer", "text": "Discuss your current formats during onboarding. Import requirements and any assisted migration scope should be confirmed before signup." } }
         ]
@@ -194,7 +196,7 @@
         <div class="hero-copy">
           <span class="status">CLINIC EMR · PATIENT PORTAL · FREE TO START</span>
           <h1 id="hero-title">More clarity.<br>More time for care.</h1>
-          <p class="hero-description">From the first appointment to the next follow-up. One connected workspace for your clinic — start free with up to 100 clinical records a month.</p>
+          <p class="hero-description">From the first appointment to the next follow-up. One connected workspace for your clinic — start free with every feature, 20 AI credits and up to 100 clinical records a month.</p>
           <div class="actions">
             <a class="button" href="register"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Start free</a>
             <a class="button secondary" href="find">Find a doctor</a>
@@ -359,21 +361,21 @@
         <div class="intro">
           <p class="eyebrow">ROOM FOR YOUR PRACTICE TO GROW</p>
           <h2 id="pricing-title">A plan for the way you practise.</h2>
-          <p class="lead">Four clear plans for growing clinics. Free includes 100 clinical records a month. Solo, Clinic and Network scale by team size, automation and support. Prices shown are before applicable taxes.</p>
+          <p class="lead">Every plan has every feature. You pay for more records, a bigger team, more locations and more AI credits. Prices shown are before applicable taxes.</p>
         </div>
         <div class="plans">
           <article class="panel plan">
             <div class="plan-heading"><h3>Free</h3></div>
-            <p class="plan-scope">100 clinical records / month · 1 doctor · 2 staff accounts</p>
+            <p class="plan-scope">100 clinical records / month · 1 doctor · 2 staff accounts · 1 location</p>
             <p class="price">₹0</p>
             <p class="fine">No monthly subscription charge</p>
             <hr>
             <ul class="included">
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Core EMR and digital prescriptions</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Patient portal and public listing</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>20 AI credits to start, given once</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>EMR, digital prescriptions and lab reports</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Appointments, queue and QR booking</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Treatment plans and vaccination tracking</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Basic reports and patient records</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Patient portal and public clinic page</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Billing, reminders, vaccination and reports</li>
             </ul>
             <a class="button secondary" href="register">Start free</a>
           </article>
@@ -384,10 +386,9 @@
             <p class="fine">Or ₹14,990 / year — 2 months free. Prices shown are before applicable taxes.</p>
             <hr>
             <ul class="included">
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Unlimited clinical records</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>AI assistance and follow-up automation</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Everything in Free plus automation</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Core EMR, records and analytics</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>200 AI credits every month</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Everything in Free, with no record limit</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Room for 5 staff accounts</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Single clinic, single location</li>
             </ul>
             <a class="button" href="register"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Review Solo</a>
@@ -399,27 +400,27 @@
             <p class="fine">Or ₹34,990 / year — 2 months free. Prices shown are before applicable taxes.</p>
             <hr>
             <ul class="included">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>600 AI credits every month</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Everything in Solo</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Advanced reporting and access controls</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Multi-location and multi-doctor</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Core EMR, records and analytics</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Up to 5 doctors across 2 locations</li>
             </ul>
             <a class="button secondary" href="register">Review Clinic</a>
           </article>
           <article class="panel plan">
             <div class="plan-heading"><h3>Network</h3></div>
-            <p class="plan-scope">Custom pricing · Negotiated doctor and location capacity · Central reporting · Onboarding · Integrations and support</p>
+            <p class="plan-scope">For clinic groups that need more than 5 doctors or 2 locations</p>
             <p class="price">Custom</p>
-            <p class="fine">Pricing, scope and billing cadence are confirmed during onboarding.</p>
+            <p class="fine">We agree the price and limits with you before you start.</p>
             <hr>
             <ul class="included">
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Custom capacity and billing</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Central reporting and onboarding</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Integrations and support</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Doctors, staff and locations to fit your group</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>AI credits to match</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Help with setup and onboarding</li>
             </ul>
             <a class="button secondary" href="contact">Talk to sales</a>
           </article>
         </div>
+        <p class="plans-note">AI credits pay for AI drafts that the doctor reviews: a translation or decision support uses 1 credit, a visit summary or lab results from text 2, and a scanned lab report 5. Need more? Clinics on any plan can buy top-up credits, which do not expire.</p>
       </div>
     </section>
 
@@ -495,10 +496,11 @@
           <a class="text-link big" href="contact">Talk to our team ↗</a>
         </div>
         <div class="faq-list">
-          <article><h3>What is the difference between Free, Solo, Clinic and Network?</h3><p>Free is for small clinics with up to 100 clinical records a month. Solo removes the record cap and adds automation. Clinic supports more doctors, staff and locations. Network is custom for larger groups with negotiated capacity, onboarding and support.</p></article>
+          <article><h3>What is the difference between Free, Solo, Clinic and Network?</h3><p>Every plan has every feature. Free covers 1 doctor, 2 staff and 100 clinical records a month, with 20 AI credits to start. Solo has unlimited records, 5 staff and 200 AI credits a month. Clinic covers 5 doctors, 10 staff and 2 locations with 600 AI credits a month. Network is a custom plan for larger groups.</p></article>
           <article><h3>Can patients use Uvilo too?</h3><p>Yes. The patient portal brings appointment booking, prescriptions, lab reports and invoices into one place. Patients can also find doctors and clinics through the public directory.</p></article>
           <article><h3>Can reception and doctors have different access?</h3><p>Yes. Clinic settings separate administrative and clinical permissions so you can configure access by role for doctors, reception and other staff.</p></article>
           <article id="faq-ai"><h3>What does AI-assisted clinical review mean?</h3><p>Clinical Decision Support and AI lab scanning surface relevant suggestions to the clinician. The clinician reviews and acts on any result — nothing is automatic or diagnostic.</p></article>
+          <article><h3>What are AI credits?</h3><p>Each AI draft uses a few credits: 1 for a translation or decision support, 2 for a visit summary or lab results from text, and 5 for a scanned lab report. Free clinics get 20 credits once. Solo gets 200 and Clinic 600 every month. Top-up credits do not expire.</p></article>
           <article><h3>Can I bring existing patient records?</h3><p>Discuss your current formats during onboarding. Import requirements and any assisted migration scope should be confirmed before signup.</p></article>
         </div>
       </div>
