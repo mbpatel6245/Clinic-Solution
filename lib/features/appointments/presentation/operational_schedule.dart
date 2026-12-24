@@ -71,16 +71,17 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
         !session.can(AppFeature.appointments)) {
       return const SizedBox.shrink();
     }
-    final own =
-        session.roles.contains(AppRole.doctor) &&
-        !session.roles.any(
-          (r) => [
-            AppRole.clinicAdmin,
-            AppRole.platformOwner,
-            AppRole.branchManager,
-            AppRole.receptionist,
-          ].contains(r),
-        );
+    final frontDesk = session.roles.any(
+      (r) => [
+        AppRole.clinicAdmin,
+        AppRole.platformOwner,
+        AppRole.branchManager,
+        AppRole.receptionist,
+      ].contains(r),
+    );
+    final own = session.roles.contains(AppRole.doctor) && !frontDesk;
+    // Nurses see who comes when; the front desk and doctors book.
+    final canBook = frontDesk || own;
     return DurableBookingWorkspace(
       key: ValueKey('${widget.clinic.id}:$own'),
       clinic: widget.clinic,
@@ -98,7 +99,8 @@ class _OperationalScheduleState extends State<OperationalSchedule> {
       patients: patients,
       ownDoctorId: own ? ClinicAuth.instance.currentUser?.uid : null,
       initialPatient: widget.initialPatient,
-      onComplete: widget.onComplete,
+      onComplete: canBook ? widget.onComplete : null,
+      canBook: canBook,
     );
   }
 }
@@ -114,7 +116,11 @@ class OperationalScheduleView extends StatefulWidget {
     this.initialPatient,
     this.onComplete,
     this.onWorkOffline,
+    this.canBook = true,
   });
+
+  /// False shows the calendar only, for staff who do not make bookings.
+  final bool canBook;
   final ClinicProfile clinic;
   final OperationalRepository repository;
   final Stream<List<PatientModel>> patients;
@@ -619,12 +625,14 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                       onDay: locked ? null : _openDay,
                     ),
                   const SizedBox(height: 16),
-                  Text(
-                    l('scheduleHint'),
-                    style: const TextStyle(color: UviloTheme.muted),
-                  ),
+                  if (widget.canBook)
+                    Text(
+                      l('scheduleHint'),
+                      style: const TextStyle(color: UviloTheme.muted),
+                    ),
                 ],
               );
+              if (!widget.canBook) return AppPage(child: content);
               final booking = StreamBuilder<List<PatientModel>>(
                 stream: widget.patients,
                 builder: (context, patients) => AppSection(

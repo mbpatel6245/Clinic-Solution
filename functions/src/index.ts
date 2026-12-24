@@ -505,7 +505,7 @@ export const sendTestNotification = onCall(
   },
   async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
-    const input = request.data as Record<string, unknown>;
+    const input = (request.data ?? {}) as Record<string, unknown>;
     const clinicId = asString(input.clinicId);
     if (!clinicId || !(await canManageClinic(request.auth.uid, clinicId))) {
       throw new HttpsError("permission-denied", "Clinic administrator access is required");

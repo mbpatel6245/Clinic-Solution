@@ -76,7 +76,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get userAuthenticationFailed =>
-      'उपयोगकर्ता प्रमाणीकरण विफल हुआ। कृपया पुनः प्रयास करें!';
+      'ईमेल या पासवर्ड सही नहीं है। जाँचकर फिर कोशिश करें।';
 
   @override
   String get sendResetEmail => 'रीसेट ईमेल भेजें';

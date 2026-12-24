@@ -31,16 +31,60 @@ function sessions(value:unknown,open:number,close:number):number[][]{
   if(sorted.some((v,i)=>i>0&&v[0]<sorted[i-1][1])) throw new HttpsError("invalid-argument","Sessions overlap");
   return sorted;
 }
-function access(user:DocumentData,clinic:DocumentData,clinicId:string,modules:DocumentData):string[]{
+function access(user:DocumentData,clinic:DocumentData,clinicId:string,modules:DocumentData,viewers:string[]=[]):string[]{
   const r=roles(user,clinicId), owner=administrators.slice(0,3).includes(norm(user.role));
   const member=(user.clinic_ids??[]).includes(clinicId)||(clinicId==="default-clinic"&&!(user.clinic_ids??[]).length);
   if(user.status!=="approved"||clinic.active===false||(!owner&&!member)||
-    (!owner&&!r.some(v=>[...administrators,...clinical,"reception","receptionist"].includes(v)))||
+    (!owner&&!r.some(v=>[...administrators,...clinical,"reception","receptionist",...viewers].includes(v)))||
     (modules.disabled_modules??[]).includes("appointments")||
     (clinic.enabled_modules?.length&&!clinic.enabled_modules.includes("appointments"))) {
     throw new HttpsError("permission-denied","Appointment access is unavailable");
   }
   return owner?[...r,"platformowner"]:r;
+}
+
+/** Reception registers a patient who is already at the desk. The visit starts
+ * now and is checked in at once, so clinic hours and free slots do not apply.
+ * A booking the patient already has today is checked in instead of a new visit.
+ * Without a chosen doctor the visit goes to the only doctor, or stays open for
+ * the first doctor who starts the consultation.
+ */
+async function walkIn(db:Firestore,uid:string,input:Record<string,unknown>,now:Date):Promise<Record<string,unknown>>{
+  const clinicId=id(input.clinicId),operationId=id(input.operationId),patientId=id(input.patientId);
+  const clinicRef=db.doc(`clinics/${clinicId}`),visitRef=clinicRef.collection("appointments").doc(operationId);
+  return db.runTransaction(async tx=>{
+    const [actor,clinicDoc,platform,patient,prior]=await tx.getAll(db.doc(`users/${uid}`),clinicRef,db.doc("platform_settings/modules"),clinicRef.collection("patients").doc(patientId),visitRef);
+    if(!actor.exists||!clinicDoc.exists) throw new HttpsError("permission-denied","Clinic access is unavailable");
+    const clinic=clinicDoc.data()!,r=access(actor.data()!,clinic,clinicId,platform.data()??{});
+    if(!r.some(v=>[...administrators,"reception","receptionist"].includes(v))) throw new HttpsError("permission-denied","Only reception can add a walk-in patient");
+    if(clinic.operational_v2===false) throw new HttpsError("failed-precondition","This clinic has not migrated scheduling yet");
+    if(prior.exists){
+      if(prior.data()?.patient_id!==patientId) throw new HttpsError("already-exists","Appointment ID is already in use");
+      return {status:"confirmed",appointmentId:operationId};
+    }
+    if(!patient.exists) throw new HttpsError("not-found","Register the patient first");
+    const zone=String(clinic.timezone??"Asia/Kolkata"),today=localParts(now,zone).day;
+    const [visits,members]=await Promise.all([
+      tx.get(clinicRef.collection("appointments").where("patient_id","==",patientId)),
+      tx.get(db.collection("users").where("clinic_ids","array-contains",clinicId)),
+    ]);
+    const doctors=members.docs.filter(u=>u.data().status==="approved"&&roles(u.data(),clinicId).some(v=>clinical.includes(v)));
+    const doctor=doctors.length===1?{practitioner_id:doctors[0].id,practitioner_name:doctors[0].data().display_name??doctors[0].data().name??doctors[0].id}:{};
+    const arrival={status:"confirmed",arrival_at:FieldValue.serverTimestamp(),arrival_by:uid,updated_at:FieldValue.serverTimestamp()};
+    const booked=visits.docs.filter(d=>["booked","pending","confirmed"].includes(d.data().status)&&localParts(d.data().scheduled_at.toDate(),zone).day===today)
+      .sort((a,b)=>a.data().scheduled_at.toMillis()-b.data().scheduled_at.toMillis())[0];
+    if(booked){
+      if(!booked.data().arrival_at) tx.update(booked.ref,{...(booked.data().practitioner_id?{}:doctor),...arrival});
+    }else{
+      const p=patient.data()!;
+      tx.create(visitRef,{patient_id:patientId,patient_name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(" "),phone:p.phone??"",email:p.email??"",locale:p.locale??"en",notification_consent:false,
+        scheduled_at:Timestamp.fromDate(now),duration_minutes:15,...doctor,reason:"",source:"walk_in",created_by:uid,
+        doctor_fee:0,clinic_fee:0,amount_paid:0,created_at:FieldValue.serverTimestamp(),...arrival});
+    }
+    const appointmentId=booked?.id??operationId;
+    tx.set(clinicRef.collection("audit_logs").doc(`${uid}_${operationId}`),{action:"operational_walkIn",actor_id:uid,appointment_id:appointmentId,operation_id:operationId,created_at:FieldValue.serverTimestamp()});
+    return {status:"confirmed",appointmentId};
+  });
 }
 
 /** Server-only writer for clinics on operational_v2 (on unless set to false).
@@ -49,7 +93,9 @@ function access(user:DocumentData,clinic:DocumentData,clinicId:string,modules:Do
 export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date()){
   return async(request:{auth?:{uid:string}|null;data:Record<string,unknown>})=>{
     if(!request.auth) throw new HttpsError("unauthenticated","Sign in first");
-    const uid=request.auth.uid, input=request.data, clinicId=id(input.clinicId), doctorId=id(input.doctorId), operationId=id(input.operationId);
+    const uid=request.auth.uid, input=request.data??{};
+    if(input.kind==="walkIn") return walkIn(db,uid,input,now());
+    const clinicId=id(input.clinicId), doctorId=id(input.doctorId), operationId=id(input.operationId);
     const kind=String(input.kind);
     if(!["book","availability","checkIn","assign"].includes(kind)) throw new HttpsError("invalid-argument","Unsupported operation");
     const instant=new Date(String(input.start));
@@ -84,7 +130,8 @@ export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date(
         .where("scheduled_at","<=",Timestamp.fromMillis(instant.getTime()+36*3600000)));
       const appointments=existing.docs.filter(doc=>{
         const a=doc.data();return !["cancelled","no_show"].includes(a.status)&&
-          (!a.practitioner_id||a.practitioner_id===doctorId)&&localParts(a.scheduled_at.toDate(),zone).day===local.day;
+          // A walk-in waits its turn; it never holds a slot for every doctor.
+          (a.practitioner_id===doctorId||(!a.practitioner_id&&a.source!=="walk_in"))&&localParts(a.scheduled_at.toDate(),zone).day===local.day;
       });
       let result:Record<string,unknown>;
       if(kind==="availability"){
@@ -157,13 +204,17 @@ export function createOperationalHandler(db:Firestore,now:()=>Date=()=>new Date(
 export const operationalCommand=onCall({region:"asia-south1"},request=>
   createOperationalHandler(getFirestore())({auth:request.auth,data:request.data}));
 
-export const operationalPractitioners=onCall({region:"asia-south1"},async request=>{
+/** Who can be booked. Nurses may look at the calendar but never write to it. */
+export const createPractitionersHandler=(db:Firestore)=>async(request:{auth?:{uid:string}|null;data?:Record<string,unknown>|null})=>{
   if(!request.auth) throw new HttpsError("unauthenticated","Sign in first");
-  const db=getFirestore(),clinicId=id(request.data.clinicId);
+  const viewers=["nurse","vaccinator","vaccination"],clinicId=id(request.data?.clinicId);
   const [actor,clinic,platform]=await db.getAll(db.doc(`users/${request.auth.uid}`),db.doc(`clinics/${clinicId}`),db.doc("platform_settings/modules"));
-  const r=access(actor.data()??{},clinic.data()??{},clinicId,platform.data()??{});
-  const broad=r.some(v=>[...administrators,"reception","receptionist"].includes(v));
+  const r=access(actor.data()??{},clinic.data()??{},clinicId,platform.data()??{},viewers);
+  const broad=r.some(v=>[...administrators,"reception","receptionist",...viewers].includes(v));
   const users=await db.collection("users").where("clinic_ids","array-contains",clinicId).get();
   return {enabled:clinic.data()?.operational_v2!==false,doctors:users.docs.filter(u=>u.data().status==="approved"&&roles(u.data(),clinicId).some(v=>clinical.includes(v))&&(broad||u.id===request.auth!.uid))
     .map(u=>({id:u.id,name:u.data().display_name??u.data().name??u.id}))};
-});
+};
+
+export const operationalPractitioners=onCall({region:"asia-south1"},request=>
+  createPractitionersHandler(getFirestore())({auth:request.auth,data:request.data}));

@@ -247,6 +247,12 @@ class PrescriptionModel {
   final String clinicalAuthorId;
   final Map<String, dynamic> clinicalPrintContext;
 
+  /// Nothing clinical was written, so there is nothing to sign or print.
+  bool get isBlank =>
+      diagnoses.every((d) => d.trim().isEmpty) &&
+      medicines.every((m) => m.name.trim().isEmpty) &&
+      '$complaints$vitals$investigation$advice'.trim().isEmpty;
+
   DateTime get visitTimestamp => createdAt ?? visitDate ?? DateTime.now();
 
   bool canStartNewVisitAt(DateTime now) =>

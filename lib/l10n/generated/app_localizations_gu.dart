@@ -76,7 +76,7 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get userAuthenticationFailed =>
-      'વપરાશકર્તા પ્રમાણીકરણ નિષ્ફળ થયું. કૃપા કરીને ફરી પ્રયાસ કરો!';
+      'ઇમેઇલ કે પાસવર્ડ સાચો નથી. તપાસીને ફરી પ્રયાસ કરો.';
 
   @override
   String get sendResetEmail => 'રીસેટ ઈમેલ મોકલો';

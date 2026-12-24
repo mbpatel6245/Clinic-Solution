@@ -21,7 +21,11 @@ class DurableBookingWorkspace extends StatefulWidget {
     this.ownDoctorId,
     this.initialPatient,
     this.onComplete,
+    this.canBook = true,
   });
+
+  /// False shows the calendar only, for staff who do not make bookings.
+  final bool canBook;
   final ClinicProfile clinic;
   final PatientModel? initialPatient;
   final ValueChanged<AppointmentModel>? onComplete;
@@ -126,7 +130,10 @@ class _DurableBookingWorkspaceState extends State<DurableBookingWorkspace>
               ownDoctorId: widget.ownDoctorId,
               initialPatient: widget.initialPatient,
               onComplete: widget.onComplete,
-              onWorkOffline: () => setState(() => offline = true),
+              canBook: widget.canBook,
+              onWorkOffline: widget.canBook
+                  ? () => setState(() => offline = true)
+                  : null,
             )
           : sync == null
           ? AppPage(

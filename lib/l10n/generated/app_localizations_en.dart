@@ -76,7 +76,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get userAuthenticationFailed =>
-      'User authentication failed. Please try again!';
+      'The email or password is not right. Check them and try again.';
 
   @override
   String get sendResetEmail => 'Send Reset email';

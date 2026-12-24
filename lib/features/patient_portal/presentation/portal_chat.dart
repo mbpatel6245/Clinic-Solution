@@ -113,7 +113,8 @@ class _PortalChatViewState extends State<PortalChatView> {
   }
 
   void _markRead(int count) {
-    if (count == _seen) return;
+    // Before the first message there is no conversation to mark.
+    if (count == 0 || count == _seen) return;
     _seen = count;
     unawaited(
       widget.repository

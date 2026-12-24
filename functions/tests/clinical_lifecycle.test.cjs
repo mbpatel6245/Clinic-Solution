@@ -124,3 +124,25 @@ test('patient access can be revoked without editing the signed version, includin
   assert.equal((await f.ref.get()).data().state,'draft');
   assert.deepEqual((await f.ref.collection('versions').doc('1').get()).data(),immutable);
 });
+
+test('an empty record cannot be signed',async()=>{
+  const f=await fixture(),empty={diagnoses:[' '],complaints:' ',vitals:'',investigation:'',advice:'',medicines:[{name:''}],visit_date:'2026-10-28T09:00:00.000Z',follow_up_date:null};
+  await f.call({record:empty});
+  await assert.rejects(f.sign(),e=>e.code==='failed-precondition'&&e.message.startsWith('empty-record'));
+  assert.equal((await f.projection.get()).exists,false);
+  await f.call({operationId:'fill',expectedRevision:1,record:{...empty,advice:'Rest'}});
+  assert.equal((await f.sign(2)).state,'signed');
+});
+test('the first doctor who starts an unassigned walk-in keeps it',async()=>{
+  const f=await fixture(),ref=db.doc(`clinics/${f.clinicId}/appointments/queue`);
+  await ref.set({patient_id:'patient',status:'confirmed',arrival_at:Timestamp.now()});
+  await f.call();
+  assert.equal((await ref.get()).data().practitioner_id,f.uid);
+  await assert.rejects(f.run({auth:{uid:f.other},data:{...f.input,encounterId:'second',operationId:'late'}}),e=>e.code==='permission-denied');
+  await f.sign();
+  assert.equal((await ref.get()).data().status,'completed');
+});
+test('a call without details is refused, not a server fault',async()=>{
+  const f=await fixture();
+  await assert.rejects(f.run({auth:{uid:f.uid},data:null}),e=>e.code==='invalid-argument');
+});

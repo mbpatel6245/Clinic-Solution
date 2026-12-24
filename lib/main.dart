@@ -13,6 +13,7 @@ import 'core/platform/app_backend.dart';
 import 'core/platform/push_notifications.dart';
 import 'core/platform/firebase_runtime.dart';
 import 'core/platform/linux_backend.dart';
+import 'core/platform/tap_gate.dart';
 import 'core/auth/clinic_auth.dart' show ClinicAuth;
 import 'core/auth/firebase_clinic_auth.dart';
 import 'core/store/firestore_store.dart';
@@ -30,7 +31,7 @@ import 'services/session_controller.dart';
 import 'services/sync_status_service.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
+  ClinicWidgetsBinding.ensureInitialized();
   // Clean web addresses (/home, not /login#/home). The server and the
   // service worker already send every unknown path to index.html, and old
   // #/ links still open the right page (see initialClinicLocation).

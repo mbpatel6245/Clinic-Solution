@@ -21,7 +21,7 @@
   "registerSuccessfully": "सफलतापूर्वक पंजीकृत!",
   "name": "नाम",
   "nameRequired": "नाम आवश्यक",
-  "userAuthenticationFailed": "उपयोगकर्ता प्रमाणीकरण विफल हुआ। कृपया पुनः प्रयास करें!",
+  "userAuthenticationFailed": "ईमेल या पासवर्ड सही नहीं है। जाँचकर फिर कोशिश करें।",
   "sendResetEmail": "रीसेट ईमेल भेजें",
   "forgotPasswordLabel": "पासवर्ड भूल गए",
   "newPrescription": "नया नुस्खा",

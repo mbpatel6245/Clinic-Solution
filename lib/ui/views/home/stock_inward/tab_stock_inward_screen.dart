@@ -378,6 +378,7 @@ class _SaleDialogState extends State<_SaleDialog> {
   final _patient = TextEditingController();
   final _quantity = TextEditingController(text: '1');
   bool _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -391,14 +392,14 @@ class _SaleDialogState extends State<_SaleDialog> {
     if (quantity == null ||
         quantity <= 0 ||
         quantity > widget.item.remainingQuantity) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.tr('stock', 'enterAValidAvailableQuantity')),
-        ),
-      );
+      setState(() => _error = 'enterAValidAvailableQuantity');
       return;
     }
-    setState(() => _saving = true);
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<FirebaseFireStore>().sellInventoryItem(
         widget.item,
@@ -408,10 +409,13 @@ class _SaleDialogState extends State<_SaleDialog> {
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$error')));
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        // Somebody else sold it meanwhile, or the save itself failed.
+        _error = error is StateError
+            ? 'enterAValidAvailableQuantity'
+            : 'notSaved';
+      });
     }
   }
 
@@ -433,6 +437,7 @@ class _SaleDialogState extends State<_SaleDialog> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             labelText: context.tr('stock', 'quantity'),
+            errorText: _error == null ? null : context.tr('stock', _error!),
             helperText:
                 '${widget.item.remainingQuantity} ${widget.item.unit} available',
           ),
@@ -496,6 +501,7 @@ class _AdjustmentDialog extends StatefulWidget {
 class _AdjustmentDialogState extends State<_AdjustmentDialog> {
   final _amount = TextEditingController();
   bool _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -504,33 +510,34 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final value = double.tryParse(_amount.text);
-    final strings = AppLocalizations.of(context)!;
     if (value == null || value <= 0) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.invalidNumber)));
+      setState(() => _error = AppLocalizations.of(context)!.invalidNumber);
       return;
     }
     if (!widget.add && value > widget.item.remainingQuantity) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.invalidNumber)));
+      setState(
+        () => _error = context.tr('stock', 'enterAValidAvailableQuantity'),
+      );
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<FirebaseFireStore>().adjustInventory(
         widget.item.id,
         widget.add ? value : -value,
       );
       if (mounted) Navigator.pop(context);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        _error = context.tr('stock', 'notSaved');
+      });
     }
   }
 
@@ -545,6 +552,7 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: '${strings.amount} (${widget.item.unit})',
+          errorText: _error,
         ),
         onSubmitted: (_) => _save(),
       ),
@@ -582,7 +590,7 @@ class _InventoryFormState extends State<_InventoryForm> {
   late String _unit;
   DateTime? _purchaseDate;
   DateTime? _expiryDate;
-  bool _saving = false;
+  bool _saving = false, _failed = false;
 
   @override
   void initState() {
@@ -622,7 +630,7 @@ class _InventoryFormState extends State<_InventoryForm> {
     super.dispose();
   }
 
-  double _number(String key) => double.tryParse(_fields[key]!.text) ?? 0;
+  double _number(String key) => double.tryParse(_fields[key]!.text.trim()) ?? 0;
 
   Future<void> _pickDate(bool expiry) async {
     final value = await showDatePicker(
@@ -638,18 +646,15 @@ class _InventoryFormState extends State<_InventoryForm> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
     final quantity = _number('quantity');
     final remaining = _fields['remaining']!.text.trim().isEmpty
         ? quantity
         : _number('remaining');
-    if (quantity <= 0 || remaining < 0 || remaining > quantity) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.invalidNumber)),
-      );
-      return;
-    }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     try {
       await context.read<FirebaseFireStore>().saveInventoryItem(
         InventoryItem(
@@ -682,12 +687,12 @@ class _InventoryFormState extends State<_InventoryForm> {
         ),
       );
       Navigator.pop(context);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
     }
   }
 
@@ -779,6 +784,11 @@ class _InventoryFormState extends State<_InventoryForm> {
         ),
       ),
       actions: [
+        if (_failed)
+          Text(
+            context.tr('stock', 'notSaved'),
+            style: const TextStyle(color: AppColors.danger),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(strings.cancel),
@@ -815,11 +825,12 @@ class _InventoryFormState extends State<_InventoryForm> {
           if (required && (value == null || value.trim().isEmpty)) {
             return strings.requiredField;
           }
-          if (number &&
-              value != null &&
-              value.isNotEmpty &&
-              double.tryParse(value) == null) {
-            return strings.invalidNumber;
+          if (!number || value == null || value.trim().isEmpty) return null;
+          final amount = double.tryParse(value.trim());
+          if (amount == null || amount < 0) return strings.invalidNumber;
+          if (key == 'quantity' && amount == 0) return strings.invalidNumber;
+          if (key == 'remaining' && amount > _number('quantity')) {
+            return context.tr('stock', 'moreThanReceived');
           }
           return null;
         },
