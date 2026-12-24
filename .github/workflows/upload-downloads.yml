@@ -47,7 +47,7 @@ jobs:
 
       - name: Get the files to publish
         if: steps.connection.outputs.connected == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: downloads-bundle
           path: downloads

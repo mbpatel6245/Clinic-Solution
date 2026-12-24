@@ -24,10 +24,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -79,7 +79,7 @@ jobs:
           --build-number "$((100 + ${{ github.run_number }}))"
 
       - name: Upload bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: uvilo-android-${{ inputs.build_name }}-${{ github.run_number }}
           path: build/app/outputs/bundle/release/app-release.aab
