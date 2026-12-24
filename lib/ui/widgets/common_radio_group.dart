@@ -1,4 +1,4 @@
-import 'package:clinic_solution/core/utils/size_utils.dart';
+import 'package:clinic_solution/core/design/app_theme.dart';
 import 'package:clinic_solution/ui/widgets/common_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -38,8 +38,8 @@ class _CommonRadioGroupState<T> extends State<CommonRadioGroup<T>> {
           padding: const EdgeInsets.only(left: 8.0),
           child: CommonText(
             text: widget.title,
-            fontSize: getSize(16),
-            height: getSize(25),
+            fontSize: AppFontSize.title,
+            height: 25,
           ),
         ),
         const SizedBox(height: 2),

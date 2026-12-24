@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../../../core/constants/locale_key.dart';
 import '../../../../core/utils/locale_provider.dart';
 import '../../../../core/utils/responsive_text_util.dart';
-import '../../../../core/utils/size_utils.dart';
 import '../../../../data/datasources/stock_model.dart';
 import '../../../../main.dart';
 import '../../../themes/text_styles.dart';
@@ -81,7 +80,7 @@ class _ManageStockItemState extends State<ManageStockItem> {
                       ? AppLocalizations.of(context)!.updateStockOfData
                       : AppLocalizations.of(context)!.addStockOfData,
                   color: AppColors.primary,
-                  height: getSize(35),
+                  height: 35,
                 ),
               ),
               Expanded(child: addOrUpdateItem(context)),
@@ -309,8 +308,8 @@ class _ManageStockItemState extends State<ManageStockItem> {
                       hintText: '',
                       labelText: AppLocalizations.of(context)!.medicine,
                       //validator: Validator().validatePhone,
-                      height: getSize(40),
-                      fontSize: getSize(16),
+                      height: 40,
+                      fontSize: AppFontSize.title,
                     ),
                   ),
                   const SizedBox(width: 5),
@@ -321,8 +320,8 @@ class _ManageStockItemState extends State<ManageStockItem> {
                       hintText: '',
                       labelText: AppLocalizations.of(context)!.tabletsOrStrips,
                       //validator: Validator().validatePhone,
-                      height: getSize(40),
-                      fontSize: getSize(16),
+                      height: 40,
+                      fontSize: AppFontSize.title,
                     ),
                   ),
                   const SizedBox(width: 5),
@@ -333,8 +332,8 @@ class _ManageStockItemState extends State<ManageStockItem> {
                       hintText: '',
                       labelText: AppLocalizations.of(context)!.box,
                       //validator: Validator().validatePhone,
-                      height: getSize(40),
-                      fontSize: getSize(16),
+                      height: 40,
+                      fontSize: AppFontSize.title,
                     ),
                   ),
                 ],
@@ -454,7 +453,7 @@ class _ManageStockItemState extends State<ManageStockItem> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: getSize(25),
+          height: 25,
           child: Row(
             children: [
               CommonText(
@@ -525,8 +524,8 @@ class _ManageStockItemState extends State<ManageStockItem> {
                   navigatorKey.currentContext!,
                 )!.contentName,
                 //validator: Validator().validatePhone,
-                height: getSize(40),
-                fontSize: getSize(16),
+                height: 40,
+                fontSize: AppFontSize.title,
               ),
             ),
             const SizedBox(width: 5),
@@ -539,8 +538,8 @@ class _ManageStockItemState extends State<ManageStockItem> {
                   navigatorKey.currentContext!,
                 )!.size,
                 //validator: Validator().validatePhone,
-                height: getSize(40),
-                fontSize: getSize(16),
+                height: 40,
+                fontSize: AppFontSize.title,
               ),
             ),
           ],

@@ -11,14 +11,14 @@ const reviewClinic = ClinicProfile(
 
 List<PatientModel> reviewPatients() => [
   for (final (i, n) in const [
-    ('MDF-2034', 'Kavita Rao'),
-    ('MDF-2056', 'Arjun Nair'),
-    ('MDF-2072', 'Meera Iyer'),
-    ('MDF-2091', 'Vikram Singh'),
-    ('MDF-2083', 'Priya Sharma'),
-    ('MDF-2104', 'Suresh Patel'),
-    ('MDF-2118', 'Neha Desai'),
-    ('MDF-2126', 'Amit Joshi'),
+    ('UV-2034', 'Kavita Rao'),
+    ('UV-2056', 'Arjun Nair'),
+    ('UV-2072', 'Meera Iyer'),
+    ('UV-2091', 'Vikram Singh'),
+    ('UV-2083', 'Priya Sharma'),
+    ('UV-2104', 'Suresh Patel'),
+    ('UV-2118', 'Neha Desai'),
+    ('UV-2126', 'Amit Joshi'),
   ].indexed)
     PatientModel(
       id: n.$1,

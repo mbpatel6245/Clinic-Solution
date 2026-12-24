@@ -74,7 +74,7 @@ class _ListOfStocksState extends State<ListOfStocks> {
               //     child: CommonText(
               //   text: AppLocalizations.of(context)!.listOfStockData,
               //   color: Colors.red,
-              //   height: getSize(35),
+              //   height: 35,
               // )),
               Padding(
                 padding: const EdgeInsets.only(left: 10, right: 10),

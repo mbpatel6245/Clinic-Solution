@@ -157,6 +157,19 @@ class AboutScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: ClinicBrand.name,
+                applicationLegalese: ClinicBrand.copyright,
+              ),
+              icon: const Icon(Icons.description_outlined, size: 18),
+              label: Text(t('licences')),
+            ),
+          ),
         ],
       ),
     );
