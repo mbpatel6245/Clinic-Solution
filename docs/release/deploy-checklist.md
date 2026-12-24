@@ -289,7 +289,9 @@ Nothing is charged until step 4.
    The Razorpay webhook already sends `payment_link.paid`; nothing to add.
 3. For each clinic: in Razorpay Dashboard > **Route > Linked accounts**, add
    the clinic (business name, PAN, bank account; Razorpay checks the bank).
-   Copy its id (`acc_...`). In Uvilo, open **All clinics > Paid
+   Leave its settlement schedule on the default: Razorpay says a linked
+   account's own schedule overrides the one-day hold Uvilo puts on each
+   transfer. Copy its id (`acc_...`). In Uvilo, open **All clinics > Paid
    video consults**, press **Add account** on that clinic and paste the id.
 4. On the same card, set the commission (default 5%) and switch **Paid
    video consults** on. Removing a clinic's account turns fees off for that
@@ -301,7 +303,12 @@ Nothing is charged until step 4.
    transferred on hold until one day after the visit, then settles to its
    bank. A clinic administrator can refund from the same card before or
    after that; the refund also takes the clinic's share back.
-7. Tax: charge 18% GST on Uvilo's commission, and check with your CA whether
+7. Before switching on for real clinics, test once with a small fee (for
+   example ₹100 on a test clinic): pay, check the transfer under Route >
+   Transfers (on hold), then refund it and check the reversal. If a transfer
+   ever fails (for example while Route is not yet enabled), the payment is
+   still recorded; send the clinic's share by hand from Route > Payments.
+8. Tax: charge 18% GST on Uvilo's commission, and check with your CA whether
    section 194-O TDS (0.1%) applies to the clinic's share.
 
 ## 15. Paid services: owner on/off, monthly limits, per-clinic stop

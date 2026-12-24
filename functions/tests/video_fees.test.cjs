@@ -89,7 +89,7 @@ test('fee is set, paid through Razorpay, split to the clinic and refundable',asy
   assert.equal((await events('evt_v1',event)).applied,false);
   await sendVideoTransfer(db,pay,t,NOW.getTime());
   const sent=calls.find(c=>c[0]==='transfer');
-  assert.equal(sent[1],'pay_v1');assert.equal(sent[2].transfers[0].amount,47500);assert.equal(sent[2].transfers[0].on_hold,1);
+  assert.equal(sent[1],'pay_v1');assert.equal(sent[2].transfers[0].amount,47500);assert.equal(sent[2].transfers[0].on_hold,true);
 
   let vp=(await db.doc('clinics/vc/video_payments/a1').get()).data();
   assert.equal(vp.status,'paid');assert.equal(vp.commission_paise,2500);assert.equal(vp.transfer_id,'trf_1');
