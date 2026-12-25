@@ -52,7 +52,7 @@ export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
 export {ownerDashboard} from "./owner_dashboard.js";
 import {eraseClinicData} from "./owner_admin.js";
-export {auditOwnerOpenings, auditPlatformSettings} from "./owner_admin.js";
+export {auditOwnerOpenings, auditPlatformSettings, eraseDepartedClinicsNightly} from "./owner_admin.js";
 export {accessRequestCommand} from "./access_requests.js";
 export {clinicDataExport} from "./clinic_export.js";
 export {videoConsultCommand} from "./video_consults.js";

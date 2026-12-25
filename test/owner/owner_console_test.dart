@@ -261,6 +261,38 @@ void main() {
     expect(server.last('purgeClinic')!['confirmName'], 'old clinic');
   });
 
+  testWidgets('a deleted clinic shows its erase date and can be kept', (
+    tester,
+  ) async {
+    final server = FakeOwnerServer();
+    await _pump(
+      tester,
+      OwnerClinicsPage(
+        console: server.console,
+        onEnter: (_) {},
+        onCreate: () {},
+        onApprove: (_, _) async => false,
+      ),
+    );
+    expect(
+      find.textContaining('Records will be erased on Mar 15, 2027'),
+      findsOneWidget,
+    );
+    server.statsAnswer = {
+      ...ownerStatsFixture,
+      'trash': [
+        {'id': 't1', 'name': 'Old Clinic', 'kept': true, 'erase_at': null},
+      ],
+    };
+    await tester.tap(find.byKey(const ValueKey('keep-t1')));
+    await tester.pumpAndSettle();
+    expect(server.last('keepDeletedClinic')!['keep'], isTrue);
+    expect(find.textContaining('Records are kept until'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('keep-t1')));
+    await tester.pumpAndSettle();
+    expect(server.last('keepDeletedClinic')!['keep'], isFalse);
+  });
+
   testWidgets('records left by a removed clinic can be erased', (tester) async {
     final server = FakeOwnerServer();
     await _pump(

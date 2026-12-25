@@ -139,6 +139,8 @@ class OwnerStats {
           name: '${t['name'] ?? ''}',
           withMain: t['with_main'] == true,
           deletedAt: DateTime.tryParse('${t['deleted_at']}')?.toLocal(),
+          eraseAt: DateTime.tryParse('${t['erase_at']}')?.toLocal(),
+          kept: t['kept'] == true,
         ),
     ],
     leftovers: [
@@ -172,12 +174,20 @@ class DeletedClinic {
     required this.name,
     this.withMain = false,
     this.deletedAt,
+    this.eraseAt,
+    this.kept = false,
   });
   final String id, name;
 
   /// A branch deleted together with its main clinic; it comes back with it.
   final bool withMain;
   final DateTime? deletedAt;
+
+  /// When its records are erased by themselves. Null while [kept].
+  final DateTime? eraseAt;
+
+  /// The owner chose to keep the records past the 90 days.
+  final bool kept;
 }
 
 /// Someone who registered a clinic and waits for the owner's approval. The

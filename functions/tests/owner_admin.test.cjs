@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {initializeApp,deleteApp}=require('firebase-admin/app');
 const {getFirestore,Timestamp}=require('firebase-admin/firestore');
 const {createOwnerHandler}=require('../lib/owner_dashboard.js');
-const {logOwnerOpening}=require('../lib/owner_admin.js');
+const {logOwnerOpening,eraseDepartedClinics}=require('../lib/owner_admin.js');
 const {clinicNameKey}=require('../lib/branches.js');
 if(!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST??''))throw Error('Local Firestore emulator required');
 const app=initializeApp({projectId:'demo-owner-admin'},'owner-admin'),db=getFirestore(app);
@@ -195,4 +195,78 @@ test('records left by a removed clinic are listed and can be erased',async()=>{
   assert.deepEqual((await get('users/admin')).clinic_ids,['c1']);
   assert.ok(await get('clinics/c1'));
   assert.ok((await audits()).includes('clinic_leftovers_erased'));
+});
+
+const DAY=86400000,NOW=new Date('2027-06-01T00:00:00Z');
+const deletedDaysAgo=(d,p='clinics/c1')=>db.doc(p).update({deleted_at:Timestamp.fromMillis(NOW.getTime()-d*DAY),active:false});
+const trashGroup=async days=>{
+  await call('trashClinic',{clinicId:'c1'});
+  for(const id of ['c1','b1','b2']) await deletedDaysAgo(days,`clinics/${id}`);
+};
+
+test('a clinic that left is erased within 90 days with its branches, and nothing else is touched',async()=>{
+  const w=(p,d)=>db.doc(p).set(d);
+  await Promise.all([
+    w('clinics/c1/patients/p1',{name:'Old'}),w('clinics/b1/prescriptions/r1/history/h1',{v:1}),
+    w('clinics/open',{name:'Open Clinic',active:true}),w('clinics/open/patients/p1',{name:'Stays'}),
+    w('clinics/paused',{name:'Paused',active:false,suspended_at:Timestamp.fromMillis(0)}),w('clinics/paused/patients/p1',{name:'Stays'}),
+    w('clinics/recent',{name:'Recent',deleted_at:Timestamp.fromMillis(NOW.getTime()-84*DAY)}),w('clinics/recent/patients/p1',{name:'Stays'}),
+    w('notification_outbox/mine',{job:{clinicId:'c1',recipient:'a@example.com'}}),w('notification_outbox/other',{job:{clinicId:'open'}}),
+    w('ai_output_reports/mine',{clinic_id:'b1'}),w('ai_output_reports/other',{clinic_id:'open'}),
+    w('platform_clinic_notes/c1',{note:'x'}),
+  ]);
+  await trashGroup(85);
+  assert.deepEqual(await eraseDepartedClinics(db,NOW),{erased:1,failed:0});
+  for(const id of ['c1','b1','b2']){
+    assert.equal(await get(`clinics/${id}`),undefined);
+    assert.equal((await db.doc(`clinics/${id}`).listCollections()).length,0);
+  }
+  for(const p of ['clinics/open','clinics/open/patients/p1','clinics/paused','clinics/paused/patients/p1','clinics/recent',
+    'clinics/recent/patients/p1','notification_outbox/other','ai_output_reports/other','users/pat']) assert.ok(await get(p),p);
+  for(const p of ['notification_outbox/mine','ai_output_reports/mine','platform_clinic_notes/c1','public_clinics/c1',
+    `clinic_name_keys/${clinicNameKey('Maruti Clinic')}`]) assert.equal(await get(p),undefined,p);
+  assert.deepEqual((await get('users/admin')).clinic_ids,[]);
+  assert.equal((await db.collection('clinic_erasures').get()).size,0);
+  assert.ok((await audits()).includes('clinic_auto_purged'));
+  assert.deepEqual(await eraseDepartedClinics(db,NOW),{erased:0,failed:0});
+});
+
+test('a restored clinic, or one whose branch is open, is not erased',async()=>{
+  await trashGroup(300);
+  await call('restoreClinic',{clinicId:'c1'});
+  await eraseDepartedClinics(db,NOW);
+  assert.ok(await get('clinics/c1'));
+  await deletedDaysAgo(300);
+  await eraseDepartedClinics(db,NOW);
+  assert.ok(await get('clinics/c1'));assert.ok(await get('clinics/b1'));
+});
+
+test('kept records stay until released, and then wait at least 7 days',async()=>{
+  await fails(call('keepDeletedClinic',{clinicId:'c1',keep:true}),'not-in-trash');
+  await trashGroup(400);
+  await fails(call('keepDeletedClinic',{clinicId:'b1',keep:true}),'main-clinic-deleted');
+  await call('keepDeletedClinic',{clinicId:'c1',keep:true});
+  const listed=(await call('stats')).trash.find(t=>t.id==='c1');
+  assert.equal(listed.kept,true);assert.equal(listed.erase_at,null);
+  await eraseDepartedClinics(db,NOW);
+  assert.ok(await get('clinics/c1'));
+  await call('keepDeletedClinic',{clinicId:'c1',keep:false});
+  const at=Date.parse((await call('stats')).trash.find(t=>t.id==='c1').erase_at);
+  assert.ok(at>Date.now()+6*DAY);
+  // The old deletion date is long past the limit; the release date is what counts.
+  assert.equal((await eraseDepartedClinics(db,new Date(at-DAY))).erased,0);
+  assert.equal((await eraseDepartedClinics(db,new Date(at+1000))).erased,1);
+  assert.equal(await get('clinics/c1'),undefined);
+});
+
+test('a clinic Razorpay still charges is not erased, and a cut-short erase is finished later',async()=>{
+  await trashGroup(100);
+  await db.doc('clinics/c1/billing/subscription').set({status:'active'});
+  assert.deepEqual(await eraseDepartedClinics(db,NOW),{erased:0,failed:1});
+  assert.ok(await get('clinics/c1'));
+  await db.doc('clinics/half/patients/p1').set({name:'Left Over'});
+  await db.doc('clinic_erasures/half').set({});
+  await eraseDepartedClinics(db,NOW);
+  assert.equal(await get('clinics/half/patients/p1'),undefined);
+  assert.equal(await get('clinic_erasures/half'),undefined);
 });
