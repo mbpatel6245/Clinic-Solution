@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +13,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../core/platform/app_check_setup.dart';
 import '../../../../core/platform/public_booking_client.dart';
+import '../../../../core/platform/tab_storage.dart';
 import '../../../../features/public_site/data/public_clinic_repository.dart';
 import '../../../../l10n/ui_text.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_pages.dart';
@@ -81,6 +85,8 @@ class _TabAppointmentsState extends State<TabAppointments> {
     }
     final saved = await showDialog<bool>(
       context: context,
+      // A stray tap beside the form must not throw away what was typed.
+      barrierDismissible: false,
       builder: (_) => _AppointmentForm(
         appointment: appointment,
         hours: clinic == null
@@ -381,20 +387,36 @@ class _AppointmentCard extends StatelessWidget {
       };
 }
 
-/// Signed-out booking for a published clinic page.
-Future<bool?> showPublicBookingForm(
-  BuildContext context, {
-  required String clinicId,
-  List<PublicDoctor> doctors = const [],
-  BookingHours? hours,
-}) => showDialog<bool>(
-  context: context,
-  builder: (_) => _AppointmentForm(
+/// Signed-out booking for a published clinic page. It fills a page of its own
+/// rather than a dialog, and remembers what was typed for this browser tab, so
+/// a stray tap, the back button or a reload does not lose it.
+class PublicBookingForm extends StatelessWidget {
+  const PublicBookingForm({
+    super.key,
+    required this.clinicId,
+    required this.onClose,
+    this.doctors = const [],
+    this.hours,
+    this.submit,
+  });
+
+  final String clinicId;
+  final VoidCallback onClose;
+  final List<PublicDoctor> doctors;
+  final BookingHours? hours;
+
+  /// Tests replace the network with this.
+  final Future<void> Function(AppointmentModel appointment)? submit;
+
+  @override
+  Widget build(BuildContext context) => _AppointmentForm(
     publicClinicId: clinicId,
     publicDoctors: doctors,
     hours: hours,
-  ),
-);
+    onClose: onClose,
+    submit: submit,
+  );
+}
 
 /// When a clinic sees patients, so the form only offers times it is open.
 class BookingHours {
@@ -462,6 +484,7 @@ class _AppointmentForm extends StatefulWidget {
     this.publicClinicId = '',
     this.publicDoctors = const [],
     this.submit,
+    this.onClose,
     this.hours,
     this.name = '',
     this.email = '',
@@ -473,6 +496,9 @@ class _AppointmentForm extends StatefulWidget {
   final String name, email;
 
   final AppointmentModel? appointment;
+
+  /// Set when the form is a page instead of a dialog.
+  final VoidCallback? onClose;
 
   /// Tests replace the network or Firestore save with this.
   final Future<void> Function(AppointmentModel appointment)? submit;
@@ -522,12 +548,135 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       _date = day;
       _time = _hours!.times(day, DateTime.now()).first;
     }
+    if (_isPage) {
+      _restoreDraft();
+      for (final field in _fields.values) {
+        field.addListener(_saveDraftSoon);
+      }
+      // Leaving the browser tab: it may be reloaded when they come back.
+      _lifecycle = AppLifecycleListener(onInactive: _saveDraft);
+    }
+  }
+
+  bool get _isPage => widget.onClose != null;
+
+  void _close([bool? saved]) =>
+      _isPage ? widget.onClose!() : Navigator.pop(context, saved);
+
+  // ---- What a visitor typed, kept for this browser tab only.
+
+  static const _draftLife = Duration(minutes: 30);
+  Timer? _draftTimer;
+  AppLifecycleListener? _lifecycle;
+
+  String get _draftKey => 'booking-draft:${widget.publicClinicId}';
+
+  Map<String, TextEditingController> get _fields => {
+    'name': _name,
+    'phone': _phone,
+    'email': _email,
+    'reason': _reason,
+    'notes': _notes,
+  };
+
+  bool get _typed => _fields.values.any((f) => f.text.trim().isNotEmpty);
+
+  void _saveDraftSoon() {
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 300), _saveDraft);
+  }
+
+  void _saveDraft() {
+    _draftTimer?.cancel();
+    if (_done) return;
+    writeTabValue(
+      _draftKey,
+      !_typed
+          ? null
+          : jsonEncode({
+              for (final MapEntry(:key, :value) in _fields.entries)
+                key: value.text,
+              'consent': _notificationConsent,
+              'doctor': _doctorId,
+              'at': DateTime(
+                _date.year,
+                _date.month,
+                _date.day,
+                _time.hour,
+                _time.minute,
+              ).toIso8601String(),
+              'saved': DateTime.now().toIso8601String(),
+            }),
+    );
+  }
+
+  void _restoreDraft() {
+    try {
+      final draft =
+          jsonDecode(readTabValue(_draftKey) ?? '') as Map<String, dynamic>;
+      final now = DateTime.now();
+      if (now.difference(DateTime.parse('${draft['saved']}')) > _draftLife) {
+        writeTabValue(_draftKey, null);
+        return;
+      }
+      for (final MapEntry(:key, :value) in _fields.entries) {
+        value.text = '${draft[key] ?? ''}';
+      }
+      _notificationConsent = draft['consent'] == true;
+      if (widget.publicDoctors.any((d) => d.id == draft['doctor'])) {
+        _doctorId = '${draft['doctor']}';
+      }
+      final at = DateTime.parse('${draft['at']}');
+      final time = TimeOfDay.fromDateTime(at);
+      final offered = _hours?.times(at, now).contains(time);
+      if (offered ?? at.isAfter(now)) {
+        _date = DateTime(at.year, at.month, at.day);
+        _time = time;
+      }
+    } catch (_) {
+      // Nothing saved, or not readable: start with an empty form.
+    }
+  }
+
+  /// Cancel and the close button. Asks first when something was typed.
+  Future<void> _cancel() async {
+    if (_saving) return;
+    if (_isPage && _typed) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(_t('bookLeaveTitle')),
+          content: Text(_t('bookLeaveBody')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(_t('bookLeave')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(_t('bookStay')),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+      for (final field in _fields.values) {
+        field.clear();
+      }
+      _saveDraft();
+    }
+    _close();
   }
 
   BookingHours? get _hours =>
       widget.hours?.usable == true ? widget.hours : null;
 
-  void _setDate(DateTime day) => setState(() {
+  void _choose(VoidCallback change) {
+    setState(change);
+    if (_isPage) _saveDraftSoon();
+  }
+
+  void _setDate(DateTime day) => _choose(() {
     _date = day;
     final times = _hours?.times(day, DateTime.now()) ?? const [];
     if (times.isNotEmpty && !times.contains(_time)) _time = times.first;
@@ -545,7 +694,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
             context: context,
             initialTime: _time,
           );
-          if (value != null && mounted) setState(() => _time = value);
+          if (value != null && mounted) _choose(() => _time = value);
         },
       );
     }
@@ -559,12 +708,14 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         for (final time in times)
           DropdownMenuItem(value: time, child: Text(time.format(context))),
       ],
-      onChanged: (value) => setState(() => _time = value ?? _time),
+      onChanged: (value) => _choose(() => _time = value ?? _time),
     );
   }
 
   @override
   void dispose() {
+    if (_isPage) _saveDraft();
+    _lifecycle?.dispose();
     _name.dispose();
     _phone.dispose();
     _email.dispose();
@@ -636,6 +787,10 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         await context.read<FirebaseFireStore>().saveAppointment(appointment);
       }
       if (!mounted) return;
+      if (_isPage) {
+        _draftTimer?.cancel();
+        writeTabValue(_draftKey, null);
+      }
       if (widget.appointment == null) {
         setState(() {
           _saving = false;
@@ -759,7 +914,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
             subtitle: Text(_t('bookConsentHint')),
             value: _notificationConsent,
             onChanged: (value) =>
-                setState(() => _notificationConsent = value ?? false),
+                _choose(() => _notificationConsent = value ?? false),
           ),
         ),
       ]),
@@ -787,7 +942,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                   ),
                 ),
             ],
-            onChanged: (value) => setState(() => _doctorId = value ?? ''),
+            onChanged: (value) => _choose(() => _doctorId = value ?? ''),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -975,10 +1130,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                 : Text(editing ? strings.save : _t('bookConfirm')),
           ),
           const SizedBox(height: AppSpacing.sm),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(strings.cancel),
-          ),
+          OutlinedButton(onPressed: _cancel, child: Text(strings.cancel)),
         ],
       ),
     );
@@ -1125,7 +1277,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => _close(true),
             child: Text(_t('bookDone')),
           ),
         ),
@@ -1138,6 +1290,73 @@ class _AppointmentFormState extends State<_AppointmentForm> {
     final strings = AppLocalizations.of(context)!;
     final text = Theme.of(context).textTheme;
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    final content = _done
+        ? _confirmation(strings)
+        : Form(
+            key: _formKey,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 760;
+                final form = Column(children: _formSections(strings));
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppHeading(
+                                level: 1,
+                                child: Text(
+                                  widget.appointment == null
+                                      ? strings.bookAppointment
+                                      : _t('bookEditTitle'),
+                                  style: text.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                _t('bookIntro'),
+                                style: text.bodyMedium?.copyWith(
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: strings.cancel,
+                          onPressed: _cancel,
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    if (wide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: form),
+                          const SizedBox(width: AppSpacing.lg),
+                          SizedBox(width: 320, child: _summary(strings)),
+                        ],
+                      )
+                    else ...[
+                      form,
+                      const SizedBox(height: AppSpacing.md),
+                      _summary(strings),
+                    ],
+                  ],
+                );
+              },
+            ),
+          );
+    if (_isPage) return content;
     return Dialog(
       backgroundColor: AppColors.canvas,
       insetPadding: EdgeInsets.all(narrow ? AppSpacing.sm : AppSpacing.lg),
@@ -1145,72 +1364,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         constraints: const BoxConstraints(maxWidth: 980),
         child: SingleChildScrollView(
           padding: EdgeInsets.all(narrow ? AppSpacing.md : AppSpacing.xl),
-          child: _done
-              ? _confirmation(strings)
-              : Form(
-                  key: _formKey,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final wide = constraints.maxWidth >= 760;
-                      final form = Column(children: _formSections(strings));
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    AppHeading(
-                                      level: 1,
-                                      child: Text(
-                                        widget.appointment == null
-                                            ? strings.bookAppointment
-                                            : _t('bookEditTitle'),
-                                        style: text.headlineSmall?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Text(
-                                      _t('bookIntro'),
-                                      style: text.bodyMedium?.copyWith(
-                                        color: AppColors.inkMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: strings.cancel,
-                                onPressed: () => Navigator.pop(context),
-                                icon: const Icon(Icons.close),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          if (wide)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: form),
-                                const SizedBox(width: AppSpacing.lg),
-                                SizedBox(width: 320, child: _summary(strings)),
-                              ],
-                            )
-                          else ...[
-                            form,
-                            const SizedBox(height: AppSpacing.md),
-                            _summary(strings),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-                ),
+          child: content,
         ),
       ),
     );

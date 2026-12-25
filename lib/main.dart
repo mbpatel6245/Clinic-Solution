@@ -19,6 +19,7 @@ import 'core/platform/third_party_licences.dart';
 import 'core/auth/clinic_auth.dart' show ClinicAuth;
 import 'core/auth/firebase_clinic_auth.dart';
 import 'core/store/firestore_store.dart';
+import 'core/store/renewable_firestore.dart';
 import 'core/store/store.dart' show ClinicStore;
 import 'core/design/app_theme.dart';
 import 'core/design/clinic_brand.dart';
@@ -35,6 +36,7 @@ import 'services/session_controller.dart';
 import 'services/sync_status_service.dart';
 import 'ui/widgets/idle_lock.dart';
 import 'ui/widgets/sign_out.dart';
+import 'ui/widgets/starting_screen.dart';
 
 void main() {
   ClinicWidgetsBinding.ensureInitialized();
@@ -61,11 +63,16 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
   bool _listening = false;
 
   /// Erases the saved clinic data after a sign-out. Firestore only allows it
-  /// while nothing uses it, so the whole app starts again.
+  /// while nothing uses it, so every screen closes and opens again.
   Future<void> _eraseAndRestart() async {
-    if (kIsWeb) return openLoginPage();
     if (!mounted) return;
-    setState(() => _initialization = _restartStore());
+    final restarted = _restartStore();
+    setState(() => _initialization = restarted);
+    try {
+      await restarted;
+    } catch (_) {
+      // The start-up screen shows it, with a Retry button.
+    }
   }
 
   Future<void> _restartStore() async {
@@ -75,8 +82,11 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
       await FirebaseFirestore.instance.terminate();
     } catch (error) {
       debugPrint('Saved data could not be closed: $error');
+      // The page still holds the data; loading it afresh lets go of it.
+      if (kIsWeb) return openLoginPage();
     }
-    await _initializeServices();
+    if (kIsWeb) RenewableFirestore.renewAll();
+    await _openStore();
   }
 
   /// Runs before anything reads the store. A failure (another browser tab
@@ -106,9 +116,21 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     AppBackend.configure(projectId: Firebase.app().options.projectId);
     await AppCheckSetup.activate();
 
+    if (kIsWeb) RenewableFirestore.install();
+    ClinicAuth.instance = FirebaseClinicAuth();
+    await _openStore();
+    if (_listening) return;
+    _listening = true;
+    ClinicAuth.instance.authStateChanges().listen((user) {
+      if (user != null) unawaited(LocalClinicData.cancelErase());
+    });
+    _startPushNotifications();
+  }
+
+  /// Opens Firestore with offline data and finishes an erase that is due.
+  Future<void> _openStore() async {
     final firestore = FirebaseFirestore.instance;
     ClinicStore.instance = FirestoreClinicStore(firestore);
-    ClinicAuth.instance = FirebaseClinicAuth();
     if (kIsWeb) {
       try {
         firestore.settings = const Settings(
@@ -131,12 +153,6 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
       await _eraseIfDue(firestore);
       eraseSavedClinicData = _eraseAndRestart;
     }
-    if (_listening) return;
-    _listening = true;
-    ClinicAuth.instance.authStateChanges().listen((user) {
-      if (user != null) unawaited(LocalClinicData.cancelErase());
-    });
-    _startPushNotifications();
   }
 
   /// App notifications: handlers now, and a quiet re-registration after each
@@ -202,36 +218,32 @@ class _BootstrapScreen extends StatelessWidget {
       title: null,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      // builder, not home: with home this app has a Navigator, which rewrites
-      // the browser address to "/" while it starts. A refresh or shared link
-      // at that moment then opened the homepage instead of the page asked for.
-      builder: (context, _) => Scaffold(
-        body: Center(
-          child: error == null
-              ? const Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClinicLogo(size: 72),
-                    SizedBox(height: 20),
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('Starting ${ClinicBrand.name}…'),
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.cloud_off, size: 64),
-                    const SizedBox(height: 16),
-                    const Text('Unable to initialize online services.'),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: onRetry,
-                      child: const Text('Retry'),
-                    ),
-                  ],
+      // No navigator: it would rewrite the address bar to "/", and after a
+      // sign-out that is where a page refresh would land. The scope takes the
+      // keyboard focus a navigator would hold.
+      builder: (context, _) => FocusScope(
+        autofocus: true,
+        child: error == null
+            ? StartingScreen(
+                message: signingOut.value ?? 'Starting ${ClinicBrand.name}…',
+              )
+            : Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off, size: 64),
+                      const SizedBox(height: 16),
+                      const Text('Unable to initialize online services.'),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: onRetry,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
-        ),
+              ),
       ),
     );
   }
@@ -252,9 +264,12 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: PushNotifications.instance.messengerKey,
       builder: (context, child) => AdaptiveTheme(
-        child: IdleLock(
-          onSignOut: () => signOutToLogin(context),
-          child: child ?? const SizedBox.shrink(),
+        child: SignOutCover(
+          signingOut: signingOut,
+          child: IdleLock(
+            onSignOut: () => signOutToLogin(context),
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
       locale: locale,

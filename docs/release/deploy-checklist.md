@@ -378,6 +378,12 @@ expire. Credits are on as soon as this is deployed.
 7. Packs are paid in full on Razorpay's page and credited only by the signed
    webhook, and only for the exact pack price; a different amount is marked
    `review: amount-mismatch` on the payment link for you to check.
+8. Every plan has every feature. New clinics start with every module on;
+   existing clinics keep theirs. AI stays off until the clinic turns on **AI
+   assistance for doctors** in Clinic profile. In **All clinics > Plans &
+   income > Free > Edit**, turn every feature on before **Apply plan limits**
+   is ever turned on, or Free clinics get no AI. WhatsApp, email and video have
+   no limit per clinic until you set one in **All clinics > Paid services**.
 
 ## 17. Platform owner console
 
@@ -489,5 +495,19 @@ section 18 is not deployed yet, one run of each command covers both sections.
    clinic with the invited role only. A new clinic sign-up still waits for you.
 4. People who accepted earlier and still wait: they sign in and choose
    **Try again**, or you press **Approve** as before.
+
+## 23. Clinic page addresses, QR poster and app download banner
+
+1. Deploy before merging or right after:
+   `firebase deploy --only firestore:indexes,functions:publicClinicCommand`.
+   Until then a new clinic's page address starts empty instead of random, and
+   an unknown address says "could not be loaded" instead of "not found".
+2. Check: in **Clinic settings > Public page**, a clinic that never published
+   shows a random address. Publish, change the address, publish again: both
+   addresses open the page, and another clinic cannot take either.
+3. When the app is live in a store, put its public listing address in
+   `lib/core/platform/app_store_links.dart` and deploy the website. The
+   download banner then shows on phones of that kind, and new posters name
+   the store. Clinics must print the poster again to get the new text.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

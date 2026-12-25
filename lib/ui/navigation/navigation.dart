@@ -179,6 +179,15 @@ final GoRouter router = GoRouter(
         state,
         PublicClinicScreen(code: state.pathParameters['code'] ?? ''),
       ),
+      routes: [
+        GoRoute(
+          path: 'book',
+          pageBuilder: (context, state) => _page(
+            state,
+            PublicBookingScreen(code: state.pathParameters['code'] ?? ''),
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/${Constants.navAppointment}',
