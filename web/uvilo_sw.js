@@ -88,7 +88,9 @@ function cacheable(request, url) {
     !NEVER_CACHE.some((name) => url.pathname.endsWith('/' + name)) &&
     !url.pathname.includes('/__/') &&
     // App installers are large one-off downloads; never keep them offline.
-    !url.pathname.includes('/downloads/')
+    !url.pathname.includes('/downloads/') &&
+    // Browsers ask for video in parts (206), which a cache cannot store.
+    !url.pathname.includes('/videos/')
   );
 }
 
