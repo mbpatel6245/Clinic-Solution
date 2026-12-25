@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {Timestamp} from "firebase-admin/firestore";
 import {applyPushText, applyTemplate, appointmentEvent, hasPushText, defaultTemplate, renderText, templateCatalog, validateTemplate, emailButton} from "./notification_templates.js";
+import {LANGUAGES, languageOr} from "./languages.js";
 
 test("every supported event has valid independent email and SMS defaults", () => {
   assert.equal(new Set(templateCatalog.map((item) => item.id)).size, templateCatalog.length);
@@ -80,4 +81,15 @@ test("the email button opens the page the message is about", () => {
   assert.equal(emailButton("password_reset", {action_url: link}, "https://uvilo.in").button_url, link);
   assert.equal(emailButton("account_approved", {}, "https://uvilo.in/").button_url, "https://uvilo.in/login");
   assert.deepEqual(emailButton(undefined, {}, "https://uvilo.in"), {button_url: "https://uvilo.in/", button_label: "Open Uvilo"});
+});
+
+test("a template can be sent in every language of the app and no other", () => {
+  const template = defaultTemplate("account_created", "sms");
+  for (const locale of LANGUAGES) {
+    validateTemplate({...template, locale});
+    assert.equal(languageOr(locale), locale);
+  }
+  assert.throws(() => validateTemplate({...template, locale: "fr"}));
+  assert.equal(languageOr("fr"), "en");
+  assert.equal(languageOr(undefined), "en");
 });

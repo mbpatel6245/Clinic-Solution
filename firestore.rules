@@ -259,7 +259,8 @@ service cloud.firestore {
           'appointment_rescheduled', 'appointment_cancelled', 'appointment_completed',
           'appointment_reminder', 'vaccination_reminder', 'follow_up_reminder', 'general_reminder',
           'invoice_created', 'payment_received'] &&
-        data.channel in ['email', 'sms'] && data.locale in ['en', 'hi', 'gu'] &&
+        data.channel in ['email', 'sms'] &&
+        data.locale in ['en', 'hi', 'gu', 'mr', 'bn', 'ta', 'te', 'kn', 'ml', 'pa', 'or', 'as'] &&
         templateId == data.event + '_' + data.channel + '_' + data.locale &&
         data.enabled is bool && data.subject is string && data.subject.size() <= 200 &&
         (data.channel != 'email' || data.subject.size() > 0) &&
