@@ -2,7 +2,7 @@ import {FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/fir
 import {grantAiCredits} from "./ai_credits.js";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {effectivePlan, planGrant, usageMonth} from "./entitlements.js";
-import {leftoverClinics, liveOwnerAuth, monthlyPaise, ownerActions, platformAudit, type OwnerAuthApi} from "./owner_admin.js";
+import {leftoverClinics, liveOwnerAuth, monthlyPaise, ownerActions, platformAudit, type OwnerAuthApi, eraseDate} from "./owner_admin.js";
 import {validAccountId} from "./video_fees.js";
 import {type PaidService, usageCounts} from "./paid_services.js";
 
@@ -50,7 +50,7 @@ export interface PlatformStats {
   };
   clinics: ClinicStats[];
   /** Deleted clinics that can still be restored. */
-  trash: Array<{id: string; name: string; deleted_at: string | null; with_main: boolean}>;
+  trash: Array<{id: string; name: string; deleted_at: string | null; with_main: boolean; erase_at: string | null; kept: boolean}>;
   /** Clinics that no longer exist but still have records stored. */
   leftovers: Array<{id: string; name: string}>;
   /** Paid-service uses this month across the platform, including account emails. */
@@ -169,6 +169,7 @@ export async function platformStats(db: Firestore, now = new Date()): Promise<Pl
     trash: trashed.map((d) => ({
       id: d.id, name: String(d.data().name ?? d.id), with_main: d.data().deleted_with_main === true,
       deleted_at: d.data().deleted_at instanceof Timestamp ? d.data().deleted_at.toDate().toISOString() : null,
+      erase_at: eraseDate(d.data())?.toISOString() ?? null, kept: d.data().keep_deleted === true,
     })).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at))),
     leftovers: await leftoverClinics(db, new Set(clinics.docs.map((d) => d.id))),
     paid_usage: usageCounts(paid.data()),

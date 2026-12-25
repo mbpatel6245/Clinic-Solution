@@ -2,6 +2,8 @@ import {getAuth} from "firebase-admin/auth";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
 import {HttpsError} from "firebase-functions/v2/https";
 import {onDocumentUpdated, onDocumentWrittenWithAuthContext} from "firebase-functions/v2/firestore";
+import {onSchedule} from "firebase-functions/v2/scheduler";
+import * as logger from "firebase-functions/logger";
 import {billingClinicId, clinicNameKey} from "./branches.js";
 import {effectivePlan, effectivePlanCode, planInEffect, planLimit, usageMonth} from "./entitlements.js";
 import {clinicGroup} from "./plan_usage.js";
@@ -16,7 +18,9 @@ import {clinicGroup} from "./plan_usage.js";
  *
  * Deleting a clinic has two steps: "trashClinic" hides and locks it with all
  * its data kept, so it can be restored, and "purgeClinic" removes it for good
- * after the owner types its name.
+ * after the owner types its name. The privacy policy promises that a clinic
+ * that left is gone within 90 days, so `eraseDepartedClinics` removes it
+ * after ERASE_AFTER_DAYS unless the owner chose to keep its records.
  */
 
 export interface OwnerAuthApi {
@@ -228,6 +232,7 @@ async function trashClinic(c: OwnerContext) {
     batch.update(d.ref, {
       active: false, active_before_delete: d.data()?.active !== false,
       deleted_at: FieldValue.serverTimestamp(), deleted_by: c.uid,
+      keep_deleted: FieldValue.delete(), erase_after: FieldValue.delete(),
       ...(d.id === clinicId ? {} : {deleted_with_main: true}), updated_at: FieldValue.serverTimestamp(),
     });
     // The public booking page goes away at once; the clinic publishes it again after a restore.
@@ -254,6 +259,7 @@ async function restoreClinic(c: OwnerContext) {
     batch.update(d.ref, {
       active: v.active_before_delete !== false, active_before_delete: FieldValue.delete(),
       deleted_at: FieldValue.delete(), deleted_by: FieldValue.delete(), deleted_with_main: FieldValue.delete(),
+      keep_deleted: FieldValue.delete(), erase_after: FieldValue.delete(),
       updated_at: FieldValue.serverTimestamp(),
     });
   }
@@ -272,19 +278,112 @@ async function purgeClinic(c: OwnerContext) {
   const group = await clinicGroup(c.db, clinicId);
   const docs = await c.db.getAll(...group.map((g) => c.db.doc(`clinics/${g}`)));
   if (docs.some((d) => d.exists && !d.data()?.deleted_at)) throw new HttpsError("failed-precondition", "branch-not-in-trash");
-  for (const d of docs) {
-    const keyRef = c.db.doc(`clinic_name_keys/${clinicNameKey(String(d.data()?.name ?? "") || "-")}`);
-    const key = await keyRef.get();
-    const batch = c.db.batch();
-    if (key.data()?.clinic_id === d.id) batch.delete(keyRef);
-    batch.delete(c.db.doc(`public_clinics/${d.id}`));
-    batch.delete(c.db.doc(`platform_clinic_notes/${d.id}`));
-    batch.delete(d.ref);
-    await batch.commit();
-  }
+  await removeClinics(c.db, docs);
   await platformAudit(c.db, c.uid, "clinic_purged", target, {clinics: docs.length});
   return {status: "purged"};
 }
+
+/**
+ * Deletes the clinic documents together, or none of them if one changed since
+ * it was read (a restore at that moment wins). `clinic_erasures` remembers
+ * whose records still have to go until they are erased.
+ */
+async function removeClinics(db: Firestore, docs: FirebaseFirestore.DocumentSnapshot[]): Promise<void> {
+  const batch = db.batch();
+  for (const d of docs) {
+    if (!d.exists) continue;
+    const keyRef = db.doc(`clinic_name_keys/${clinicNameKey(String(d.data()?.name ?? "") || "-")}`);
+    if ((await keyRef.get()).data()?.clinic_id === d.id) batch.delete(keyRef);
+    batch.delete(db.doc(`public_clinics/${d.id}`));
+    batch.delete(db.doc(`platform_clinic_notes/${d.id}`));
+    batch.set(db.doc(`clinic_erasures/${d.id}`), {started_at: FieldValue.serverTimestamp()});
+    batch.delete(d.ref, {lastUpdateTime: d.updateTime});
+  }
+  await batch.commit();
+}
+
+/** Five days before the promised 90, so a failed night can be tried again. */
+export const ERASE_AFTER_DAYS = 85;
+/** Time to change one's mind after "keep the records" is switched off. */
+const ERASE_NOTICE_DAYS = 7;
+const MAX_ERASED_PER_RUN = 10;
+const daysAfter = (at: number, days: number) => at + days * 86_400_000;
+
+/** When a deleted clinic is erased by itself, or null when it is not. */
+export function eraseDate(data: DocumentData): Date | null {
+  if (!(data.deleted_at instanceof Timestamp) || data.keep_deleted === true) return null;
+  const due = daysAfter(data.deleted_at.toMillis(), ERASE_AFTER_DAYS);
+  return new Date(data.erase_after instanceof Timestamp ? Math.max(due, data.erase_after.toMillis()) : due);
+}
+
+/** Keeps a deleted clinic's records past the 90 days, for example because the law requires it. */
+async function keepDeletedClinic(c: OwnerContext) {
+  const {ref, data, target} = await clinicOf(c);
+  if (typeof c.input.keep !== "boolean") throw bad("invalid-status");
+  if (!data.deleted_at) throw new HttpsError("failed-precondition", "not-in-trash");
+  if (data.deleted_with_main === true) throw new HttpsError("failed-precondition", "main-clinic-deleted");
+  const keep = c.input.keep;
+  if (keep === (data.keep_deleted === true)) return {status: "saved"};
+  await ref.update({
+    keep_deleted: keep ? true : FieldValue.delete(),
+    erase_after: keep ? FieldValue.delete() : Timestamp.fromMillis(daysAfter(c.now.getTime(), ERASE_NOTICE_DAYS)),
+    updated_at: FieldValue.serverTimestamp(),
+  });
+  await platformAudit(c.db, c.uid, keep ? "clinic_records_kept" : "clinic_records_released", target);
+  return {status: "saved"};
+}
+
+/** Removes the clinics whose time is up and finishes erases that were cut short. */
+export async function eraseDepartedClinics(db: Firestore, now = new Date()): Promise<{erased: number; failed: number}> {
+  const counts = {erased: 0, failed: 0};
+  const attempt = async (clinicId: string, work: () => Promise<boolean>) => {
+    try {
+      if (await work()) counts.erased++;
+    } catch (error) {
+      counts.failed++;
+      logger.error("Departed clinic not erased, trying again tomorrow", {clinicId, error: String(error)});
+    }
+  };
+  const cutoff = Timestamp.fromMillis(daysAfter(now.getTime(), -ERASE_AFTER_DAYS));
+  const old = await db.collection("clinics").where("deleted_at", "<=", cutoff).get();
+  for (const doc of old.docs) {
+    if (counts.erased >= MAX_ERASED_PER_RUN) break;
+    // Branches deleted with their main clinic go with it.
+    if (doc.data().deleted_with_main === true) continue;
+    await attempt(doc.id, async () => {
+      // Read again: it may have been restored since the list was made.
+      const group = await db.getAll(...(await clinicGroup(db, doc.id)).map((id) => db.doc(`clinics/${id}`)));
+      const due = group.every((d) => {
+        const at = d.exists ? eraseDate(d.data()!) : null;
+        return at !== null && at <= now;
+      });
+      if (!due) return false;
+      const sub = (await db.doc(`clinics/${doc.id}/billing/subscription`).get()).data();
+      if (sub && LIVE_SUBSCRIPTION.includes(String(sub.status)) && sub.cancel_at_cycle_end !== true) {
+        throw new Error("Razorpay still charges this clinic");
+      }
+      await removeClinics(db, group);
+      await platformAudit(db, "system", "clinic_auto_purged",
+        {type: "clinic", id: doc.id, name: String(group[0].data()?.name ?? "")}, {clinics: group.length});
+      return true;
+    });
+  }
+  for (const mark of (await db.collection("clinic_erasures").get()).docs) {
+    await attempt(mark.id, async () => {
+      if ((await db.doc(`clinics/${mark.id}`).get()).exists) return false;
+      await eraseClinicData(db, mark.id);
+      return false;
+    });
+  }
+  return counts;
+}
+
+export const eraseDepartedClinicsNightly = onSchedule(
+  {schedule: "every day 02:00", timeZone: "Asia/Kolkata", region: "asia-south1", maxInstances: 1, timeoutSeconds: 1800, memory: "512MiB"},
+  async () => {
+    logger.info("Departed clinics checked", await eraseDepartedClinics(getFirestore()));
+  },
+);
 
 /**
  * Erases what is stored under a clinic and takes it off every account.
@@ -298,7 +397,14 @@ export async function eraseClinicData(db: Firestore, clinicId: string): Promise<
     [`clinic_role_lists.${clinicId}`]: FieldValue.delete(),
     updated_at: FieldValue.serverTimestamp(),
   })));
+  // What is kept outside the clinic: unsent messages and reports of AI drafts.
+  const outside = await Promise.all([
+    db.collection("notification_outbox").where("job.clinicId", "==", clinicId).get(),
+    db.collection("ai_output_reports").where("clinic_id", "==", clinicId).get(),
+  ]);
+  await Promise.all(outside.flatMap((found) => found.docs.map((d) => d.ref.delete())));
   await db.recursiveDelete(db.doc(`clinics/${clinicId}`));
+  await db.doc(`clinic_erasures/${clinicId}`).delete();
 }
 
 /**
@@ -573,7 +679,7 @@ export function monthlyPaise(subscription: DocumentData | undefined, nowMs = Dat
 }
 
 export const ownerActions: Record<string, (c: OwnerContext) => Promise<Record<string, unknown>>> = {
-  clinicDetail, setClinicActive, trashClinic, restoreClinic, purgeClinic, eraseLeftovers,
+  clinicDetail, setClinicActive, trashClinic, restoreClinic, purgeClinic, keepDeletedClinic, eraseLeftovers,
   setPlanOverride, saveClinicNote, openAllData,
   savePlan, setEnforcePlans, accounts, setAccountSuspended, signOutAccount, deleteAccount, setAnnouncement, activity,
 };

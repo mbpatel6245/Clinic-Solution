@@ -534,4 +534,21 @@ section 18 is not deployed yet, one run of each command covers both sections.
    choose Marathi, change a message and save it.
 3. SMS in a language needs its own DLT-approved template in MSG91.
 
+## 26. Automatic erasing of clinics that left
+
+1. **Look first:** as platform owner, open **Clinics > Deleted clinics**. After
+   this deploy every clinic there is erased for good 85 days after it was
+   deleted. Restore a clinic that should stay.
+2. `firebase deploy --only functions:eraseDepartedClinicsNightly,functions:ownerDashboard,functions:cleanupDeletedClinic`.
+   No rules or index change.
+3. Check: **Deleted clinics** shows an erase date for each clinic. **Keep
+   records** stops it, for example when the law requires the records longer.
+   After **Stop keeping records** it waits at least 7 more days.
+4. The job runs every night at 2:00 (India). It only looks at clinics under
+   Deleted clinics, never at suspended or unpaid ones, and skips a clinic
+   Razorpay still charges. Each erase is in the **Activity log**. An erase
+   that fails is in the function's log and is tried again the next night.
+5. Copies in backups or exports made outside the app are not touched. If
+   Firestore backups are on, keep them no longer than 90 days in total.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

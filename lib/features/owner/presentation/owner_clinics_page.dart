@@ -231,6 +231,18 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
     if (ok && mounted) widget.console.refresh();
   }
 
+  Future<void> _keep(DeletedClinic c) async {
+    final ok = await runOwnerAction(
+      context,
+      () => widget.console.repository.run('keepDeletedClinic', {
+        'clinicId': c.id,
+        'keep': !c.kept,
+      }),
+      done: c.kept ? 'recordsReleased' : 'recordsKept',
+    );
+    if (ok && mounted) widget.console.refresh();
+  }
+
   Future<void> _delete(OwnerClinicStats c) async {
     final done = await deleteClinicFlow(
       context,
@@ -415,7 +427,17 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                       spacing: AppSpacing.md,
                       runSpacing: AppSpacing.sm,
                       children: [
-                        Text('${c.name} · ${ownerDate(c.deletedAt)}'),
+                        Text(
+                          [
+                            '${c.name} · ${ownerDate(c.deletedAt)}',
+                            if (c.kept)
+                              t('keptNote')
+                            else if (c.eraseAt != null)
+                              t(
+                                'erasedOn',
+                              ).replaceAll('{date}', ownerDate(c.eraseAt)),
+                          ].join('\n'),
+                        ),
                         Wrap(
                           spacing: AppSpacing.sm,
                           children: [
@@ -423,6 +445,14 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
                               onPressed: () => _trash('restoreClinic', c),
                               child: Text(t('restore')),
                             ),
+                            if (c.kept || c.eraseAt != null)
+                              TextButton(
+                                key: ValueKey('keep-${c.id}'),
+                                onPressed: () => _keep(c),
+                                child: Text(
+                                  t(c.kept ? 'releaseRecords' : 'keepRecords'),
+                                ),
+                              ),
                             TextButton(
                               key: ValueKey('purge-${c.id}'),
                               style: TextButton.styleFrom(

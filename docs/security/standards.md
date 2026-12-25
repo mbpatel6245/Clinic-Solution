@@ -31,6 +31,7 @@ Uvilo does not fully meet level 2 yet. The open gaps are below.
 | Unattended computer (V7.3.1) | Web and desktop lock after 30 minutes and ask for the password. See below |
 | App switcher (MASVS-PLATFORM) | iPhone and Android 13 and newer show a blank preview |
 | Logs (V16.2.5) | Log lines hold no email addresses or stock details |
+| Data that is no longer needed (V14.2) | A deleted clinic is erased by itself after 85 days (`eraseDepartedClinicsNightly`), unless the owner keeps its records |
 | Change log (V16.3) | Every change to a clinical record is saved in one step with its entry in `audit_logs`: who, what, when. Entries cannot be edited or deleted by the apps |
 | Package updates (V15.2.1) | Dependabot proposes updates monthly for Flutter, server and GitHub Actions packages |
 
@@ -68,7 +69,7 @@ list), update that line and test the page**, or the browser blocks it.
 | App switcher preview on Android 12 and older | MASVS-PLATFORM-3 | Android offers no way to hide only the preview; blocking screenshots altogether would do it |
 | Flutter packages get update proposals but no scan for known problems | V15.2.1, MASVS-CODE-3 | Turn on Dependabot alerts in the GitHub settings |
 | No log of who only *viewed* a record. Google's Data Access logs are off unless turned on in Google Cloud | V16.3, DPDP Rules 2025 rule 6 (from May 2027) | Turn on Data Access logs for Firestore, or log each opening of a record |
-| Deleting a departed clinic's data within 90 days, and logs after one year, is promised in the privacy policy but done by hand | V14.2 | A scheduled function |
+| Logs are promised to go after one year in the privacy policy, but that is done by hand | V14.2 | A scheduled function |
 | macOS app is not signed by Apple; Windows app is not signed | MASVS-RESILIENCE-2 | Needs the Apple account and a Windows certificate |
 
 Not checked: the live server's TLS settings, installed apps on real devices,

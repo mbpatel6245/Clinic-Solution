@@ -56,6 +56,7 @@ const ownerStatsFixture = <String, dynamic>{
       'id': 't1',
       'name': 'Old Clinic',
       'deleted_at': '2026-12-20T10:00:00.000Z',
+      'erase_at': '2027-03-15T10:00:00.000Z',
     },
   ],
 };
