@@ -68,7 +68,6 @@ list), update that line and test the page**, or the browser blocks it.
 | App switcher preview on Android 12 and older | MASVS-PLATFORM-3 | Android offers no way to hide only the preview; blocking screenshots altogether would do it |
 | Flutter packages get update proposals but no scan for known problems | V15.2.1, MASVS-CODE-3 | Turn on Dependabot alerts in the GitHub settings |
 | No log of who only *viewed* a record. Google's Data Access logs are off unless turned on in Google Cloud | V16.3, DPDP Rules 2025 rule 6 (from May 2027) | Turn on Data Access logs for Firestore, or log each opening of a record |
-| Windows app: Firebase keeps an offline copy by default, unencrypted by us, and sign-out does not erase it | V14.3.1 | Turn that copy off, or erase it like the other apps do; test on a Windows computer |
 | Deleting a departed clinic's data within 90 days, and logs after one year, is promised in the privacy policy but done by hand | V14.2 | A scheduled function |
 | macOS app is not signed by Apple; Windows app is not signed | MASVS-RESILIENCE-2 | Needs the Apple account and a Windows certificate |
 

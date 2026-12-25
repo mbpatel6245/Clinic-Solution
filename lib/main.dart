@@ -145,16 +145,14 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
         // Firestore still remains available in online-only mode.
         debugPrint('Firestore web persistence unavailable: ${error.code}');
       }
-    } else if (FirebaseRuntime.supportsPersistentFirestoreCache) {
+    } else {
       firestore.settings = const Settings(
         persistenceEnabled: true,
         cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
       );
     }
-    if (FirebaseRuntime.supportsPersistentFirestoreCache) {
-      await _eraseIfDue(firestore);
-      eraseSavedClinicData = _eraseAndRestart;
-    }
+    await _eraseIfDue(firestore);
+    eraseSavedClinicData = _eraseAndRestart;
   }
 
   /// App notifications: handlers now, and a quiet re-registration after each

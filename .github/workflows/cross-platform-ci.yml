@@ -142,6 +142,11 @@ jobs:
       - name: Build ${{ matrix.target }}
         run: ${{ matrix.command }}
 
+      # Uses the real Firebase library for Windows, without a network.
+      - name: Check that sign-out erases saved records
+        if: matrix.target == 'Windows'
+        run: flutter test integration_test/saved_data_erase_test.dart -d windows
+
       - name: Check Android permissions against the store listing
         if: matrix.target == 'Android'
         run: tool/store/check_android_permissions.sh build/app/outputs/flutter-apk/app-release.apk
