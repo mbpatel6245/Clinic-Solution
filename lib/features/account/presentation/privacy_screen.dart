@@ -55,12 +55,24 @@ const privacySections = <LegalSection>[
         'consultation you join; calls are not recorded by Uvilo.',
   ),
   (
+    'Crash reports and usage counts',
+    'The Android and iPhone apps send Google Firebase a report when the app '
+        'fails, and count which pages are opened, so that we can fix problems '
+        'and improve the app. These contain the kind of error and where in '
+        'the app it happened, the name of the page (such as "Appointments"), '
+        'the device model, system and app version, a random number for the '
+        'installed app and an approximate location (such as the city) that '
+        'Google works out from the internet address. We do not add your name, '
+        'contact details, account, clinic or anything from a medical record, '
+        'and the advertising ID is not used. The website and the desktop apps '
+        'do not send these.',
+  ),
+  (
     'Why we use it',
     'To provide the service the clinic signed up for: booking, care records, '
         'reminders the patient agreed to, billing, support, keeping accounts '
         'secure and meeting legal duties. We do not sell personal data and we '
-        'do not use it for advertising. The app has no advertising or '
-        'third-party analytics trackers.',
+        'do not use it for advertising. The app has no advertising.',
   ),
   (
     'Consent',
@@ -90,7 +102,9 @@ const privacySections = <LegalSection>[
         'sign-in; Razorpay for payments; the SMS, WhatsApp or email provider '
         'a clinic turns on for reminders (such as MSG91); Google Firebase '
         'Cloud Messaging for app notifications, delivered on Apple devices '
-        'by Apple; 100ms for video visits; and, only if a '
+        'by Apple; Google Firebase Crashlytics and Google Analytics for the '
+        'crash reports and usage counts described above; 100ms for video '
+        'visits; and, only if a '
         'clinic turns on AI assistance, Google Vertex AI for the text or lab '
         'report a doctor chooses to send, which is processed to prepare a '
         'draft, not kept by Uvilo, and checked by the doctor before anything '

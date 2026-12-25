@@ -33,6 +33,8 @@ Sign-out erases the saved Firestore data by closing Firestore and opening it aga
 
 Need the project id? Use `AppBackend.projectId`: `Firebase.app()` throws on Linux. `test/linux/no_firebase_plugin_test.dart` fails if a screen, feature or service imports a Firebase plugin.
 
+Crash reports and page counts go through `AppInsights` (`lib/core/platform/app_insights.dart`): release Android and iOS builds only, error types and fixed page names only. Never send it typed text, ids, web addresses or error messages.
+
 ## Tenancy and access
 
 - One Firebase project serves every clinic. A branch is its own `clinics/{id}` document with `parent_clinic_id`; plan, seats and usage belong to the main clinic. Server code resolves it with `billingClinicId` (`functions/src/branches.ts`).

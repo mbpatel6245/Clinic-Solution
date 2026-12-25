@@ -23,6 +23,7 @@ import '../../../features/patient_portal/presentation/patient_inbox_screen.dart'
 import '../../../features/access_requests/presentation/restricted_workspace.dart';
 import '../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../../../core/design/app_theme.dart';
+import '../../../core/platform/app_insights.dart';
 import '../../../core/utils/locale_provider.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/workflow_models.dart';
@@ -671,6 +672,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.medium;
     final features = destinations.map((d) => d.feature).toList();
     final selectedFeature = destinations[selectedIndex].feature;
+    AppInsights.pageOpened(selectedFeature.name);
     final pages = LazyWorkspacePages(
       key: ValueKey(workspaceScope),
       features: features,

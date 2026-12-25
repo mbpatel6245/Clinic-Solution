@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'core/platform/app_check_setup.dart';
 import 'core/platform/app_backend.dart';
+import 'core/platform/app_insights.dart';
 import 'core/platform/push_notifications.dart';
 import 'core/platform/firebase_runtime.dart';
 import 'core/platform/linux_backend.dart';
@@ -115,6 +116,7 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     AppBackend.configure(projectId: Firebase.app().options.projectId);
+    await AppInsights.start();
     await AppCheckSetup.activate();
 
     if (kIsWeb) RenewableFirestore.install();
@@ -127,6 +129,12 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
       if (user != null) unawaited(LocalClinicData.cancelErase());
     });
     _startPushNotifications();
+    // The route pattern ('/c/:code'), never the address with its values.
+    router.routerDelegate.addListener(() {
+      AppInsights.pageOpened(
+        router.routerDelegate.currentConfiguration.fullPath,
+      );
+    });
   }
 
   /// Opens Firestore with offline data and finishes an erase that is due.
