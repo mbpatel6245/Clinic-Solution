@@ -29,6 +29,8 @@ Two backends implement `ClinicStore` and `ClinicAuth`, chosen at start-up in `li
 | Web, Android, iOS, macOS, Windows | `FirestoreClinicStore` | `FirebaseClinicAuth` |
 | Linux | `RestClinicStore`, started by `LinuxBackend` | `RestClinicAuth` |
 
+Sign-out erases the saved Firestore data by closing Firestore and opening it again in place (`_restartStore` in `lib/main.dart`). The web plugin cannot reopen by itself, so on the web Firestore runs through `RenewableFirestore`. Do not hold a `FirebaseFirestore` or `ClinicStore` in a static across a sign-out.
+
 Need the project id? Use `AppBackend.projectId`: `Firebase.app()` throws on Linux. `test/linux/no_firebase_plugin_test.dart` fails if a screen, feature or service imports a Firebase plugin.
 
 ## Tenancy and access

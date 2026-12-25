@@ -1139,6 +1139,7 @@
   "lock.needInternet": "Connect to the internet to unlock.",
   "lock.signOut": "Sign out",
   "lock.signOutWarning": "If you sign out, anything not saved on the open page is lost.",
+  "lock.signingOut": "Signing you out…",
   "lock.title": "Uvilo is locked",
   "lock.unlock": "Unlock",
   "lock.unsent": "Some changes are not sent yet. They stay on this device and are sent when you sign in here again.",
