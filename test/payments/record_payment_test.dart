@@ -14,6 +14,9 @@ void main() {
     ],
   );
 
+  final printed = <ClinicInvoice>[];
+  setUp(printed.clear);
+
   Future<List<ClinicInvoice>> open(WidgetTester tester) async {
     final saved = <ClinicInvoice>[];
     tester.view.physicalSize = const Size(1000, 1400);
@@ -28,6 +31,7 @@ void main() {
               invoice: invoice,
               recordedBy: 'Priya Nair',
               save: (i) async => saved.add(i),
+              onPrint: printed.add,
             ),
             child: const Text('open'),
           ),
@@ -83,6 +87,8 @@ void main() {
     expect(updated.notes, contains('ref UPI-1048'));
     expect(updated.notes, contains('by Priya Nair'));
     expect(find.text('Recorded'), findsOneWidget);
+    await tester.tap(find.text('Print or share receipt'));
+    expect(printed.single.amountPaid, 900);
   });
 
   testWidgets('a missing tick is explained in view on a short screen', (

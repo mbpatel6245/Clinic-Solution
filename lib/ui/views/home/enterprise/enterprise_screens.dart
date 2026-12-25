@@ -3,6 +3,7 @@ import '../../../../features/payments/data/payments_repository.dart';
 import '../../../../features/branches/presentation/clinic_branches_section.dart';
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
 import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
+import '../../../../features/payments/presentation/bill_document.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
@@ -2258,6 +2259,16 @@ class _InvoiceTable extends StatelessWidget {
         _ => AppStatusTone.danger,
       },
     );
+    void openBill(ClinicInvoice invoice) => showBill(
+      context,
+      clinicId: context.read<SessionController>().activeClinicId,
+      invoice: invoice,
+    );
+    Widget bill(ClinicInvoice invoice) => TextButton.icon(
+      icon: const Icon(Icons.print_outlined, size: 16),
+      label: Text(context.tr('payments', 'printBill')),
+      onPressed: () => openBill(invoice),
+    );
     Widget? record(ClinicInvoice invoice) =>
         invoice.balance >= 1 && invoice.id.isNotEmpty
         ? TextButton.icon(
@@ -2268,6 +2279,7 @@ class _InvoiceTable extends StatelessWidget {
               invoice: invoice,
               recordedBy: context.read<SessionController>().displayName,
               save: context.read<FirebaseFireStore>().saveInvoice,
+              onPrint: openBill,
             ),
           )
         : null;
@@ -2313,6 +2325,7 @@ class _InvoiceTable extends StatelessWidget {
                             ),
                             ?collect(invoice),
                             ?record(invoice),
+                            bill(invoice),
                           ],
                         ),
                       ),
@@ -2379,6 +2392,7 @@ class _InvoiceTable extends StatelessWidget {
                       pill(invoice),
                       ?collect(invoice),
                       ?record(invoice),
+                      bill(invoice),
                     ],
                   ),
                 ]),
@@ -2654,10 +2668,16 @@ class RemindersScreen extends StatelessWidget {
                         '${item.patientName} — ${_reminderType(context, item.type)}',
                       ),
                       subtitle: Text(
-                        '${DateFormat.yMMMd().add_jm().format(item.scheduledAt)} • ${item.channel} • ${item.status}\n${item.message}'
+                        '${DateFormat.yMMMd().add_jm().format(item.scheduledAt)} • ${item.channel} • ${_reminderStatus(context, item.status)}\n${item.message}'
                         '${item.failureReason.isEmpty ? '' : '\n${item.failureReason}'}',
                       ),
                       isThreeLine: true,
+                      trailing: item.status == 'scheduled'
+                          ? TextButton(
+                              onPressed: () => _cancel(context, item),
+                              child: Text(context.tr('admin', 'cancel')),
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -2667,6 +2687,41 @@ class RemindersScreen extends StatelessWidget {
       );
     },
   );
+
+  Future<void> _cancel(BuildContext context, ClinicReminder item) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(context.tr('admin', 'reminderCancel')),
+        content: Text(
+          '${item.patientName}\n${DateFormat.yMMMd().add_jm().format(item.scheduledAt)}\n\n'
+          '${context.tr('admin', 'reminderCancelAsk')}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(context.tr('admin', 'reminderKeep')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(context.tr('admin', 'reminderCancel')),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !context.mounted) return;
+    try {
+      await context.read<FirebaseFireStore>().cancelReminder(item);
+      if (context.mounted) {
+        _notice(context, context.tr('admin', 'reminderCancelled'));
+      }
+    } catch (_) {
+      // Refused when the sender has already picked it up.
+      if (context.mounted) {
+        _notice(context, context.tr('admin', 'reminderCancelFailed'));
+      }
+    }
+  }
 
   Future<void> _dialog(BuildContext context) async {
     final patient = TextEditingController();
@@ -2774,6 +2829,11 @@ String _reminderType(BuildContext context, String type) =>
     _reminderTypes.contains(type)
     ? context.tr('admin', 'reminder_$type')
     : type;
+
+String _reminderStatus(BuildContext context, String status) =>
+    const {'scheduled', 'sent', 'cancelled', 'failed'}.contains(status)
+    ? context.tr('admin', 'reminderStatus_$status')
+    : status;
 
 /// Runs a save and says so when it did not work.
 Future<void> _saveOrTell(

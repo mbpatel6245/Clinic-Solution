@@ -2845,5 +2845,22 @@
   "videoFee.switch": "सशुल्क वीडियो परामर्श",
   "videoFee.switchOff": "बंद: सभी वीडियो विज़िट मुफ़्त हैं",
   "videoFee.switchOn": "चालू: भुगतान खाते वाले क्लिनिक अपनी फ़ीस लेते हैं",
-  "videoFee.youReceive": "आपको मिलेगा"
+  "videoFee.youReceive": "आपको मिलेगा",
+  "admin.reminderCancel": "रिमाइंडर रद्द करें",
+  "admin.reminderCancelAsk": "मरीज़ को यह संदेश नहीं मिलेगा।",
+  "admin.reminderCancelFailed": "रिमाइंडर रद्द नहीं हुआ। हो सकता है वह भेजा जा चुका हो।",
+  "admin.reminderCancelled": "रिमाइंडर रद्द हुआ",
+  "admin.reminderKeep": "रहने दें",
+  "admin.reminderStatus_scheduled": "निर्धारित",
+  "admin.reminderStatus_sent": "भेजा गया",
+  "admin.reminderStatus_cancelled": "रद्द",
+  "admin.reminderStatus_failed": "नहीं भेजा गया",
+  "payments.bill": "बिल",
+  "payments.receipt": "रसीद",
+  "payments.billNumber": "बिल नंबर",
+  "payments.billHint": "इसे प्रिंट करें, या PDF शेयर करें।",
+  "payments.billFailed": "बिल नहीं खुला। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "payments.paymentsReceived": "प्राप्त भुगतान",
+  "payments.printBill": "प्रिंट या शेयर करें",
+  "payments.printReceipt": "रसीद प्रिंट या शेयर करें"
 }

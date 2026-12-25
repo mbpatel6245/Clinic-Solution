@@ -1979,6 +1979,21 @@ class FirebaseFireStore with ChangeNotifier {
     await logAudit('reminder.saved', document.id);
   }
 
+  /// Only a reminder that has not gone out can be cancelled; the access rules
+  /// refuse it once the sender has picked it up.
+  Future<void> cancelReminder(ClinicReminder reminder) {
+    final document = _collection(pathReminders).doc(reminder.id);
+    return _writeWithAudit(
+      'reminder.cancelled',
+      document,
+      (batch) => batch.update(document, {
+        'status': 'cancelled',
+        'updated_at': FieldValue.serverTimestamp(),
+      }),
+      patientId: reminder.patientId,
+    );
+  }
+
   Future<void> logAudit(String action, String recordId) async {
     await _writeAuditToClinic(_activeClinicId, action, recordId);
   }

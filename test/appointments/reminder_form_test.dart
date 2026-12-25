@@ -7,9 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 class _Clinic extends ChangeNotifier implements FirebaseFireStore {
-  final saved = <ClinicReminder>[];
+  _Clinic([this.reminders = const []]);
+  final List<ClinicReminder> reminders;
+  final saved = <ClinicReminder>[], cancelled = <String>[];
   @override
-  Stream<List<ClinicReminder>> streamReminders() => Stream.value(const []);
+  Stream<List<ClinicReminder>> streamReminders() => Stream.value(reminders);
+  @override
+  Future<void> cancelReminder(ClinicReminder reminder) async {
+    if (reminder.id == 'gone') throw StateError('already sent');
+    cancelled.add(reminder.id);
+  }
+
   @override
   Stream<List<PatientModel>> streamPatients() => Stream.value(const [
     PatientModel(
@@ -64,5 +72,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(clinic.saved.single.patientName, 'Asha');
     expect(clinic.saved.single.recipient, 'asha@example.com');
+  });
+
+  testWidgets('only a waiting reminder can be cancelled, after asking', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    ClinicReminder reminder(String id, String status) => ClinicReminder(
+      id: id,
+      patientName: id,
+      type: 'appointment',
+      message: 'Please come at 10',
+      scheduledAt: DateTime(2026, 12, 27, 10),
+      recipient: '+919000000001',
+      status: status,
+    );
+    final clinic = _Clinic([
+      reminder('waiting', 'scheduled'),
+      reminder('done', 'sent'),
+      reminder('gone', 'scheduled'),
+    ]);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<FirebaseFireStore>.value(
+        value: clinic,
+        child: const MaterialApp(home: Scaffold(body: RemindersScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final cancel = find.widgetWithText(TextButton, 'Cancel');
+    expect(cancel, findsNWidgets(2));
+    await tester.tap(cancel.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep it'));
+    await tester.pumpAndSettle();
+    expect(clinic.cancelled, isEmpty);
+    await tester.tap(cancel.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancel reminder'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(clinic.cancelled, ['waiting']);
+    expect(find.text('Reminder cancelled'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(cancel.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancel reminder'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('may already have been sent'), findsOneWidget);
   });
 }

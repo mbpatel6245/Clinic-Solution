@@ -13,6 +13,7 @@ import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/payments_repository.dart';
 import '../../../core/platform/store_policy.dart';
+import 'bill_document.dart';
 import 'razorpay_checkout.dart';
 import '../../ai_credits/data/ai_credits_repository.dart';
 import '../../ai_credits/presentation/ai_credits_card.dart';
@@ -1338,6 +1339,11 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
                 invoice: selected,
                 money: money,
                 onAsk: widget.onAskAboutBill,
+                onPrint: (invoice) => showBill(
+                  context,
+                  clinicId: widget.clinicId,
+                  invoice: invoice,
+                ),
               );
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -1652,7 +1658,13 @@ class _BillStatusPill extends StatelessWidget {
 }
 
 class _BillDetail extends StatelessWidget {
-  const _BillDetail({required this.invoice, required this.money, this.onAsk});
+  const _BillDetail({
+    required this.invoice,
+    required this.money,
+    required this.onPrint,
+    this.onAsk,
+  });
+  final void Function(ClinicInvoice invoice) onPrint;
   final ClinicInvoice invoice;
   final String Function(double) money;
   final void Function(ClinicInvoice invoice)? onAsk;
@@ -1741,6 +1753,13 @@ class _BillDetail extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            key: const ValueKey('print-bill'),
+            onPressed: () => onPrint(invoice),
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: Text(t('printBill')),
+          ),
           if (onAsk != null) ...[
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
@@ -1765,12 +1784,14 @@ Future<void> showRecordPaymentDialog(
   required ClinicInvoice invoice,
   required Future<void> Function(ClinicInvoice updated) save,
   String recordedBy = '',
+  void Function(ClinicInvoice updated)? onPrint,
 }) => showDialog<void>(
   context: context,
   builder: (_) => _RecordPaymentDialog(
     invoice: invoice,
     save: save,
     recordedBy: recordedBy,
+    onPrint: onPrint,
   ),
 );
 
@@ -1779,10 +1800,14 @@ class _RecordPaymentDialog extends StatefulWidget {
     required this.invoice,
     required this.save,
     required this.recordedBy,
+    this.onPrint,
   });
   final ClinicInvoice invoice;
   final Future<void> Function(ClinicInvoice updated) save;
   final String recordedBy;
+
+  /// Opens the receipt to print or share, once the payment is recorded.
+  final void Function(ClinicInvoice updated)? onPrint;
 
   @override
   State<_RecordPaymentDialog> createState() => _RecordPaymentDialogState();
@@ -1809,6 +1834,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
   bool _saving = false;
   String _error = '';
   DateTime? _recordedAt;
+  ClinicInvoice? _recorded;
 
   @override
   void dispose() {
@@ -1870,6 +1896,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
       if (!mounted) return;
       setState(() {
         _recordedAt = now;
+        _recorded = updated;
         _step = _RecordStep.receipt;
       });
     } catch (_) {
@@ -2089,6 +2116,12 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
           ],
         );
         actions = [
+          if (widget.onPrint != null)
+            TextButton.icon(
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: Text(t('printReceipt')),
+              onPressed: () => widget.onPrint!(_recorded!),
+            ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t('close')),

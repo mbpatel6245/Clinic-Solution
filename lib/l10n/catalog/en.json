@@ -2845,5 +2845,22 @@
   "videoFee.switch": "Paid video consults",
   "videoFee.switchOff": "Off: all video visits are free",
   "videoFee.switchOn": "On: clinics with a payout account charge their fee",
-  "videoFee.youReceive": "You receive"
+  "videoFee.youReceive": "You receive",
+  "admin.reminderCancel": "Cancel reminder",
+  "admin.reminderCancelAsk": "The patient will not get this message.",
+  "admin.reminderCancelFailed": "The reminder was not cancelled. It may already have been sent.",
+  "admin.reminderCancelled": "Reminder cancelled",
+  "admin.reminderKeep": "Keep it",
+  "admin.reminderStatus_scheduled": "Scheduled",
+  "admin.reminderStatus_sent": "Sent",
+  "admin.reminderStatus_cancelled": "Cancelled",
+  "admin.reminderStatus_failed": "Not sent",
+  "payments.bill": "Bill",
+  "payments.receipt": "Receipt",
+  "payments.billNumber": "Bill number",
+  "payments.billHint": "Print it, or share the PDF.",
+  "payments.billFailed": "The bill could not be opened. Check your connection and try again.",
+  "payments.paymentsReceived": "Payments received",
+  "payments.printBill": "Print or share",
+  "payments.printReceipt": "Print or share receipt"
 }
