@@ -569,4 +569,20 @@ policy, and should be live before the app update.
    names under Analytics > Realtime. They must be plain names such as
    `appointments`, never a person or an address with an id.
 
+## 28. Visits that close properly and an up-to-date clinic page
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:clinicalCommand,functions:publicClinicCommand,functions:refreshPublicPageForMember,functions:refreshPublicPageForClinic
+```
+
+1. `clinicalCommand`: a doctor can sign a prescription after reception has
+   already marked the visit finished.
+2. `publicClinicCommand` and the two new `refreshPublicPage...` functions: the
+   public clinic page shows the doctor's own name, and follows later changes
+   to names, hours and the team.
+3. An existing public page is refreshed at the next change. To refresh it at
+   once, open Clinic settings > Online booking page and save it again.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

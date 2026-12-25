@@ -47,7 +47,7 @@ export {clinicalCommand} from "./clinical_lifecycle.js";
 export {clinicalArtifactCommand} from "./clinical_artifacts.js";
 export {submitPublicBooking} from "./public_booking.js";
 export {patientPortalCommand} from "./patient_portal.js";
-export {publicClinicCommand} from "./public_clinics.js";
+export {publicClinicCommand, refreshPublicPageForClinic, refreshPublicPageForMember} from "./public_clinics.js";
 export {invitationCommand} from "./invitations.js";
 export {accountSecurityCommand} from "./account_security.js";
 export {ownerDashboard} from "./owner_dashboard.js";

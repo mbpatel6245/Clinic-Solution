@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/auth/app_role.dart';
 import '../../../../features/patients/presentation/patient_picker.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
+import '../../../../services/session_controller.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../revamp/prescription_preview.dart';
 import '../../../widgets/app_design.dart';
@@ -17,8 +19,9 @@ class TabPrescriptionList extends StatefulWidget {
     required this.onEditPrescription,
   });
 
-  final ValueChanged<PatientModel> onNewVisit;
-  final ValueChanged<PrescriptionModel> onEditPrescription;
+  /// Null for people who cannot write prescriptions.
+  final ValueChanged<PatientModel>? onNewVisit;
+  final ValueChanged<PrescriptionModel>? onEditPrescription;
 
   @override
   State<TabPrescriptionList> createState() => _TabPrescriptionListState();
@@ -160,8 +163,8 @@ class _PrescriptionCard extends StatelessWidget {
   });
 
   final PrescriptionModel record;
-  final ValueChanged<PatientModel> onNewVisit;
-  final ValueChanged<PrescriptionModel> onEditPrescription;
+  final ValueChanged<PatientModel>? onNewVisit;
+  final ValueChanged<PrescriptionModel>? onEditPrescription;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +173,12 @@ class _PrescriptionCard extends StatelessWidget {
       Localizations.localeOf(context).toString(),
     ).format(record.visitDate ?? record.createdAt ?? DateTime.now());
     final canStartNewVisit = record.canStartNewVisitAt(DateTime.now());
+    final session = context.watch<SessionController>();
+    // Signed records are kept; the rules let admins delete older ones only.
+    final canDelete =
+        !session.clinicalV3 &&
+        (session.roles.contains(AppRole.clinicAdmin) ||
+            session.roles.contains(AppRole.platformOwner));
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -218,15 +227,20 @@ class _PrescriptionCard extends StatelessWidget {
                       value: 'details',
                       child: Text(strings.viewDetails),
                     ),
-                    PopupMenuItem(
-                      value: canStartNewVisit ? 'visit' : 'edit',
-                      child: Text(
-                        canStartNewVisit
-                            ? strings.newVisit
-                            : 'Edit prescription',
+                    if (onNewVisit != null)
+                      PopupMenuItem(
+                        value: canStartNewVisit ? 'visit' : 'edit',
+                        child: Text(
+                          canStartNewVisit
+                              ? strings.newVisit
+                              : 'Edit prescription',
+                        ),
                       ),
-                    ),
-                    PopupMenuItem(value: 'delete', child: Text(strings.delete)),
+                    if (canDelete)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(strings.delete),
+                      ),
                   ],
                 ),
               ],
@@ -275,11 +289,11 @@ class _PrescriptionCard extends StatelessWidget {
       return;
     }
     if (action == 'visit') {
-      onNewVisit(record.patient);
+      onNewVisit?.call(record.patient);
       return;
     }
     if (action == 'edit') {
-      onEditPrescription(record);
+      onEditPrescription?.call(record);
       return;
     }
     if (action == 'delete') {

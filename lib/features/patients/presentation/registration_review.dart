@@ -79,6 +79,8 @@ class _RegistrationReviewState extends State<RegistrationReview> {
                               if (p.gender.isNotEmpty)
                                 RevampLabels.of(context).text(p.gender),
                               patientAge(context, p),
+                              if (p.allergies.isNotEmpty)
+                                '${RevampLabels.of(context).text('allergies')}: ${p.allergies.map((a) => a == 'None known' ? RevampLabels.of(context).text('noneKnown') : a).join(', ')}',
                             ].where((v) => v.isNotEmpty))
                               Text(detail),
                             Text(p.address),

@@ -201,6 +201,35 @@ void main() {
       );
     },
   );
+  testWidgets('a short Indian number is refused and errors clear when fixed', (
+    tester,
+  ) async {
+    PatientEntrySubmission? submitted;
+    await tester.pumpWidget(
+      app(
+        entry((value) async {
+          submitted = value;
+          throw const PatientEntryException('saveError');
+        }),
+      ),
+    );
+    final phone = find.widgetWithText(TextFormField, 'Phone');
+    await tester.enterText(phone, '12345');
+    await tester.tap(find.text('Save patient'));
+    await tester.pumpAndSettle();
+    expect(submitted, isNull);
+    final invalid = find.text(RevampLabels('en').text('invalidPhone'));
+    expect(invalid, findsOneWidget);
+    expect(find.text('This field is required'), findsNWidgets(2));
+
+    await tester.enterText(phone, '9000000001');
+    await fill(tester);
+    expect(invalid, findsNothing);
+    expect(find.text('This field is required'), findsNothing);
+    await tester.tap(find.text('Save patient'));
+    await tester.pumpAndSettle();
+    expect(submitted?.patient.phone, '+919000000001');
+  });
   testWidgets('search failures do not appear as no matches', (tester) async {
     await tester.pumpWidget(
       app(

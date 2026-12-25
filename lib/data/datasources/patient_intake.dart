@@ -122,3 +122,29 @@ abstract final class ClinicSchedule {
   static bool occupiesSlot(AppointmentModel value) =>
       !{'cancelled', 'no_show'}.contains(value.status);
 }
+
+/// The visit a patient is waiting for today, for this doctor or for anyone.
+/// The latest check-in wins.
+AppointmentModel? arrivedVisitToday(
+  Iterable<AppointmentModel> visits,
+  String doctorId, {
+  DateTime? now,
+}) {
+  final today = now ?? DateTime.now();
+  bool arrivedToday(DateTime? value) {
+    final at = value?.toLocal();
+    return at != null &&
+        at.year == today.year &&
+        at.month == today.month &&
+        at.day == today.day;
+  }
+
+  final waiting = [
+    for (final visit in visits)
+      if (visit.status == 'confirmed' &&
+          arrivedToday(visit.arrivalAt) &&
+          (visit.practitionerId.isEmpty || visit.practitionerId == doctorId))
+        visit,
+  ]..sort((a, b) => a.arrivalAt!.compareTo(b.arrivalAt!));
+  return waiting.lastOrNull;
+}

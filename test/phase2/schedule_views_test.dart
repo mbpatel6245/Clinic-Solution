@@ -2,14 +2,21 @@ import 'dart:async';
 import 'package:clinic_solution/features/patients/presentation/patient_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:clinic_solution/core/auth/clinic_auth.dart';
+import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
 import 'package:clinic_solution/data/datasources/enterprise_models.dart';
 import 'package:clinic_solution/features/appointments/data/operational_repository.dart';
 import 'package:clinic_solution/features/appointments/presentation/operational_schedule.dart';
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
+import 'package:clinic_solution/services/auth_services.dart';
+import 'package:clinic_solution/services/firestore_services.dart';
 import 'package:clinic_solution/shared/presentation/guarded_dialog_content.dart';
 
 class _Repository implements OperationalRepository {
+  _Repository([this.visits = const []]);
+  final List<AppointmentModel> visits;
   final calls = <Map<String, Object?>>[];
   @override
   Future<List<Practitioner>> practitioners() async => const [
@@ -17,7 +24,7 @@ class _Repository implements OperationalRepository {
   ];
   @override
   Stream<List<AppointmentModel>> appointments({String? doctorId}) =>
-      Stream.value(const []);
+      Stream.value(visits);
   @override
   Future<void> command(Map<String, Object?> input) async {
     calls.add(Map.of(input));
@@ -28,6 +35,22 @@ class _Repository implements OperationalRepository {
 
   @override
   String newOperationId() => 'stable-request';
+}
+
+class _NoAuth extends Fake implements ClinicAuth {}
+
+class _NoStore extends Fake implements ClinicStore {}
+
+class _Service extends FirebaseFireStore {
+  _Service()
+    : super(
+        firestore: _NoStore(),
+        authService: AuthService(auth: _NoAuth()),
+      );
+  final changes = <String>[];
+  @override
+  Future<void> updateAppointmentStatus(String id, String status) async =>
+      changes.add('$id $status');
 }
 
 Widget _app(Widget child, {double scale = 1}) => MaterialApp(
@@ -162,4 +185,44 @@ void main() {
       expect(find.text('Workspace changed'), findsOneWidget);
     },
   );
+
+  testWidgets('staff cancel a future visit after confirming', (tester) async {
+    tester.view.physicalSize = const Size(1512, 1244);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = _Service();
+    final day = DateTime.now().add(const Duration(days: 1));
+    AppointmentModel visit(String id, String status) => AppointmentModel(
+      id: id,
+      patientId: id,
+      patientName: 'Patient $id',
+      phone: '',
+      practitionerId: 'doctor',
+      scheduledAt: DateTime.utc(day.year, day.month, day.day, 5),
+      status: status,
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider<FirebaseFireStore>.value(
+        value: service,
+        child: _app(
+          _schedule(
+            _Repository([visit('a', 'booked'), visit('b', 'cancelled')]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (find.byTooltip('Cancel appointment').evaluate().isEmpty) {
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pumpAndSettle();
+    }
+    // A cancelled visit offers nothing more to cancel.
+    expect(find.byTooltip('Cancel appointment'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel appointment'));
+    await tester.pumpAndSettle();
+    expect(service.changes, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancel appointment'));
+    await tester.pumpAndSettle();
+    expect(service.changes, ['a cancelled']);
+  });
 }

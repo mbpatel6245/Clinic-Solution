@@ -142,6 +142,21 @@ test('the first doctor who starts an unassigned walk-in keeps it',async()=>{
   await f.sign();
   assert.equal((await ref.get()).data().status,'completed');
 });
+test('a visit reception already closed can still be signed',async()=>{
+  const f=await fixture(),ref=db.doc(`clinics/${f.clinicId}/appointments/queue`);
+  await f.call();
+  await ref.update({status:'completed',completed_at:Timestamp.fromMillis(1000)});
+  await f.sign();
+  const visit=(await ref.get()).data();
+  assert.equal(visit.prescription_id,'encounter');
+  assert.equal(visit.completed_at.toMillis(),1000);
+});
+test('a visit closed by another record is not taken over',async()=>{
+  const f=await fixture(),ref=db.doc(`clinics/${f.clinicId}/appointments/queue`);
+  await f.call();
+  await ref.update({status:'completed',prescription_id:'someone-else'});
+  await assert.rejects(f.sign(),e=>e.code==='failed-precondition');
+});
 test('a call without details is refused, not a server fault',async()=>{
   const f=await fixture();
   await assert.rejects(f.run({auth:{uid:f.uid},data:null}),e=>e.code==='invalid-argument');

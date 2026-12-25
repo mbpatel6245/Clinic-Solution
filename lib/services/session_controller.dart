@@ -117,6 +117,10 @@ class SessionController extends ChangeNotifier {
     }
     if (ownerFeatures.contains(feature)) return false;
     if (!_roles.any((role) => role.can(feature))) return false;
+    if (feature == AppFeature.createPrescription &&
+        !mayPrescribe(_roles, signedRecords: _clinicalV3)) {
+      return false;
+    }
     final module = moduleForFeature(feature);
     return module == null || _enabledModules.contains(module);
   }

@@ -100,6 +100,24 @@ void main() {
       );
     },
   );
+  testWidgets('the review shows the allergies that will be saved', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RegistrationReview(
+          patient: const PatientModel(
+            id: 'allergic',
+            firstName: 'Demo',
+            allergies: ['Penicillin', 'Dust'],
+          ),
+          patients: Stream.value(const <PatientModel>[]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Allergies: Penicillin, Dust'), findsOneWidget);
+  });
   testWidgets(
     'with nobody similar registered, the consent tick is enough to save',
     (tester) async {

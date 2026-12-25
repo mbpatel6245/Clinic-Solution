@@ -85,6 +85,18 @@ void main() {
     expect(find.text('Recorded'), findsOneWidget);
   });
 
+  testWidgets('a missing tick is explained in view on a short screen', (
+    tester,
+  ) async {
+    await open(tester);
+    tester.view.physicalSize = const Size(1000, 480);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    final message = find.text('Tick both checks before recording.');
+    expect(message.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('amounts above the balance are refused', (tester) async {
     final saved = await open(tester);
     await tester.enterText(find.widgetWithText(TextFormField, '800'), '801');

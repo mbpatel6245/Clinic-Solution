@@ -270,6 +270,12 @@ enum AppRole {
   bool isAllowed(AppPermission permission) => permissions.contains(permission);
 }
 
+/// Who writes prescriptions. Signed records (`clinical_v3`, the default) are
+/// written by the clinic's doctors only: the server refuses everyone else.
+bool mayPrescribe(Set<AppRole> roles, {required bool signedRecords}) =>
+    roles.any((role) => role.can(AppFeature.createPrescription)) &&
+    (!signedRecords || roles.contains(AppRole.doctor));
+
 ClinicModule? moduleForFeature(AppFeature feature) => switch (feature) {
   AppFeature.dashboard ||
   AppFeature.team ||
