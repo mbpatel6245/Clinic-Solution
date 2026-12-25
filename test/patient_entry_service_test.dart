@@ -7,6 +7,7 @@ import 'package:clinic_solution/services/firestore_services.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
 import 'package:clinic_solution/data/datasources/enterprise_models.dart';
 import 'package:clinic_solution/data/datasources/patient_intake.dart';
+import 'package:clinic_solution/data/datasources/workflow_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _User implements User {
@@ -45,7 +46,38 @@ class _Store implements ClinicStore {
   }
 
   @override
+  WriteBatch batch() => _Batch(this);
+  Iterable<Map<String, dynamic>> get log => data.entries
+      .where((e) => e.key.contains('/audit_logs/'))
+      .map((e) => e.value);
+  @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Batch implements WriteBatch {
+  _Batch(this.db);
+  final _Store db;
+  final _writes = <void Function()>[];
+  @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
+      _writes.add(
+        () => db.data[document.path] = Map<String, dynamic>.from(data as Map),
+      );
+  @override
+  void update(DocumentReference document, Map<String, Object?> data) =>
+      _writes.add(
+        () => db.data[document.path] = {...?db.data[document.path], ...data},
+      );
+  @override
+  void delete(DocumentReference document) =>
+      _writes.add(() => db.data.remove(document.path));
+  @override
+  Future<void> commit() async {
+    if (db.failCommit) throw StateError('Simulated failed commit');
+    for (final write in _writes) {
+      write();
+    }
+  }
 }
 
 class _Document implements DocumentReference<Map<String, dynamic>> {
@@ -173,6 +205,7 @@ void main() {
     gender: 'other',
   );
   setUp(() {
+    ClinicAuth.instance = _Auth();
     db = _Store();
     db.data['clinics/demo'] = const ClinicProfile(
       id: 'demo',
@@ -375,5 +408,71 @@ void main() {
       throwsA(isA<PatientEntryException>()),
     );
     expect(db.data.containsKey('clinics/demo/patients/patient'), isFalse);
+  });
+
+  group('every clinical change is saved together with its log entry', () {
+    final changes = <String, Future<void> Function(FirebaseFireStore)>{
+      'patient.saved': (s) => s.savePatientProfile(patient),
+      'lab_result.saved': (s) => s.saveLabObservation(
+        LabObservation(
+          id: 'lab',
+          patientId: 'patient',
+          patientName: 'Demo',
+          analyte: 'Glucose',
+          unit: 'mg/dL',
+          value: 90,
+          reportedAt: DateTime(2026),
+        ),
+      ),
+      'treatment_plan.saved': (s) => s.saveTreatmentPlan(
+        TreatmentPlan(
+          id: 'plan',
+          patientId: 'patient',
+          patientName: 'Demo',
+          name: 'Demo plan',
+          sittings: const [],
+        ),
+      ),
+      'prescription.saved': (s) => s.savePrescription(
+        PrescriptionModel(
+          id: 'rx',
+          patient: patient,
+          visitDate: DateTime(2026),
+        ),
+        privateNotes: 'note',
+      ),
+      'prescription.status_changed': (s) =>
+          s.updatePrescriptionStatus('rx', 'dispensed'),
+      'prescription.deleted': (s) => s.removePrescription('rx'),
+      'vaccination.saved': (s) => s.saveVaccination(
+        VaccinationRecord(
+          patientId: 'patient',
+          patientName: 'Demo',
+          vaccine: 'Demo',
+          administeredAt: DateTime(2026),
+        ),
+      ),
+      'referral.withdrawn': (s) => s.withdrawReferral('letter'),
+      'appointment.status_changed': (s) =>
+          s.updateAppointmentStatus('visit', 'completed'),
+      'appointment.deleted': (s) => s.removeAppointment('visit'),
+      'patients.imported': (s) =>
+          s.importModuleRecord('patients', patient.toMap()),
+    };
+    for (final MapEntry(key: action, value: change) in changes.entries) {
+      test(action, () async {
+        await change(service);
+        final entry = db.log.singleWhere((e) => e['action'] == action);
+        expect(entry['actor_id'], 'staff');
+        expect(entry['record_id'], isNotEmpty);
+        expect(entry['created_at'], isNotNull);
+      });
+      test('$action: a failed save leaves neither', () async {
+        final before = {...db.data};
+        db.failCommit = true;
+        await expectLater(change(service), throwsStateError);
+        expect(db.data, before);
+      });
+    }
   });
 }
