@@ -1,7 +1,6 @@
 import 'package:clinic_solution/core/design/app_theme.dart';
 import 'package:clinic_solution/core/utils/locale_provider.dart';
-import 'package:clinic_solution/ui/widgets/common_button.dart';
-import 'package:clinic_solution/ui/widgets/common_textfield.dart';
+import 'package:clinic_solution/ui/widgets/auth_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,13 +48,13 @@ void main() {
                   key: form,
                   child: Column(
                     children: [
-                      CommonTextField(
+                      AuthTextField(
                         controller: controller,
                         labelText: entry.value,
                         hintText: '',
                         validator: (_) => '${entry.value} ${entry.value}',
                       ),
-                      CommonButton(text: entry.value, onPressed: () {}),
+                      AuthButton(text: entry.value, onPressed: () {}),
                     ],
                   ),
                 ),
@@ -65,19 +64,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final before = tester.getSize(find.byType(CommonTextField)).height;
+      final before = tester.getSize(find.byType(AuthTextField)).height;
       expect(before, greaterThan(55));
       form.currentState!.validate();
       await tester.pumpAndSettle();
       expect(
-        tester.getSize(find.byType(CommonTextField)).height,
+        tester.getSize(find.byType(AuthTextField)).height,
         greaterThan(before),
       );
-      expect(tester.getSize(find.byType(CommonButton)).height, greaterThan(55));
+      expect(tester.getSize(find.byType(AuthButton)).height, greaterThan(55));
       expect(tester.takeException(), isNull);
       expect(
         Theme.of(
-          tester.element(find.byType(CommonButton)),
+          tester.element(find.byType(AuthButton)),
         ).textTheme.bodyMedium!.fontFamily,
         family,
       );

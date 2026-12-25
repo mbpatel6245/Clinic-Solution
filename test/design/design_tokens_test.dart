@@ -13,11 +13,6 @@ void main() {
     'lib/services/prescription_document.dart',
     // Waiting-room TV, read from across a room on a dark background.
     'lib/features/waiting_room/presentation/token_display_screen.dart',
-    // Old stock screens that nothing opens, and the parts only they use.
-    'lib/ui/views/home/stock_inward/list_of_stock_view.dart',
-    'lib/ui/views/home/stock_inward/manage_stock_item.dart',
-    'lib/ui/widgets/common_',
-    'lib/core/utils/toast_utils.dart',
   ];
   final rules = {
     'text size: use AppFontSize': RegExp(
