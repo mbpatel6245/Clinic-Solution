@@ -3147,18 +3147,24 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
+    // A second press must not import the same lines again.
+    if (message == 'importDone') _csv.clear();
     _notice(
       context,
       _count(message, imported).replaceAll('{rejected}', '$rejected'),
     );
   }
 
-  /// False when the line has no name or misses columns.
+  /// False when the line has no name, misses columns or has a wrong phone.
   Future<bool> _importPatient(
     FirebaseFireStore service,
     List<String> cells,
   ) async {
     if (cells.length < 7 || cells[0].isEmpty) return false;
+    var phone = cells[4].replaceAll(RegExp(r'[\s().-]'), '');
+    if (phone.isNotEmpty && !isPhoneNumber(phone)) return false;
+    // Same form as a number typed in the registration page.
+    if (RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) phone = '+91$phone';
     await service.importModuleRecord(
       FirebaseFireStore.pathPatients,
       PatientModel(
@@ -3166,7 +3172,7 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
         middleName: cells[1],
         lastName: cells[2],
         gender: cells[3],
-        phone: cells[4],
+        phone: phone,
         address: cells[5],
         age: int.tryParse(cells[6]),
       ).toMap(),
