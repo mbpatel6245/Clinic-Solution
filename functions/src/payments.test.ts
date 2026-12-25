@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {invoicePaise, razorpayHttp, validRazorpaySignature} from "./payments.js";
+import {invoicePaise, razorpayHttp, safeProviderText, validRazorpaySignature} from "./payments.js";
 
 test("webhook signatures must match the raw body exactly", () => {
   const raw = Buffer.from('{"event":"payment_link.paid"}');
@@ -17,6 +17,13 @@ test("invoice balance comes from stored lines in paise", () => {
   assert.deepEqual(invoicePaise({lines: [{amount: 250.5}, {amount: "99.5"}, {amount: "x"}], amount_paid: 100}),
     {total: 35000, paid: 10000, balance: 25000});
   assert.deepEqual(invoicePaise({lines: [{amount: 100}], amount_paid: 150}), {total: 10000, paid: 15000, balance: 0});
+});
+
+
+test("provider text is logged without phone numbers or emails", () => {
+  assert.equal(safeProviderText("contact +91 98765 43210 or a@b.co is invalid"), "contact [hidden] or [hidden] is invalid");
+  assert.equal(safeProviderText("Live mode disabled for merchant"), "Live mode disabled for merchant");
+  assert.equal(safeProviderText(undefined), "");
 });
 
 test("the HTTP client uses basic auth and hides provider error text", async () => {

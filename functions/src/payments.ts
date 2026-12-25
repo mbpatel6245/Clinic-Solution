@@ -40,6 +40,11 @@ export interface RazorpayApi {
   refundPayment(paymentId: string, body: Record<string, unknown>): Promise<{id: string; status?: string}>;
 }
 
+/** Razorpay's explanation without anything that could identify a customer. */
+export function safeProviderText(value: unknown): string {
+  return String(value ?? "").replace(/\S*@\S*/g, "[hidden]").replace(/\+?\d[\d\s-]{2,}\d/g, "[hidden]").slice(0, 200);
+}
+
 export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof fetch = fetch): RazorpayApi {
   const auth = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
   const call = async (path: string, body?: Record<string, unknown>) => {
@@ -51,8 +56,10 @@ export function razorpayHttp(keyId: string, keySecret: string, fetcher: typeof f
     });
     const json = await response.json().catch(() => ({})) as Record<string, any>;
     if (!response.ok) {
-      // Razorpay's message can include customer details: log the code only.
-      logger.warn("Razorpay request failed", {path: path.split("/")[0], status: response.status, code: json?.error?.code});
+      logger.warn("Razorpay request failed", {
+        path: path.split(/[/?]/)[0], status: response.status, code: json?.error?.code,
+        field: json?.error?.field, reason: json?.error?.reason, detail: safeProviderText(json?.error?.description),
+      });
       throw new HttpsError(response.status >= 500 ? "unavailable" : "failed-precondition", "payment-provider-rejected");
     }
     return json;
@@ -129,6 +136,7 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
         throw new HttpsError("not-found", "Invoice not found");
       }
       const {balance, paid} = invoicePaise(invoice);
+      if (invoice.status === "cancelled") throw new HttpsError("failed-precondition", "bill-cancelled");
       if (balance < 100) throw new HttpsError("failed-precondition", "nothing-to-pay");
       // Razorpay's fee on invoice payments is paid by Uvilo: the owner can
       // switch online invoice payments off, block a clinic or cap its links.
@@ -158,6 +166,44 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       await audit("payment_link_created", {invoice_id: invoiceId, link_id: link.id, amount_paise: balance});
       await recordPaidUsage(db, "invoice_payments", clinicId, 1, now());
       return {linkId: link.id, url: link.short_url, amountPaise: balance, reused: false};
+    }
+
+    if (action === "cancelInvoice") {
+      // The bill stays on record as cancelled. Money already received cannot
+      // be hidden this way: a bill with any payment is refused.
+      const invoiceId = id(input.invoiceId, "invoice");
+      const reason = typeof input.reason === "string" ? input.reason.trim() : "";
+      if (actor.patient || !(actor.admin || actor.reception || accounts)) {
+        throw new HttpsError("permission-denied", "Only billing staff can cancel a bill");
+      }
+      if (reason.length < 3 || reason.length > 300) throw new HttpsError("invalid-argument", "Write why the bill is cancelled");
+      const invoiceRef = clinicRef.collection("invoices").doc(invoiceId);
+      const openLinks = await db.runTransaction(async (tx) => {
+        const [invoiceDoc, links] = await Promise.all([
+          tx.get(invoiceRef), tx.get(clinicRef.collection("payment_links").where("invoice_id", "==", invoiceId)),
+        ]);
+        const invoice = invoiceDoc.data();
+        if (!invoice) throw new HttpsError("not-found", "Invoice not found");
+        if (invoice.status === "cancelled") return [];
+        if (invoicePaise(invoice).paid > 0) throw new HttpsError("failed-precondition", "bill-has-payment");
+        tx.update(invoiceRef, {
+          status: "cancelled", cancelled_at: FieldValue.serverTimestamp(), cancelled_by: uid, cancel_reason: reason,
+          // Stored sums (owner dashboard) must not count it. The lines keep the amounts.
+          total: 0, balance: 0, updated_at: FieldValue.serverTimestamp(),
+        });
+        tx.create(clinicRef.collection("audit_logs").doc(), {
+          action: "invoice_cancelled", actor_id: uid, invoice_id: invoiceId, reason, created_at: FieldValue.serverTimestamp(),
+        });
+        const open = links.docs.filter((d) => d.data().status === "created");
+        for (const link of open) tx.update(link.ref, {status: "superseded"});
+        return open.map((d) => d.id);
+      });
+      for (const linkId of openLinks) {
+        // If this fails, a late payment is still recorded by the webhook.
+        await (async () => api().cancelPaymentLink(linkId))()
+          .catch(() => logger.warn("Could not cancel the payment link of a cancelled bill"));
+      }
+      return {status: "cancelled"};
     }
 
     if (action === "syncSubscription") {
@@ -513,15 +559,18 @@ export function createRazorpayEventHandler(db: Firestore) {
         if (!paymentDoc.exists && invoiceDoc.exists) {
           const {total, paid} = invoicePaise(invoiceDoc.data()!);
           const after = paid + amount;
+          // Money for a cancelled bill is recorded, but the bill stays cancelled.
+          const cancelled = invoiceDoc.data()!.status === "cancelled";
+          const due = cancelled ? 0 : total;
           tx.create(paymentRef, {
             amount_paise: amount, provider: "razorpay", method: String(payment.method ?? ""),
             link_id: stored.link_id, verified: true, received_at: FieldValue.serverTimestamp(),
           });
           tx.update(invoiceRef, {
             amount_paid: after / 100,
-            status: after >= total ? "paid" : "partiallyPaid",
+            status: cancelled ? "cancelled" : after >= total ? "paid" : "partiallyPaid",
             payment_method: "online",
-            ...(after > total ? {overpaid_paise: after - total} : {}),
+            ...(after > due ? {overpaid_paise: after - due} : {}),
             updated_at: FieldValue.serverTimestamp(),
           });
           tx.create(clinicRef.collection("audit_logs").doc(), {

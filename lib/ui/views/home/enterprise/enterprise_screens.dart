@@ -1,3 +1,4 @@
+import '../../../../features/payments/presentation/cancel_bill_dialog.dart';
 import '../../../../features/payments/presentation/new_invoice_dialog.dart';
 import '../../../../features/payments/data/payments_repository.dart';
 import '../../../../features/branches/presentation/clinic_branches_section.dart';
@@ -2161,7 +2162,7 @@ class BillingScreen extends StatelessWidget {
           .toList();
       final billed = invoices.fold<double>(
         0,
-        (total, item) => total + item.total,
+        (total, item) => total + item.billed,
       );
       final collected = invoices.fold<double>(
         0,
@@ -2201,7 +2202,10 @@ class BillingScreen extends StatelessWidget {
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'outstanding'),
-                    value: _money(context, billed - collected),
+                    value: _money(
+                      context,
+                      invoices.fold(0, (total, item) => total + item.balance),
+                    ),
                   ),
                 ],
               ),
@@ -2253,11 +2257,13 @@ class _InvoiceTable extends StatelessWidget {
       switch (i.status) {
         InvoiceStatus.paid => context.tr('admin', 'paid'),
         InvoiceStatus.partiallyPaid => context.tr('admin', 'partiallyPaid'),
+        InvoiceStatus.cancelled => context.tr('payments', 'billCancelled'),
         _ => context.tr('admin', 'unpaid'),
       },
       tone: switch (i.status) {
         InvoiceStatus.paid => AppStatusTone.positive,
         InvoiceStatus.partiallyPaid => AppStatusTone.warning,
+        InvoiceStatus.cancelled => AppStatusTone.neutral,
         _ => AppStatusTone.danger,
       },
     );
@@ -2299,6 +2305,32 @@ class _InvoiceTable extends StatelessWidget {
             ),
           )
         : null;
+    final session = context.watch<SessionController>();
+    final mayCancel =
+        !session.isAllClinics && session.roles.any(cancelBillRoles.contains);
+    Widget? cancel(ClinicInvoice invoice) =>
+        mayCancel &&
+            !invoice.isCancelled &&
+            invoice.amountPaid == 0 &&
+            invoice.id.isNotEmpty
+        ? TextButton.icon(
+            icon: const Icon(Icons.block, size: 16),
+            label: Text(context.tr('payments', 'cancelBill')),
+            onPressed: () => showCancelBillDialog(
+              context,
+              invoice: invoice,
+              repository: PaymentsRepository(session.activeClinicId),
+            ),
+          )
+        : null;
+    Widget? cancelReason(ClinicInvoice invoice) =>
+        invoice.isCancelled && invoice.cancelReason.isNotEmpty
+        ? Text(
+            '${context.tr('payments', 'cancelBillReason')}: '
+            '${invoice.cancelReason}',
+            style: head,
+          )
+        : null;
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxWidth < 700) {
@@ -2326,8 +2358,10 @@ class _InvoiceTable extends StatelessWidget {
                               style: head,
                             ),
                             ?collect(invoice),
+                            ?cancelReason(invoice),
                             ?record(invoice),
                             bill(invoice),
+                            ?cancel(invoice),
                           ],
                         ),
                       ),
@@ -2375,9 +2409,15 @@ class _InvoiceTable extends StatelessWidget {
                   border: Border(bottom: BorderSide(color: AppColors.line)),
                 ),
                 child: row([
-                  Text(
-                    invoice.patientName,
-                    style: cell.copyWith(fontWeight: FontWeight.w500),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        invoice.patientName,
+                        style: cell.copyWith(fontWeight: FontWeight.w500),
+                      ),
+                      ?cancelReason(invoice),
+                    ],
                   ),
                   Text(
                     DateFormat.yMMMd().format(invoice.issuedAt),
@@ -2395,6 +2435,7 @@ class _InvoiceTable extends StatelessWidget {
                       ?collect(invoice),
                       ?record(invoice),
                       bill(invoice),
+                      ?cancel(invoice),
                     ],
                   ),
                 ]),
@@ -2990,7 +3031,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         );
         final sales = invoices.fold<double>(
           0,
-          (total, item) => total + item.total,
+          (total, item) => total + item.billed,
         );
         final collected = invoices.fold<double>(
           0,
