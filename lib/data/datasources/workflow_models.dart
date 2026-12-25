@@ -1,5 +1,6 @@
 import 'package:clinic_solution/core/store/store.dart';
 import 'clinical_models.dart';
+import 'record_correction.dart';
 
 DateTime? workflowDate(Object? value) => value is Timestamp
     ? value.toDate()
@@ -172,8 +173,16 @@ class LabObservation {
     this.lower,
     this.upper,
     this.notes = '',
+    this.fromSignedReport = false,
+    this.corrections = const [],
   });
   final String id, patientId, patientName, analyte, unit, notes;
+
+  /// Published by a doctor's signed lab report, which is corrected there.
+  final bool fromSignedReport;
+
+  /// Written only by [FirebaseFireStore.correctLabObservation].
+  final List<RecordCorrection> corrections;
   final double value;
   final double? lower, upper;
   final DateTime reportedAt;
@@ -194,6 +203,8 @@ class LabObservation {
         lower: (data['lower'] as num?)?.toDouble(),
         upper: (data['upper'] as num?)?.toDouble(),
         notes: '${data['notes'] ?? ''}',
+        fromSignedReport: '${data['clinical_artifact_id'] ?? ''}'.isNotEmpty,
+        corrections: RecordCorrection.listFrom(data['corrections']),
       );
   Map<String, dynamic> toMap() => {
     'patient_id': patientId,

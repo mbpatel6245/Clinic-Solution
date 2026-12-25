@@ -5,6 +5,7 @@ import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../domain/allergy_check.dart';
 import 'clinical_components.dart';
 
 /// A patient-facing summary of an in-memory snapshot. Private notes never enter
@@ -76,6 +77,18 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
     final clinician =
         r.clinicalPrintContext['clinician_name']?.toString() ?? '';
     final medicines = r.medicines.where((m) => !m.isEmpty).toList();
+    final allergyMatches = widget.signed
+        ? const <AllergyMatch>[]
+        : checkAllergies(r.patient.allergies, medicines.map((m) => m.name));
+    // Signing a medicine that touches an allergy needs one more tick.
+    final checks = [
+      l('identity'),
+      l('medication'),
+      l('plan'),
+      if (widget.signing) l('signAck'),
+      if (widget.signing && allergyMatches.isNotEmpty)
+        context.tr('allergy', 'checked'),
+    ];
     final summary = Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -162,6 +175,10 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             ],
             const SizedBox(height: 20),
             ClinicalAllergyBanner(allergies: r.patient.allergies),
+            if (allergyMatches.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ClinicalAllergyWarning(matches: allergyMatches),
+            ],
             const SizedBox(height: 20),
             if (medicines.isEmpty)
               Text(l('noData'), style: value)
@@ -242,7 +259,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           ),
           const SizedBox(height: 12),
           if (!widget.signed)
-            for (var i = 0; i < (widget.signing ? 4 : 3); i++)
+            for (var i = 0; i < checks.length; i++)
               CheckboxListTile(
                 key: ValueKey('clinical-review-$i'),
                 contentPadding: EdgeInsets.zero,
@@ -250,7 +267,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 dense: true,
                 visualDensity: VisualDensity.compact,
                 title: Text(
-                  l(['identity', 'medication', 'plan', 'signAck'][i]),
+                  checks[i],
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: AppFontSize.label,
@@ -287,9 +304,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             FilledButton.icon(
               key: const ValueKey('clinical-review-confirm'),
               onPressed:
-                  !widget.busy &&
-                      !r.isBlank &&
-                      _checked.length == (widget.signing ? 4 : 3)
+                  !widget.busy && !r.isBlank && _checked.length == checks.length
                   ? widget.onConfirm ?? () => Navigator.pop(context, true)
                   : null,
               icon: const Icon(Icons.save_outlined),
@@ -302,9 +317,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             ),
           // Below the buttons, so that Sign does not move up and leave Cancel
           // under the finger when the last box is ticked.
-          if (!widget.signed &&
-              !widget.busy &&
-              _checked.length < (widget.signing ? 4 : 3))
+          if (!widget.signed && !widget.busy && _checked.length < checks.length)
             Text(
               l('tickAll'),
               textAlign: TextAlign.center,

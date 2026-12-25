@@ -1,3 +1,4 @@
+import '../../../../features/payments/presentation/cancel_bill_dialog.dart';
 import '../../../../features/payments/presentation/new_invoice_dialog.dart';
 import '../../../../features/payments/data/payments_repository.dart';
 import '../../../../features/branches/presentation/clinic_branches_section.dart';
@@ -44,6 +45,8 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../data/datasources/enterprise_models.dart';
+import '../../../../data/datasources/record_correction.dart';
+import '../../../widgets/correction_history.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
@@ -2159,7 +2162,7 @@ class BillingScreen extends StatelessWidget {
           .toList();
       final billed = invoices.fold<double>(
         0,
-        (total, item) => total + item.total,
+        (total, item) => total + item.billed,
       );
       final collected = invoices.fold<double>(
         0,
@@ -2199,7 +2202,10 @@ class BillingScreen extends StatelessWidget {
                   ),
                   AppMetricCard(
                     label: context.tr('admin', 'outstanding'),
-                    value: _money(context, billed - collected),
+                    value: _money(
+                      context,
+                      invoices.fold(0, (total, item) => total + item.balance),
+                    ),
                   ),
                 ],
               ),
@@ -2251,11 +2257,13 @@ class _InvoiceTable extends StatelessWidget {
       switch (i.status) {
         InvoiceStatus.paid => context.tr('admin', 'paid'),
         InvoiceStatus.partiallyPaid => context.tr('admin', 'partiallyPaid'),
+        InvoiceStatus.cancelled => context.tr('payments', 'billCancelled'),
         _ => context.tr('admin', 'unpaid'),
       },
       tone: switch (i.status) {
         InvoiceStatus.paid => AppStatusTone.positive,
         InvoiceStatus.partiallyPaid => AppStatusTone.warning,
+        InvoiceStatus.cancelled => AppStatusTone.neutral,
         _ => AppStatusTone.danger,
       },
     );
@@ -2297,6 +2305,32 @@ class _InvoiceTable extends StatelessWidget {
             ),
           )
         : null;
+    final session = context.watch<SessionController>();
+    final mayCancel =
+        !session.isAllClinics && session.roles.any(cancelBillRoles.contains);
+    Widget? cancel(ClinicInvoice invoice) =>
+        mayCancel &&
+            !invoice.isCancelled &&
+            invoice.amountPaid == 0 &&
+            invoice.id.isNotEmpty
+        ? TextButton.icon(
+            icon: const Icon(Icons.block, size: 16),
+            label: Text(context.tr('payments', 'cancelBill')),
+            onPressed: () => showCancelBillDialog(
+              context,
+              invoice: invoice,
+              repository: PaymentsRepository(session.activeClinicId),
+            ),
+          )
+        : null;
+    Widget? cancelReason(ClinicInvoice invoice) =>
+        invoice.isCancelled && invoice.cancelReason.isNotEmpty
+        ? Text(
+            '${context.tr('payments', 'cancelBillReason')}: '
+            '${invoice.cancelReason}',
+            style: head,
+          )
+        : null;
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxWidth < 700) {
@@ -2324,8 +2358,10 @@ class _InvoiceTable extends StatelessWidget {
                               style: head,
                             ),
                             ?collect(invoice),
+                            ?cancelReason(invoice),
                             ?record(invoice),
                             bill(invoice),
+                            ?cancel(invoice),
                           ],
                         ),
                       ),
@@ -2373,9 +2409,15 @@ class _InvoiceTable extends StatelessWidget {
                   border: Border(bottom: BorderSide(color: AppColors.line)),
                 ),
                 child: row([
-                  Text(
-                    invoice.patientName,
-                    style: cell.copyWith(fontWeight: FontWeight.w500),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        invoice.patientName,
+                        style: cell.copyWith(fontWeight: FontWeight.w500),
+                      ),
+                      ?cancelReason(invoice),
+                    ],
                   ),
                   Text(
                     DateFormat.yMMMd().format(invoice.issuedAt),
@@ -2393,6 +2435,7 @@ class _InvoiceTable extends StatelessWidget {
                       ?collect(invoice),
                       ?record(invoice),
                       bill(invoice),
+                      ?cancel(invoice),
                     ],
                   ),
                 ]),
@@ -2460,15 +2503,35 @@ class VaccinationScreen extends StatelessWidget {
                         child: Icon(Icons.vaccines_outlined),
                       ),
                       title: Text('${record.patientName} — ${record.vaccine}'),
-                      subtitle: Text(
-                        '${context.tr('admin', 'doseNumber')} ${record.doseNumber} • ${context.tr('admin', 'batchNumber')} ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}',
+                      subtitle: _CorrectedText(
+                        corrections: record.corrections,
+                        labels: {
+                          'vaccine': context.tr('admin', 'vaccine'),
+                          'dose_number': context.tr('admin', 'doseNumber'),
+                          'batch_number': context.tr('admin', 'batchNumber'),
+                          'manufacturer': context.tr('admin', 'manufacturer'),
+                          'vaccinator': context.tr('admin', 'vaccinator'),
+                          'administered_at': context.tr('admin', 'givenOn'),
+                          'next_dose_at': context.tr('admin', 'nextDose'),
+                        },
+                        '${context.tr('admin', 'doseNumber')} ${record.doseNumber} • ${context.tr('admin', 'batchNumber')} ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}'
+                        '${record.vaccinator.isEmpty ? '' : ' • ${record.vaccinator}'}',
                       ),
-                      trailing: record.nextDoseAt == null
-                          ? null
-                          : Text(
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (record.nextDoseAt != null)
+                            Text(
                               '${context.tr('admin', 'nextDose')}\n${DateFormat.yMMMd().format(record.nextDoseAt!)}',
                               textAlign: TextAlign.end,
                             ),
+                          IconButton(
+                            tooltip: context.tr('correct', 'correct'),
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _dialog(context, record),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -2479,21 +2542,37 @@ class VaccinationScreen extends StatelessWidget {
     },
   );
 
-  Future<void> _dialog(BuildContext context) async {
-    final patientName = TextEditingController(text: patient?.fullName ?? '');
+  Future<void> _dialog(BuildContext context, [VaccinationRecord? old]) async {
+    final patientName = TextEditingController(
+      text: old?.patientName ?? patient?.fullName ?? '',
+    );
     final clinic = context.read<FirebaseFireStore>().activeClinicId;
-    final vaccine = TextEditingController();
-    final dose = TextEditingController(text: '1');
-    final batch = TextEditingController();
-    final manufacturer = TextEditingController();
-    final vaccinator = TextEditingController();
+    final vaccine = TextEditingController(text: old?.vaccine);
+    final dose = TextEditingController(text: '${old?.doseNumber ?? 1}');
+    final batch = TextEditingController(text: old?.batchNumber);
+    final manufacturer = TextEditingController(text: old?.manufacturer);
+    final reason = TextEditingController();
+    final session = context.read<SessionController>();
+    // Whoever gives vaccines usually records their own.
+    final vaccinator = TextEditingController(
+      text:
+          old?.vaccinator ??
+          (session.roles.contains(AppRole.vaccinator)
+              ? session.displayName
+              : ''),
+    );
     var linked = patient;
-    DateTime? nextDose;
+    var given = DateUtils.dateOnly(old?.administeredAt ?? DateTime.now());
+    var nextDose = old?.nextDoseAt;
     final saved = await _formDialog(
       context,
-      context.tr('admin', 'recordVaccination'),
+      old == null
+          ? context.tr('admin', 'recordVaccination')
+          : context.tr('correct', 'correct'),
       [
-        if (patient == null)
+        if (old != null)
+          Text(old.patientName)
+        else if (patient == null)
           _RegisteredOrNamed(name: patientName, onChanged: (p) => linked = p)
         else
           Text(patient!.fullName),
@@ -2503,6 +2582,27 @@ class VaccinationScreen extends StatelessWidget {
         _field(manufacturer, context.tr('admin', 'manufacturer')),
         _field(vaccinator, context.tr('admin', 'vaccinator')),
         StatefulBuilder(
+          builder: (context, setState) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppPickerField(
+              label: context.tr('admin', 'givenOn'),
+              value: DateFormat.yMMMd(
+                Localizations.localeOf(context).toString(),
+              ).format(given),
+              icon: Icons.event_outlined,
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate: given,
+                  firstDate: DateTime(1900),
+                  lastDate: DateUtils.dateOnly(DateTime.now()),
+                );
+                if (date != null) setState(() => given = date);
+              },
+            ),
+          ),
+        ),
+        StatefulBuilder(
           builder: (context, setState) => AppPickerField(
             label: context.tr('admin', 'nextDose'),
             value: nextDose == null
@@ -2511,52 +2611,102 @@ class VaccinationScreen extends StatelessWidget {
                     Localizations.localeOf(context).toString(),
                   ).format(nextDose!),
             icon: Icons.event_outlined,
+            suffix: nextDose == null
+                ? null
+                : IconButton(
+                    tooltip: context.tr('correct', 'removeDate'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => nextDose = null),
+                  ),
             onTap: () async {
               final today = DateUtils.dateOnly(DateTime.now());
               final date = await showDatePicker(
                 context: context,
                 initialDate: nextDose ?? today,
-                firstDate: today,
+                firstDate: nextDose != null && nextDose!.isBefore(today)
+                    ? nextDose!
+                    : today,
                 lastDate: DateTime(today.year + 20),
               );
               if (date != null) setState(() => nextDose = date);
             },
           ),
         ),
+        if (old != null) ...[
+          const SizedBox(height: 12),
+          _field(reason, context.tr('correct', 'reason')),
+        ],
       ],
       problem: () {
         if (patientName.text.trim().isEmpty || vaccine.text.trim().isEmpty) {
           return context.tr('admin', 'vaccinationMissing');
         }
         final number = int.tryParse(dose.text.trim()) ?? 0;
-        return number < 1 || number > 99
-            ? context.tr('admin', 'doseNumberWrong')
+        if (number < 1 || number > 99) {
+          return context.tr('admin', 'doseNumberWrong');
+        }
+        return old != null && reason.text.trim().isEmpty
+            ? context.tr('correct', 'reasonNeeded')
             : '';
       },
+      changes: Listenable.merge([patientName, vaccine, dose, reason]),
     );
     if (saved && context.mounted) {
       if (context.read<FirebaseFireStore>().activeClinicId != clinic) {
         _notice(context, RevampLabels.of(context).text('clinicChanged'));
         return;
       }
+      final at = old?.administeredAt ?? DateTime.now();
+      final record = VaccinationRecord(
+        id: old?.id ?? '',
+        patientName: patientName.text,
+        patientId: old?.patientId ?? linked?.id ?? '',
+        nextDoseAt: nextDose,
+        vaccine: vaccine.text,
+        doseNumber: int.parse(dose.text.trim()),
+        batchNumber: batch.text,
+        manufacturer: manufacturer.text,
+        route: old?.route ?? '',
+        site: old?.site ?? '',
+        vaccinator: vaccinator.text,
+        administeredAt: DateUtils.isSameDay(given, at) ? at : given,
+        adverseReaction: old?.adverseReaction ?? '',
+      );
       await _saveOrTell(
         context,
-        (service) => service.saveVaccination(
-          VaccinationRecord(
-            patientName: patientName.text,
-            patientId: linked?.id ?? '',
-            nextDoseAt: nextDose,
-            vaccine: vaccine.text,
-            doseNumber: int.parse(dose.text.trim()),
-            batchNumber: batch.text,
-            manufacturer: manufacturer.text,
-            vaccinator: vaccinator.text,
-            administeredAt: DateTime.now(),
-          ),
-        ),
+        (service) => old == null
+            ? service.saveVaccination(record)
+            : service.correctVaccination(
+                old,
+                record,
+                reason: reason.text,
+                by: session.displayName,
+              ),
       );
     }
   }
+}
+
+/// A record's details, with its corrections below when it has any.
+class _CorrectedText extends StatelessWidget {
+  const _CorrectedText(
+    this.text, {
+    required this.corrections,
+    required this.labels,
+  });
+  final String text;
+  final List<RecordCorrection> corrections;
+  final Map<String, String> labels;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(text),
+      if (corrections.isNotEmpty)
+        CorrectionHistoryButton(corrections: corrections, labels: labels),
+    ],
+  );
 }
 
 /// Who a dose or a reminder is for. A registered patient is chosen from the
@@ -2728,7 +2878,8 @@ class RemindersScreen extends StatelessWidget {
     final message = TextEditingController();
     final recipient = TextEditingController();
     final days = TextEditingController(text: '1');
-    var type = 'appointment', channel = 'sms', consent = false;
+    var type = 'appointment', channel = 'sms';
+    final consent = ValueNotifier(false);
     PatientModel? chosen;
     // The chosen patient's own number or address, so nobody retypes it.
     void address() {
@@ -2774,13 +2925,14 @@ class RemindersScreen extends StatelessWidget {
           context.tr('admin', 'sendAfterNumberOfDays'),
           number: true,
         ),
-        StatefulBuilder(
-          builder: (context, setState) => CheckboxListTile(
+        ValueListenableBuilder(
+          valueListenable: consent,
+          builder: (context, agreed, _) => CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(context.tr('admin', 'reminderConsent')),
-            value: consent,
-            onChanged: (value) => setState(() => consent = value == true),
+            value: agreed,
+            onChanged: (value) => consent.value = value == true,
           ),
         ),
       ],
@@ -2798,20 +2950,24 @@ class RemindersScreen extends StatelessWidget {
         if (wait < 0 || wait > 365) {
           return context.tr('admin', 'reminderDaysWrong');
         }
-        return consent ? '' : context.tr('admin', 'reminderConsentNeeded');
+        return consent.value
+            ? ''
+            : context.tr('admin', 'reminderConsentNeeded');
       },
+      changes: Listenable.merge([patient, message, recipient, days, consent]),
     );
     if (saved && context.mounted) {
       await _saveOrTell(
         context,
         (service) => service.saveReminder(
           ClinicReminder(
+            patientId: chosen?.id ?? '',
             patientName: patient.text,
             recipient: recipient.text,
             type: type,
             message: message.text,
             channel: channel,
-            consent: consent,
+            consent: consent.value,
             scheduledAt: DateTime.now().add(
               Duration(days: int.parse(days.text.trim())),
             ),
@@ -2856,7 +3012,7 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   DateTimeRange _range = DateTimeRange(
     start: DateTime(DateTime.now().year, DateTime.now().month),
-    end: DateTime.now(),
+    end: DateUtils.dateOnly(DateTime.now()),
   );
 
   @override
@@ -2875,7 +3031,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         );
         final sales = invoices.fold<double>(
           0,
-          (total, item) => total + item.total,
+          (total, item) => total + item.billed,
         );
         final collected = invoices.fold<double>(
           0,
@@ -3409,13 +3565,15 @@ Widget _field(
 
 /// Asks for [fields]. [problem] names what is still wrong, or '' to accept;
 /// the dialog stays open with everything typed until the form is right.
+/// Once shown, the message follows [changes], so it goes when it is put right.
 Future<bool> _formDialog(
   BuildContext context,
   String title,
   List<Widget> fields, {
   required String Function() problem,
+  required Listenable changes,
 }) async {
-  var shown = '';
+  var tried = false;
   return await showDialog<bool>(
         context: context,
         builder: (context) => StatefulBuilder(
@@ -3428,18 +3586,26 @@ Future<bool> _formDialog(
               ),
             ),
             actions: [
-              if (shown.isNotEmpty) _FormProblem(shown),
+              if (tried)
+                ListenableBuilder(
+                  listenable: changes,
+                  builder: (context, _) {
+                    final wrong = problem();
+                    return wrong.isEmpty
+                        ? const SizedBox.shrink()
+                        : _FormProblem(wrong);
+                  },
+                ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
                 child: Text(context.tr('admin', 'cancel')),
               ),
               FilledButton(
                 onPressed: () {
-                  final found = problem();
-                  if (found.isEmpty) {
+                  if (problem().isEmpty) {
                     Navigator.pop(context, true);
                   } else {
-                    setState(() => shown = found);
+                    setState(() => tried = true);
                   }
                 },
                 child: Text(context.tr('admin', 'save')),

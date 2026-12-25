@@ -339,7 +339,7 @@ class _AppointmentCard extends StatelessWidget {
               ),
             ],
             PopupMenuItem(value: 'cancelled', child: Text(strings.cancelled)),
-            if (!patientOnly)
+            if (context.read<SessionController>().canDeleteRecords)
               PopupMenuItem(value: 'delete', child: Text(strings.delete)),
           ],
         ),
@@ -1294,6 +1294,10 @@ class _AppointmentFormState extends State<_AppointmentForm> {
         ? _confirmation(strings)
         : Form(
             key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+            onChanged: () {
+              if (_error != null) setState(() => _error = null);
+            },
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 760;
@@ -1363,6 +1367,8 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980),
         child: SingleChildScrollView(
+          // The confirmation starts at its top, not where the form was left.
+          key: ValueKey(_done),
           padding: EdgeInsets.all(narrow ? AppSpacing.md : AppSpacing.xl),
           child: content,
         ),

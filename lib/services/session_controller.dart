@@ -65,6 +65,16 @@ class SessionController extends ChangeNotifier {
   AppRole get role => _role;
   Set<AppRole> get roles => Set.unmodifiable(_roles);
   String get displayName => _displayName;
+
+  /// Who the access rules let delete clinic records, such as an expense or a
+  /// stock item.
+  bool get canDeleteRecords => _roles.any(
+    const {
+      AppRole.platformOwner,
+      AppRole.clinicAdmin,
+      AppRole.branchManager,
+    }.contains,
+  );
   String get activeClinicId => _activeClinicId;
   String get clinicName => _clinicName;
   String get clinicTimezone => _clinicTimezone;

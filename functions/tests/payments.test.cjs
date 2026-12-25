@@ -64,6 +64,28 @@ test('a paid webhook records the payment once and supersedes other links',async(
   await assert.rejects(as('recep')({action:'invoiceLink',invoiceId:'inv1'}),e=>e.code==='failed-precondition');
 });
 
+test('an unpaid bill can be cancelled with a reason, and stays on record',async()=>{
+  await db.doc('clinics/c1/invoices/inv3').set({patient_id:'pat',lines:[{amount:300}],amount_paid:0,total:300,balance:300,status:'unpaid'});
+  const link=await as('recep')({action:'invoiceLink',invoiceId:'inv3'});
+  const cancel={action:'cancelInvoice',invoiceId:'inv3',reason:'Wrong patient'};
+  for(const who of['pat','doc'])await assert.rejects(as(who)(cancel),e=>e.code==='permission-denied');
+  await assert.rejects(as('recep')({...cancel,reason:' '}),e=>e.code==='invalid-argument');
+  await assert.rejects(as('recep')({...cancel,invoiceId:'inv1'}),e=>e.message==='bill-has-payment');
+  assert.deepEqual(await as('recep')(cancel),{status:'cancelled'});
+  assert.deepEqual(await as('recep')(cancel),{status:'cancelled'});
+  const saved=(await db.doc('clinics/c1/invoices/inv3').get()).data();
+  assert.equal(saved.status,'cancelled');assert.equal(saved.total,0);assert.equal(saved.lines[0].amount,300);
+  assert.equal(saved.cancel_reason,'Wrong patient');assert.equal(saved.cancelled_by,'recep');
+  assert.deepEqual(calls.filter(c=>c[0]==='cancelLink').at(-1),['cancelLink',link.linkId]);
+  assert.equal((await db.collection('clinics/c1/audit_logs').where('action','==','invoice_cancelled').get()).size,1);
+  await assert.rejects(as('pat')({action:'invoiceLink',invoiceId:'inv3'}),e=>e.message==='bill-cancelled');
+  // Paid in the moment before the link closed: the money shows, the bill stays cancelled.
+  await events('evt_late',{event:'payment_link.paid',created_at:200,payload:{
+    payment_link:{entity:{id:link.linkId,amount_paid:30000,status:'paid',notes:{clinic_id:'c1'}}},payment:{entity:{id:'pay_late',amount:30000,method:'upi'}}}});
+  const late=(await db.doc('clinics/c1/invoices/inv3').get()).data();
+  assert.equal(late.status,'cancelled');assert.equal(late.amount_paid,300);assert.equal(late.overpaid_paise,30000);
+});
+
 test('links the app did not create are ignored',async()=>{
   await db.doc('clinics/c1/invoices/inv2').set({patient_id:'pat',lines:[{amount:100}],amount_paid:0});
   await events('evt_forged',{event:'payment_link.paid',payload:{payment_link:{entity:{id:'plink_fake',notes:{clinic_id:'c1',invoice_id:'inv2'}}},payment:{entity:{id:'pay_x',amount:10000}}}});

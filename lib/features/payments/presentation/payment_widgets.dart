@@ -1647,6 +1647,9 @@ class _BillStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String t(String key) => paymentText(context, key);
+    if (invoice.isCancelled) {
+      return AppStatusPill(t('billCancelled'), tone: AppStatusTone.neutral);
+    }
     if (invoice.balance < 1) {
       return AppStatusPill(t('billPaid'), tone: AppStatusTone.positive);
     }
@@ -1969,6 +1972,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
       case _RecordStep.enter:
         body = Form(
           key: _form,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -597,4 +597,19 @@ Accounts then shows what each person does in their clinic, and the activity
 log names the clinic that was given AI credits. Until then the page shows the
 role chosen at sign-up.
 
+## 30. Cancel a bill, and the reason Razorpay refuses a request
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:paymentCommand,functions:razorpayWebhook
+```
+
+1. **Cancel bill** in Billing works only after this deploy. Until then it says
+   to try again.
+2. Try **Collect online** once on a test bill. If Razorpay refuses it, open
+   Google Cloud > Logs Explorer and search `Razorpay request failed`. The new
+   `detail` field shows Razorpay's own reason, with phone numbers and email
+   addresses hidden.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

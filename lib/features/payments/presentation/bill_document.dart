@@ -50,7 +50,7 @@ class BillDocument {
   ];
 
   static bool isReceipt(ClinicInvoice invoice) =>
-      invoice.amountPaid > 0 && invoice.balance < 1;
+      !invoice.isCancelled && invoice.amountPaid > 0 && invoice.balance < 1;
 
   static String number(ClinicInvoice invoice) =>
       (invoice.id.length > 8 ? invoice.id.substring(0, 8) : invoice.id)
@@ -120,7 +120,13 @@ class BillDocument {
       ),
     );
 
-    final title = t(isReceipt(invoice) ? 'receipt' : 'bill');
+    final title = t(
+      invoice.isCancelled
+          ? 'cancelledBill'
+          : isReceipt(invoice)
+          ? 'receipt'
+          : 'bill',
+    );
     final paid = payments(invoice);
     final body = <pw.Widget>[
       await text(clinic.name, size: 17, heading: true),

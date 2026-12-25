@@ -259,6 +259,8 @@ class PaymentsRepository {
         // The product owner paused online payments, or this clinic's monthly share.
         final m when m.startsWith('paid-service-') => 'paused',
         'nothing-to-pay' => 'nothingToPay',
+        'bill-cancelled' => 'billIsCancelled',
+        'bill-has-payment' => 'billHasPayment',
         'already-subscribed' => 'alreadySubscribed',
         'plan-unavailable' => 'planUnavailable',
         'no-active-plan' => 'noActivePlan',
@@ -280,6 +282,13 @@ class PaymentsRepository {
       amountPaise: _int(r['amountPaise']),
     );
   }
+
+  /// Keeps the bill on record as cancelled. Refused once money was received.
+  Future<void> cancelInvoice(String invoiceId, String reason) => _run({
+    'action': 'cancelInvoice',
+    'invoiceId': invoiceId,
+    'reason': reason.trim(),
+  });
 
   /// A Razorpay link for a pack of AI credits. The credits go to the main
   /// clinic's wallet when Razorpay reports the payment.

@@ -9,6 +9,7 @@ import '../../../../core/design/app_theme.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../l10n/ui_text.dart';
+import '../../../../services/session_controller.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../widgets/app_design.dart';
 
@@ -188,6 +189,7 @@ class FinanceLedgerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    final canDelete = context.watch<SessionController>().canDeleteRecords;
     return StreamBuilder<List<FinanceEntry>>(
       stream: context.read<FirebaseFireStore>().streamFinanceEntries(),
       builder: (context, snapshot) {
@@ -236,27 +238,19 @@ class FinanceLedgerScreen extends StatelessWidget {
                         ),
                         title: Text(entry.category),
                         subtitle: Text(
-                          '${entry.type == FinanceEntryType.income ? '+' : '-'}${_money(context, entry.amount)}\n'
+                          '${entry.type == FinanceEntryType.income ? '+' : '-'}${_exact(context, entry.amount)}\n'
                           '${DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(entry.occurredAt)}'
                           '${entry.description.isEmpty ? '' : ' • ${entry.description}'}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'delete') {
-                              context
-                                  .read<FirebaseFireStore>()
-                                  .removeFinanceEntry(entry.id);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text(strings.delete),
-                            ),
-                          ],
-                        ),
+                        trailing: canDelete
+                            ? IconButton(
+                                tooltip: strings.delete,
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _delete(context, entry),
+                              )
+                            : null,
                       ),
                     ),
                   ),
@@ -266,6 +260,39 @@ class FinanceLedgerScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _delete(BuildContext context, FinanceEntry entry) async {
+    final strings = AppLocalizations.of(context)!;
+    final service = context.read<FirebaseFireStore>();
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.tr('revamp', 'saveError');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.delete),
+        content: Text(
+          '${entry.category} · ${_exact(context, entry.amount)}\n'
+          '${strings.confirmDelete}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(strings.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await service.removeFinanceEntry(entry.id);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
   }
 
   Future<void> _showFinanceDialog(BuildContext context) async {
@@ -464,4 +491,11 @@ String _money(BuildContext context, double value) => NumberFormat.currency(
   locale: Localizations.localeOf(context).toString(),
   symbol: '₹',
   decimalDigits: 0,
+).format(value);
+
+/// With paise when there are any, so an entry reads as it was typed.
+String _exact(BuildContext context, double value) => NumberFormat.currency(
+  locale: Localizations.localeOf(context).toString(),
+  symbol: '₹',
+  decimalDigits: value == value.roundToDouble() ? 0 : 2,
 ).format(value);

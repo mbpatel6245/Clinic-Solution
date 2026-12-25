@@ -1,6 +1,7 @@
 import 'package:clinic_solution/core/store/store.dart';
 
 import '../../core/auth/app_role.dart';
+import 'record_correction.dart';
 
 DateTime? _date(dynamic value) {
   if (value is Timestamp) return value.toDate();
@@ -373,6 +374,7 @@ class ClinicInvoice {
     this.status = InvoiceStatus.unpaid,
     this.paymentMethod = 'cash',
     this.notes = '',
+    this.cancelReason = '',
   });
 
   final String id;
@@ -387,7 +389,15 @@ class ClinicInvoice {
 
   double get total =>
       lines.fold(0, (runningTotal, line) => runningTotal + line.amount);
-  double get balance => (total - amountPaid).clamp(0, double.infinity);
+
+  /// Written only by the server, with status cancelled.
+  final String cancelReason;
+  bool get isCancelled => status == InvoiceStatus.cancelled;
+
+  /// What counts in billed totals. A cancelled bill keeps its [total] on show.
+  double get billed => isCancelled ? 0 : total;
+  double get balance =>
+      isCancelled ? 0 : (total - amountPaid).clamp(0, double.infinity);
 
   factory ClinicInvoice.fromMap(Map<String, dynamic> data, String id) =>
       ClinicInvoice(
@@ -406,6 +416,7 @@ class ClinicInvoice {
         ),
         paymentMethod: data['payment_method']?.toString() ?? 'cash',
         notes: data['notes']?.toString() ?? '',
+        cancelReason: data['cancel_reason']?.toString() ?? '',
       );
 
   Map<String, dynamic> toMap() => {
@@ -438,6 +449,7 @@ class VaccinationRecord {
     this.vaccinator = '',
     this.nextDoseAt,
     this.adverseReaction = '',
+    this.corrections = const [],
   });
 
   final String id;
@@ -454,6 +466,9 @@ class VaccinationRecord {
   final DateTime? nextDoseAt;
   final String adverseReaction;
 
+  /// Written only by [FirebaseFireStore.correctVaccination].
+  final List<RecordCorrection> corrections;
+
   factory VaccinationRecord.fromMap(Map<String, dynamic> data, String id) =>
       VaccinationRecord(
         id: id,
@@ -469,6 +484,7 @@ class VaccinationRecord {
         administeredAt: _date(data['administered_at']) ?? DateTime.now(),
         nextDoseAt: _date(data['next_dose_at']),
         adverseReaction: data['adverse_reaction']?.toString() ?? '',
+        corrections: RecordCorrection.listFrom(data['corrections']),
       );
 
   Map<String, dynamic> toMap() => {

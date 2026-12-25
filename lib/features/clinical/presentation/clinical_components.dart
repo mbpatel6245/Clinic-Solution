@@ -5,6 +5,8 @@ import '../../../ui/widgets/app_design.dart';
 import '../../../core/design/revamp_labels.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/catalog/label_catalog.dart';
+import '../domain/allergy_check.dart';
+import '../../../l10n/ui_text.dart';
 
 class ClinicalLabels {
   ClinicalLabels(this.language);
@@ -242,7 +244,8 @@ class ClinicalAllergyBanner extends StatelessWidget {
       key,
       Localizations.localeOf(context).languageCode,
     );
-    final known = allergies.isNotEmpty;
+    final names = knownAllergies(allergies);
+    final known = names.isNotEmpty;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -267,7 +270,10 @@ class ClinicalAllergyBanner extends StatelessWidget {
               children: [
                 Text(
                   known
-                      ? '${c('knownAllergy')} · ${allergies.join(', ')}'
+                      ? '${c('knownAllergy')} · ${names.join(', ')}'
+                      : allergies.isNotEmpty
+                      ? '${context.tr('revamp', 'allergies')}: '
+                            '${context.tr('revamp', 'noneKnown')}'
                       : l('unknownAllergies'),
                   style: TextStyle(
                     color: known ? _ink : AppColors.info,
@@ -289,6 +295,78 @@ class ClinicalAllergyBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Names the medicines that touch one of the patient's allergies. Shows
+/// nothing when there is no match.
+class ClinicalAllergyWarning extends StatelessWidget {
+  const ClinicalAllergyWarning({super.key, required this.matches});
+  final List<AllergyMatch> matches;
+
+  @override
+  Widget build(BuildContext context) {
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.allergySoft,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: AppColors.allergyLine),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 20,
+              color: AppColors.allergy,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('allergy', 'title'),
+                    style: const TextStyle(
+                      color: AppColors.allergy,
+                      fontSize: AppFontSize.label,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  for (final match in matches)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.xs),
+                      child: Text(
+                        context
+                            .tr('allergy', match.related ? 'related' : 'match')
+                            .replaceAll('{medicine}', match.medicine)
+                            .replaceAll('{allergy}', match.allergy),
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: AppFontSize.label,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    context.tr('allergy', 'limits'),
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: AppFontSize.caption,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

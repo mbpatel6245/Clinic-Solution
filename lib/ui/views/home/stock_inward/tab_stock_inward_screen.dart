@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
+import '../../../../services/session_controller.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../widgets/app_design.dart';
 import '../../../../l10n/ui_text.dart';
@@ -315,7 +316,8 @@ class _InventoryCard extends StatelessWidget {
                 PopupMenuItem(value: 'add', child: Text(strings.addStock)),
                 PopupMenuItem(value: 'use', child: Text(strings.useStock)),
                 PopupMenuItem(value: 'edit', child: Text(strings.update)),
-                PopupMenuItem(value: 'delete', child: Text(strings.delete)),
+                if (context.read<SessionController>().canDeleteRecords)
+                  PopupMenuItem(value: 'delete', child: Text(strings.delete)),
               ],
             ),
           ],
