@@ -88,6 +88,8 @@ const header = (address, name, value) => check(`${address} sends ${name}`, async
   const site = JSON.parse(fs.readFileSync(path.join(__dirname, '../../firebase.hosting.json'), 'utf8'))
     .hosting.find((entry) => entry.site === 'uvilo-web');
   for (const { key, value } of site.headers.find((entry) => entry.source === '**').headers) {
+    // Google sets its own, stricter value on every web.app address.
+    if (key === 'Strict-Transport-Security' && origin.endsWith('.web.app')) continue;
     await header('/privacy', key, value);
   }
   // web/.htaccess holds the same policy while HostGator still serves the site.
