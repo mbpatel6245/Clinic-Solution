@@ -190,7 +190,7 @@ jobs:
         env:
           IOS_URL: ${{ github.event.inputs.ios_url }}
         run: |
-          curl --silent --location "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" \
+          curl --silent --fail --location "https://$CPANEL_DOMAIN/downloads/manifest.json?run=$GITHUB_RUN_ID" \
             --output "$RUNNER_TEMP/live-manifest.json" || true
           version="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
           python3 tool/ci/app_downloads_manifest.py \
@@ -209,14 +209,48 @@ jobs:
           path: downloads
           retention-days: 3
 
+  # The same switch as in deploy-web.yml: once uvilo.in is on Firebase, "live"
+  # is true and the HostGator jobs below are skipped.
+  firebase:
+    name: Firebase Hosting
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      live: ${{ steps.hosting.outputs.live }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the files to publish
+        uses: actions/download-artifact@v8
+        with:
+          name: downloads-bundle
+          path: build/downloads
+      - id: hosting
+        uses: ./.github/actions/firebase-hosting
+        with:
+          service_account_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+      # A release replaces the whole downloads site.
+      - name: Keep installers this run did not build
+        if: steps.hosting.outputs.ready == 'true'
+        run: node tool/ci/keep_downloads.cjs build/downloads https://uvilo.in/downloads/
+      - name: Deploy
+        if: steps.hosting.outputs.ready == 'true'
+        run: firebase deploy --only hosting:uvilo-downloads --config firebase.hosting.json --project clinical-solution-5dc1d --non-interactive
+      - name: Check the published manifest
+        if: steps.hosting.outputs.ready == 'true'
+        run: |
+          curl --fail --show-error --silent --retry 3 --retry-delay 5 "https://uvilo-downloads.web.app/manifest.json?run=$GITHUB_RUN_ID" | \
+            python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["build"]==sys.argv[1], m; print(m)' "$GITHUB_RUN_NUMBER"
+
   # HostGator does not answer some of GitHub's machines, so upload from up to
   # three different machines, each starting only if the one before could not
   # connect (the same pattern as deploy-web.yml).
   upload-1:
     name: Upload
-    needs: prepare
+    needs: [prepare, firebase]
     # Explicit: a skipped Android job would otherwise skip every later job.
-    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.firebase.outputs.live != 'true' }}
     uses: ./.github/workflows/upload-downloads.yml
     secrets: inherit
 

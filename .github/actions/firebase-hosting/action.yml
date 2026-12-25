@@ -1,0 +1,59 @@
+name: Prepare Firebase Hosting
+description: >
+  Installs the Firebase CLI, signs in and creates the two sites the first time.
+  "ready" is false when the service account has no Hosting access yet; that is
+  an error only once uvilo.in is served by Firebase.
+inputs:
+  service_account_json:
+    description: The FIREBASE_SERVICE_ACCOUNT_JSON secret
+    required: true
+outputs:
+  live:
+    description: Whether https://uvilo.in is served by Firebase Hosting
+    value: ${{ steps.live.outputs.live }}
+  ready:
+    description: Whether this run can deploy to Firebase Hosting
+    value: ${{ steps.access.outputs.ready }}
+runs:
+  using: composite
+  steps:
+    # firebase.hosting.json adds this header; HostGator does not send it.
+    - name: See who serves uvilo.in
+      id: live
+      shell: bash
+      run: |
+        headers="$(curl --silent --show-error --head --max-time 30 --retry 4 --retry-delay 5 --retry-all-errors https://uvilo.in/ || true)"
+        if grep -qi '^x-uvilo-host: *firebase' <<< "$headers"; then live=true; else live=false; fi
+        echo "Served by Firebase: $live"
+        echo "live=$live" >> "$GITHUB_OUTPUT"
+
+    - name: Sign in and find the sites
+      id: access
+      shell: bash
+      env:
+        SERVICE_ACCOUNT_JSON: ${{ inputs.service_account_json }}
+        LIVE: ${{ steps.live.outputs.live }}
+      run: |
+        not_ready() {
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          if [[ "$LIVE" == true ]]; then echo "::error::$1"; exit 1; fi
+          echo "::warning::$1 The website is still served by HostGator, so nothing is broken."
+          exit 0
+        }
+        test -n "$SERVICE_ACCOUNT_JSON" || not_ready "The FIREBASE_SERVICE_ACCOUNT_JSON secret is missing."
+        credentials="$RUNNER_TEMP/firebase-hosting.json"
+        (umask 077 && printf '%s' "$SERVICE_ACCOUNT_JSON" > "$credentials")
+        echo "GOOGLE_APPLICATION_CREDENTIALS=$credentials" >> "$GITHUB_ENV"
+        export GOOGLE_APPLICATION_CREDENTIALS="$credentials"
+        npm install --global --silent firebase-tools@14.18.0
+        if ! sites="$(firebase hosting:sites:list --project clinical-solution-5dc1d --json)"; then
+          echo "$sites"
+          not_ready "The GitHub service account cannot use Firebase Hosting yet: give it the Firebase Hosting Admin role (docs/release/firebase-hosting.md)."
+        fi
+        for site in uvilo-web uvilo-downloads; do
+          if ! grep -q "/sites/$site\"" <<< "$sites"; then
+            firebase hosting:sites:create "$site" --project clinical-solution-5dc1d ||
+              not_ready "The Hosting site $site could not be created."
+          fi
+        done
+        echo "ready=true" >> "$GITHUB_OUTPUT"

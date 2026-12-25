@@ -1,5 +1,10 @@
 # Automatic deployments
 
+The website is moving from HostGator to Firebase Hosting. Each deploy goes to
+both until the DNS of `uvilo.in` is switched, and only to Firebase after that.
+See [docs/release/firebase-hosting.md](docs/release/firebase-hosting.md). The
+HostGator steps below apply until the switch.
+
 Every push to `main` builds the Flutter web application and deploys the
 contents of `build/web` to the cPanel document root for
 `https://uvilo.in`. `www.uvilo.in`, `uvilo.fit` and older addresses redirect

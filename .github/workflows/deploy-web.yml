@@ -64,40 +64,83 @@ jobs:
           include-hidden-files: true # .htaccess
           retention-days: 3
 
+  # Firebase Hosting gets every release. Until the DNS of uvilo.in points there
+  # it is a tested spare copy and HostGator below serves the site; afterwards
+  # "live" is true and the HostGator jobs are skipped.
+  # Setup and the switch: docs/release/firebase-hosting.md
+  firebase:
+    name: Firebase Hosting
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      live: ${{ steps.hosting.outputs.live }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the built site
+        uses: actions/download-artifact@v8
+        with:
+          name: web-site
+          path: build/web
+      - id: hosting
+        uses: ./.github/actions/firebase-hosting
+        with:
+          service_account_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+      # publish-apps.yml keeps the installers up to date after this first copy.
+      - name: Copy the app downloads the first time
+        if: steps.hosting.outputs.ready == 'true'
+        run: |
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 https://uvilo-downloads.web.app/manifest.json)"
+          if [[ "$status" == 404 ]]; then
+            node tool/ci/keep_downloads.cjs build/downloads https://uvilo.in/downloads/
+            firebase deploy --only hosting:uvilo-downloads --config firebase.hosting.json --project clinical-solution-5dc1d --non-interactive
+          fi
+      - name: Deploy
+        if: steps.hosting.outputs.ready == 'true'
+        run: firebase deploy --only hosting:uvilo-web --config firebase.hosting.json --project clinical-solution-5dc1d --non-interactive --message "$GITHUB_SHA"
+      - name: Check every page, redirect and protection
+        if: steps.hosting.outputs.ready == 'true'
+        run: node tool/ci/check_site.cjs https://uvilo-web.web.app "$GITHUB_SHA"
+      - name: Check uvilo.in
+        if: steps.hosting.outputs.live == 'true'
+        run: node tool/ci/check_site.cjs https://uvilo.in "$GITHUB_SHA"
+
   # HostGator does not answer some of GitHub's machines at all, and waiting on
   # the same machine never helps. Each job below runs on a new machine with a
   # new address, and only starts when the one before could not connect.
   upload-1:
     name: Upload
-    needs: build
+    needs: [build, firebase]
+    # Explicit: a problem on Firebase must not hold back the live site.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.firebase.outputs.live != 'true' }}
     uses: ./.github/workflows/upload-web.yml
     secrets: inherit
 
   upload-2:
     name: Upload (machine 2)
     needs: upload-1
-    if: needs.upload-1.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-1.outputs.connected == 'false' }}
     uses: ./.github/workflows/upload-web.yml
     secrets: inherit
 
   upload-3:
     name: Upload (machine 3)
     needs: upload-2
-    if: needs.upload-2.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-2.outputs.connected == 'false' }}
     uses: ./.github/workflows/upload-web.yml
     secrets: inherit
 
   upload-4:
     name: Upload (machine 4)
     needs: upload-3
-    if: needs.upload-3.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-3.outputs.connected == 'false' }}
     uses: ./.github/workflows/upload-web.yml
     secrets: inherit
 
   not-deployed:
     name: Website not updated
     needs: upload-4
-    if: needs.upload-4.outputs.connected == 'false'
+    if: ${{ !cancelled() && needs.upload-4.outputs.connected == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

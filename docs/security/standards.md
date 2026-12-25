@@ -49,7 +49,10 @@ Uvilo does not fully meet level 2 yet. The open gaps are below.
 - The waiting-room token screen does not lock while it is shown.
 - Phones and tablets rely on the device's own lock.
 
-## Browser protections (`web/.htaccess`)
+## Browser protections (`web/.htaccess` and `firebase.hosting.json`)
+
+HostGator reads the first file and Firebase Hosting the second. Change both
+together; `tool/ci/check_site.cjs` fails if their policies differ.
 
 `Content-Security-Policy` lists every outside service the site may use. **When
 you add a web service, or upgrade `printing` (its pdf.js version is in the

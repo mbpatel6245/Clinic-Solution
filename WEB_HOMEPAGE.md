@@ -89,7 +89,7 @@ three layers:
    `contact.html`, `find.html`, `delete-account.html` (own title, description,
    canonical, breadcrumb), `clinic.html` for `/c/<code>`, `app.html`
    (`noindex`) for every other app screen, and `sitemap.xml`.
-   `web/.htaccess` serves each address from its file. The copies leave out
+   `web/.htaccess` and `firebase.hosting.json` serve each address from its file. The copies leave out
    the homepage markup, so app screens also load less HTML.
 3. **In the app** (`lib/ui/navigation/page_titles.dart`): every route sets its
    browser title, description, robots and canonical through
@@ -99,7 +99,8 @@ three layers:
    engines and screen readers.
 
 When adding a public page, add it to `PAGES` in `tool/seo/build_pages.cjs`,
-`publicPageMeta` in `page_titles.dart` and the page list in `web/.htaccess`.
+`publicPageMeta` in `page_titles.dart` and the page lists in `web/.htaccess` and
+`firebase.hosting.json`.
 
 `web/robots.txt` points to the sitemap. The preview image is rendered from
 `tool/seo/og_image.html` with `node tool/seo/render_og_image.cjs`.
