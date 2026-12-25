@@ -214,3 +214,32 @@ test('referral letters: doctors write, admins read, nobody edits or deletes',asy
   await assertFails(updateDoc(doc(db('doctor'),'clinics/a/referrals/r1'),{status:'issued'}));
   await assertFails(deleteDoc(doc(db('doctor'),'clinics/a/referrals/r1')));
 });
+test('a clinical change and its log entry are accepted together, and the entry must name its author',async()=>{
+  const entry=(actor,action,record)=>({action,record_id:record,patient_id:'logged',actor_id:actor,created_at:serverTimestamp()});
+  const save=(uid,writes,actor=uid)=>{
+    const store=db(uid), batch=writeBatch(store);
+    for(const [path,data,action] of writes){
+      if(data) batch.set(doc(store,`clinics/a/${path}`),data,{merge:true}); else batch.delete(doc(store,`clinics/a/${path}`));
+      batch.set(doc(collection(store,'clinics/a/audit_logs')),entry(actor,action,path.split('/')[1]));
+    }
+    return batch.commit();
+  };
+  const visit={patient_name:'Demo',phone:'',scheduled_at:Timestamp.now(),status:'booked',created_by:'staff'};
+  const consultation=[
+    ['patients/logged',{first_name:'Demo'},'patient.saved'],
+    ['prescriptions/logged',{status:'pending'},'prescription.saved'],
+    ['clinical_notes/logged',{patient_id:'logged',body:'Note',author_id:'doctor',updated_at:serverTimestamp()},'clinical_note.saved'],
+    ['appointments/logged',{status:'completed',prescription_id:'logged'},'appointment.completed'],
+  ];
+  await assertSucceeds(save('staff',[['patients/logged',{first_name:'Demo'},'patient.saved'],['appointments/logged',visit,'appointment.saved']]));
+  await assertSucceeds(save('doctor',consultation));
+  await assertSucceeds(save('doctor',[['laboratory/logged',{record_type:'observation'},'lab_result.saved']]));
+  await assertSucceeds(save('nurse',[['vaccinations/logged',{vaccine:'Demo'},'vaccination.saved']]));
+  await assertSucceeds(save('patient',[
+    ['patients/patient',{user_id:'patient',first_name:'Demo'},'patient.saved'],
+    ['appointments/self',{...visit,created_by:'patient',patient_id:'patient'},'appointment.saved'],
+  ]));
+  await assertSucceeds(save('admin',[['prescriptions/logged',null,'prescription.deleted']]));
+  await assertFails(save('doctor',[['laboratory/other',{record_type:'observation'},'lab_result.saved']],'nurse'));
+  await assertFails(save('outsider',[['patients/logged',{first_name:'Changed'},'patient.saved']]));
+});

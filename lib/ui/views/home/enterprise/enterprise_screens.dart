@@ -3093,9 +3093,9 @@ class _DataExchangeScreenState extends State<DataExchangeScreen> {
     List<String> cells,
   ) async {
     if (cells.length < 7 || cells[0].isEmpty) return false;
-    await service.addDocument(
-      path: FirebaseFireStore.pathPatients,
-      data: PatientModel(
+    await service.importModuleRecord(
+      FirebaseFireStore.pathPatients,
+      PatientModel(
         firstName: cells[0],
         middleName: cells[1],
         lastName: cells[2],

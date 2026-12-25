@@ -17,7 +17,7 @@ const privacyContactEmail = String.fromEnvironment(
 );
 
 /// Date shown at the top of each legal page.
-const legalUpdated = '11 December 2026';
+const legalUpdated = '25 December 2026';
 
 typedef LegalSection = (String, String);
 
@@ -71,15 +71,23 @@ const privacySections = <LegalSection>[
     'Where it is stored',
     'In Google Cloud (Firebase Cloud Firestore and Cloud Functions) in the '
         'asia-south1 (Mumbai, India) region. Data is encrypted in transit and '
-        'at rest. On computers and phones, the offline copy is encrypted and '
-        'tied to the signed-in person.',
+        'at rest. If a clinic turns on AI assistance, Google may process the '
+        'text or lab report a doctor sends outside India, because the AI '
+        'service runs worldwide. So that work can go on without internet, '
+        'browsers and the apps keep a copy of recently used records on the '
+        'device. The Linux app encrypts its copy. On other devices the copy '
+        'is protected by the device\'s own screen lock and storage '
+        'encryption, so keep both turned on. Bookings saved to be sent later '
+        'are encrypted on every device.',
   ),
   (
     'Who we share it with',
     'Only the service providers that run Uvilo, under contracts that limit '
         'their use of the data: Google Cloud and Firebase for storage and '
         'sign-in; Razorpay for payments; the SMS, WhatsApp or email provider '
-        'a clinic turns on for reminders (such as MSG91); and, only if a '
+        'a clinic turns on for reminders (such as MSG91); Google Firebase '
+        'Cloud Messaging for app notifications, delivered on Apple devices '
+        'by Apple; 100ms for video visits; and, only if a '
         'clinic turns on AI assistance, Google Vertex AI for the text or lab '
         'report a doctor chooses to send, which is processed to prepare a '
         'draft, not kept by Uvilo, and checked by the doctor before anything '
@@ -90,8 +98,9 @@ const privacySections = <LegalSection>[
     'Who can see what',
     'Clinic staff see only what their role needs. Reception does not see '
         'clinical messages. Patients see only what the clinic releases to '
-        'them. Every change to clinical records is logged, and Orbyteza staff '
-        'access clinic data only to give support the clinic asked for.',
+        'them. Every change to clinical records is logged. Orbyteza staff '
+        'access clinic data only to give support the clinic asked for, and '
+        'each time they open a clinic, that is logged too.',
   ),
   (
     'How long we keep it',
