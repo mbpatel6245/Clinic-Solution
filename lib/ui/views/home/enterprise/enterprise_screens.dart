@@ -21,7 +21,9 @@ import '../../../../features/data_export/presentation/clinic_export_card.dart';
 import '../../../../features/waiting_room/presentation/token_display_screen.dart';
 import '../../../../features/appointments/data/operational_repository.dart';
 import '../../../../features/appointments/presentation/arrival_review.dart';
+import '../../../../features/front_desk/presentation/cancel_visit_dialog.dart';
 import '../../../../features/front_desk/presentation/no_show_review.dart';
+import '../../../../features/patients/presentation/patient_picker.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/platform/scoped_clinic_callable.dart';
@@ -2050,7 +2052,7 @@ class ReceptionScreen extends StatelessWidget {
         return;
       }
       if (action == 'cancelled' &&
-          !await _confirmCancel(context, appointment.patientName)) {
+          !await confirmCancelVisit(context, appointment.patientName)) {
         return;
       }
       await service.updateAppointmentStatus(appointment.id, action);
@@ -2066,26 +2068,6 @@ class ReceptionScreen extends StatelessWidget {
     }
     onStartPrescription?.call(patient, appointment);
   }
-
-  static Future<bool> _confirmCancel(BuildContext context, String name) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(context.tr('desk', 'cancelVisit')),
-          content: Text('$name\n\n${context.tr('desk', 'cancelAsk')}'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(context.tr('desk', 'keepVisit')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(context.tr('desk', 'cancelVisit')),
-            ),
-          ],
-        ),
-      ) ??
-      false;
 
   Future<void> _registerWalkIn(BuildContext context) async {
     final result = await showPatientRegistration(
@@ -2442,12 +2424,14 @@ class VaccinationScreen extends StatelessWidget {
     final batch = TextEditingController();
     final manufacturer = TextEditingController();
     final vaccinator = TextEditingController();
+    var linked = patient;
+    DateTime? nextDose;
     final saved = await _formDialog(
       context,
       context.tr('admin', 'recordVaccination'),
       [
         if (patient == null)
-          _field(patientName, context.tr('admin', 'patientName'))
+          _VaccinatedPatient(name: patientName, onChanged: (p) => linked = p)
         else
           Text(patient!.fullName),
         _field(vaccine, context.tr('admin', 'vaccine')),
@@ -2455,6 +2439,27 @@ class VaccinationScreen extends StatelessWidget {
         _field(batch, context.tr('admin', 'batchNumber')),
         _field(manufacturer, context.tr('admin', 'manufacturer')),
         _field(vaccinator, context.tr('admin', 'vaccinator')),
+        StatefulBuilder(
+          builder: (context, setState) => AppPickerField(
+            label: context.tr('admin', 'nextDose'),
+            value: nextDose == null
+                ? null
+                : DateFormat.yMMMd(
+                    Localizations.localeOf(context).toString(),
+                  ).format(nextDose!),
+            icon: Icons.event_outlined,
+            onTap: () async {
+              final today = DateUtils.dateOnly(DateTime.now());
+              final date = await showDatePicker(
+                context: context,
+                initialDate: nextDose ?? today,
+                firstDate: today,
+                lastDate: DateTime(today.year + 20),
+              );
+              if (date != null) setState(() => nextDose = date);
+            },
+          ),
+        ),
       ],
       problem: () {
         if (patientName.text.trim().isEmpty || vaccine.text.trim().isEmpty) {
@@ -2476,7 +2481,8 @@ class VaccinationScreen extends StatelessWidget {
         (service) => service.saveVaccination(
           VaccinationRecord(
             patientName: patientName.text,
-            patientId: patient?.id ?? '',
+            patientId: linked?.id ?? '',
+            nextDoseAt: nextDose,
             vaccine: vaccine.text,
             doseNumber: int.parse(dose.text.trim()),
             batchNumber: batch.text,
@@ -2488,6 +2494,66 @@ class VaccinationScreen extends StatelessWidget {
       );
     }
   }
+}
+
+/// Who had the vaccine. A registered patient is chosen from the list, so the
+/// dose appears on their record; others are recorded by name only.
+class _VaccinatedPatient extends StatefulWidget {
+  const _VaccinatedPatient({required this.name, required this.onChanged});
+  final TextEditingController name;
+  final ValueChanged<PatientModel?> onChanged;
+  @override
+  State<_VaccinatedPatient> createState() => _VaccinatedPatientState();
+}
+
+class _VaccinatedPatientState extends State<_VaccinatedPatient> {
+  late final _patients = context.read<FirebaseFireStore>().streamPatients();
+  bool _registered = true;
+  String? _id;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<PatientModel>>(
+    stream: _patients,
+    builder: (context, snapshot) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.sm),
+        if (_registered && !snapshot.hasError)
+          PatientPickerField(
+            patients: snapshot.data ?? const [],
+            selectedId: _id,
+            enabled: snapshot.hasData,
+            onSelected: (patient) {
+              setState(() => _id = patient.id);
+              widget.name.text = patient.fullName;
+              widget.onChanged(patient);
+            },
+          )
+        else
+          _field(widget.name, context.tr('admin', 'patientName')),
+        if (!snapshot.hasError)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () {
+                setState(() {
+                  _registered = !_registered;
+                  _id = null;
+                });
+                widget.name.clear();
+                widget.onChanged(null);
+              },
+              child: Text(
+                context.tr(
+                  'invoice',
+                  _registered ? 'notRegistered' : 'pickRegistered',
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class RemindersScreen extends StatelessWidget {

@@ -55,7 +55,9 @@ Future<PatientEntryResult?> showPatientEntry(
         slotLabel: slotLabel,
         initialPatient: initialPatient,
         prefill: prefill,
-        canQueue: session.can(AppFeature.reception),
+        // A booking being completed already is the visit; queueing here would
+        // add a second one.
+        canQueue: prefill == null && session.can(AppFeature.reception),
         canOpen: session.can(AppFeature.patients),
         patients: service.streamPatients,
         newPatientId: service.createPatientId,
@@ -464,6 +466,7 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
         value?.trim().isNotEmpty == true ? null : s.requiredField;
     final details = Form(
       key: _form,
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children:
@@ -507,14 +510,17 @@ class _PatientEntryDialogState extends State<PatientEntryDialog> {
                           _phone,
                           s.phone,
                           type: TextInputType.phone,
-                          validate: (v) =>
-                              v == null ||
-                                  v.trim().isEmpty ||
-                                  RegExp(
-                                    r'^\+?\d{6,15}$',
-                                  ).hasMatch(_phoneValue())
-                              ? null
-                              : l.text('invalidPhone'),
+                          validate: (v) {
+                            if (v == null || v.trim().isEmpty) return null;
+                            final phone = _phoneValue();
+                            // Indian numbers always have ten digits.
+                            final format = phone.startsWith('+91')
+                                ? r'^\+91\d{10}$'
+                                : r'^\+?\d{6,15}$';
+                            return RegExp(format).hasMatch(phone)
+                                ? null
+                                : l.text('invalidPhone');
+                          },
                         ),
                       ),
                     ],

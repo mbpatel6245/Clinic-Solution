@@ -421,8 +421,12 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icons.manage_search_outlined,
           selectedIcon: Icons.manage_search,
           page: TabPrescriptionList(
-            onNewVisit: startNewVisit,
-            onEditPrescription: editPrescription,
+            onNewVisit: session.can(AppFeature.createPrescription)
+                ? startNewVisit
+                : null,
+            onEditPrescription: session.can(AppFeature.createPrescription)
+                ? editPrescription
+                : null,
           ),
         ),
       if (session.can(AppFeature.appointments) &&
@@ -602,19 +606,21 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icons.snippet_folder_outlined,
           selectedIcon: Icons.snippet_folder,
           page: TemplateLibraryScreen(
-            onUse: (template) {
-              final index = destinations.indexWhere(
-                (d) => d.feature == AppFeature.createPrescription,
-              );
-              if (index < 0) return;
-              setState(() {
-                _prescriptionPatient = null;
-                _prescriptionToEdit = null;
-                _prescriptionTemplate = template;
-                _prescriptionFormVersion++;
-                _selected = AppFeature.createPrescription;
-              });
-            },
+            onUse: !session.can(AppFeature.createPrescription)
+                ? null
+                : (template) {
+                    final index = destinations.indexWhere(
+                      (d) => d.feature == AppFeature.createPrescription,
+                    );
+                    if (index < 0) return;
+                    setState(() {
+                      _prescriptionPatient = null;
+                      _prescriptionToEdit = null;
+                      _prescriptionTemplate = template;
+                      _prescriptionFormVersion++;
+                      _selected = AppFeature.createPrescription;
+                    });
+                  },
           ),
         ),
       if (session.can(AppFeature.treatmentPlans))

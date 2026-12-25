@@ -15,6 +15,7 @@ import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
+import '../../front_desk/presentation/cancel_visit_dialog.dart';
 import '../../front_desk/presentation/complete_booking_dialog.dart';
 import '../../patients/presentation/patient_picker.dart';
 import '../data/operational_repository.dart';
@@ -275,6 +276,21 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Staff call off a visit that has not started, for example when the
+  /// patient phones. Today's arrived visits are handled in the queue.
+  Future<void> _cancelVisit(AppointmentModel visit) async {
+    final service = context.read<FirebaseFireStore>();
+    if (!await confirmCancelVisit(context, visit.patientName)) return;
+    try {
+      await service.updateAppointmentStatus(visit.id, 'cancelled');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(RevampLabels.of(context).text('saveError'))),
+      );
     }
   }
 
@@ -589,16 +605,42 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                               subtitle: Text(
                                 '${DateFormat.jm(Localizations.localeOf(context).toString()).format(ClinicSchedule.local(widget.clinic, a.scheduledAt))} · ${a.durationMinutes} ${l('minutes')}\n${RevampLabels.of(context).appointmentStatus(a.status)}',
                               ),
-                              trailing: !bookingIncomplete(a)
-                                  ? null
-                                  : widget.onComplete == null
-                                  ? Text(l('unassigned'))
-                                  : OutlinedButton(
-                                      onPressed: () => widget.onComplete!(a),
-                                      child: Text(
-                                        context.tr('desk', 'completeTitle'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (bookingIncomplete(a))
+                                    widget.onComplete == null
+                                        ? Text(l('unassigned'))
+                                        : OutlinedButton(
+                                            onPressed: () =>
+                                                widget.onComplete!(a),
+                                            child: Text(
+                                              context.tr(
+                                                'desk',
+                                                'completeTitle',
+                                              ),
+                                            ),
+                                          ),
+                                  if (widget.canBook &&
+                                      a.arrivalAt == null &&
+                                      const {
+                                        'booked',
+                                        'pending',
+                                      }.contains(a.status))
+                                    IconButton(
+                                      tooltip: context.tr(
+                                        'desk',
+                                        'cancelVisit',
                                       ),
+                                      icon: const Icon(
+                                        Icons.event_busy_outlined,
+                                      ),
+                                      onPressed: locked
+                                          ? null
+                                          : () => _cancelVisit(a),
                                     ),
+                                ],
+                              ),
                             ),
                         ],
                       ),

@@ -1,5 +1,6 @@
 import {randomInt} from "node:crypto";
 import {FieldValue, getFirestore, type DocumentData, type Firestore, type Transaction} from "firebase-admin/firestore";
+import {onDocumentUpdated} from "firebase-functions/v2/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 
 /**
@@ -76,6 +77,73 @@ async function defaultCode(db: Firestore, clinicId: string, page?: DocumentData)
   throw new HttpsError("unavailable", "Could not choose a page address. Please try again.");
 }
 
+type ListedDoctor = {id: string; name: string; specialty: string; qualifications: string};
+
+/** The doctors a clinic page names. No contact details. */
+async function listedDoctors(db: Firestore, clinicId: string): Promise<ListedDoctor[]> {
+  const staff = await db.collection("users").where("clinic_ids", "array-contains", clinicId).get();
+  return staff.docs
+    .filter((d) => d.data().status === "approved" && roles(d.data(), clinicId).some((r) => CLINICAL.includes(r)) &&
+      d.data().public_listing !== false)
+    .map((d) => ({
+      id: d.id,
+      name: String(d.data().display_name ?? d.data().name ?? "").slice(0, 80),
+      specialty: String(d.data().specialty ?? "").slice(0, 60),
+      qualifications: String(d.data().qualifications ?? "").slice(0, 120),
+    }))
+    .filter((d) => d.name)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 50);
+}
+
+/** The parts of a page that come from the clinic and its team. */
+function clinicFacts(clinic: DocumentData, doctors: ListedDoctor[], city: string, specialties: string[]) {
+  return {
+    name: String(clinic.name ?? "").trim(), address: String(clinic.address ?? "").trim(),
+    phone: String(clinic.phone ?? "").trim(),
+    opening_time: clinic.opening_time ?? "", closing_time: clinic.closing_time ?? "",
+    working_days: clinic.working_days ?? [], timezone: clinic.timezone ?? "Asia/Kolkata",
+    doctors,
+    search: [clinic.name, city, ...specialties, ...doctors.map((d) => `${d.name} ${d.specialty}`)].join(" ").toLowerCase(),
+  };
+}
+
+/**
+ * Brings a published page up to date after the clinic's details or its doctors
+ * change. What the admin typed for the page (address, city, about) stays. A
+ * change that would leave the page incomplete is not copied.
+ */
+export async function refreshPublicPage(db: Firestore, clinicId: string): Promise<boolean> {
+  const publicRef = db.doc(`public_clinics/${clinicId}`);
+  if ((await publicRef.get()).data()?.published !== true) return false;
+  const doctors = await listedDoctors(db, clinicId);
+  return db.runTransaction(async (tx) => {
+    const [pageDoc, clinicDoc] = await tx.getAll(publicRef, db.doc(`clinics/${clinicId}`));
+    const page = pageDoc.data(), clinic = clinicDoc.data();
+    if (page?.published !== true || !clinic || publishProblems(clinic, String(page.code), doctors.length).length) return false;
+    tx.update(publicRef, {
+      ...clinicFacts(clinic, doctors, String(page.city ?? ""), page.specialties ?? []),
+      updated_at: FieldValue.serverTimestamp(),
+    });
+    return true;
+  });
+}
+
+const changed = (fields: string[], before: DocumentData, after: DocumentData) =>
+  fields.some((f) => JSON.stringify(before[f] ?? null) !== JSON.stringify(after[f] ?? null));
+
+/** The clinics whose page may name this person differently now. */
+export function pagesToRefresh(before: DocumentData, after: DocumentData): string[] {
+  const shown = ["display_name", "name", "specialty", "qualifications", "status", "role", "clinic_ids",
+    "clinic_roles", "clinic_role_lists", "public_listing"];
+  if (!changed(shown, before, after)) return [];
+  return [...new Set<string>([...(before.clinic_ids ?? []), ...(after.clinic_ids ?? [])])];
+}
+
+export function clinicFactsChanged(before: DocumentData, after: DocumentData): boolean {
+  return changed(["name", "address", "phone", "opening_time", "closing_time", "working_days", "timezone"], before, after);
+}
+
 export function createPublicClinicHandler(db: Firestore) {
   return async (request: {auth?: {uid: string} | null; data: Record<string, unknown>}) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
@@ -112,27 +180,11 @@ export function createPublicClinicHandler(db: Firestore) {
     const specialties = [...new Set(specialtiesInput.map((s) => clean(s, 40, "Specialty")).filter(Boolean))];
     const acceptingBookings = input.acceptingBookings === true;
 
-    const staff = await db.collection("users").where("clinic_ids", "array-contains", clinicId).get();
-    const doctors = staff.docs
-      .filter((d) => d.data().status === "approved" && roles(d.data(), clinicId).some((r) => CLINICAL.includes(r)) &&
-        d.data().public_listing !== false)
-      .map((d) => ({
-        id: d.id,
-        name: String(d.data().display_name ?? d.data().name ?? "").slice(0, 80),
-        specialty: String(d.data().specialty ?? "").slice(0, 60),
-        qualifications: String(d.data().qualifications ?? "").slice(0, 120),
-      }))
-      .filter((d) => d.name)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .slice(0, 50);
+    const doctors = await listedDoctors(db, clinicId);
     const problems = publishProblems(clinic, code, doctors.length);
     const page = {
-      clinic_id: clinicId, code, name: String(clinic.name ?? "").trim(), address: String(clinic.address ?? "").trim(),
-      phone: String(clinic.phone ?? "").trim(), city, about, specialties,
-      opening_time: clinic.opening_time ?? "", closing_time: clinic.closing_time ?? "",
-      working_days: clinic.working_days ?? [], timezone: clinic.timezone ?? "Asia/Kolkata",
-      doctors, accepting_bookings: acceptingBookings,
-      search: [clinic.name, city, ...specialties, ...doctors.map((d) => `${d.name} ${d.specialty}`)].join(" ").toLowerCase(),
+      clinic_id: clinicId, code, city, about, specialties, accepting_bookings: acceptingBookings,
+      ...clinicFacts(clinic, doctors, city, specialties),
     };
     if (action === "preview") {
       if (!problems.includes("code") && await codeTaken(db, code, clinicId)) problems.push("codeTaken");
@@ -151,6 +203,21 @@ export function createPublicClinicHandler(db: Firestore) {
     return {status: "published", code};
   };
 }
+
+export const refreshPublicPageForMember = onDocumentUpdated(
+  {document: "users/{userId}", region: "asia-south1"}, async (event) => {
+    if (!event.data) return;
+    for (const clinicId of pagesToRefresh(event.data.before.data(), event.data.after.data())) {
+      await refreshPublicPage(getFirestore(), clinicId);
+    }
+  });
+
+export const refreshPublicPageForClinic = onDocumentUpdated(
+  {document: "clinics/{clinicId}", region: "asia-south1"}, async (event) => {
+    if (event.data && clinicFactsChanged(event.data.before.data(), event.data.after.data())) {
+      await refreshPublicPage(getFirestore(), event.params.clinicId);
+    }
+  });
 
 export const publicClinicCommand = onCall({region: "asia-south1"}, (request) =>
   createPublicClinicHandler(getFirestore())({auth: request.auth, data: request.data}));

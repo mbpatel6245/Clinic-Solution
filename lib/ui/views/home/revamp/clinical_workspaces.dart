@@ -17,7 +17,9 @@ import '../../../../features/clinical/presentation/clinical_artifact_workspace.d
 
 class TemplateLibraryScreen extends StatelessWidget {
   const TemplateLibraryScreen({super.key, required this.onUse});
-  final ValueChanged<PrescriptionTemplate> onUse;
+
+  /// Null for people who cannot write prescriptions.
+  final ValueChanged<PrescriptionTemplate>? onUse;
   @override
   Widget build(BuildContext context) {
     final l = RevampLabels.of(context);
@@ -30,12 +32,14 @@ class TemplateLibraryScreen extends StatelessWidget {
         child: ListTile(
           title: Text(item.name),
           subtitle: Text(item.diagnoses.join(', ')),
-          trailing: IconButton(
-            tooltip: l.text('useTemplate'),
-            icon: const Icon(Icons.arrow_forward),
-            onPressed: () => onUse(item),
-          ),
-          onTap: () => onUse(item),
+          trailing: onUse == null
+              ? null
+              : IconButton(
+                  tooltip: l.text('useTemplate'),
+                  icon: const Icon(Icons.arrow_forward),
+                  onPressed: () => onUse!(item),
+                ),
+          onTap: onUse == null ? null : () => onUse!(item),
         ),
       ),
     );
@@ -120,6 +124,7 @@ class _TreatmentPlanFormState extends State<TreatmentPlanForm> {
         child: SingleChildScrollView(
           child: Form(
             key: _form,
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -130,9 +135,7 @@ class _TreatmentPlanFormState extends State<TreatmentPlanForm> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _name,
-                  decoration: InputDecoration(
-                    labelText: l.text('templateName'),
-                  ),
+                  decoration: InputDecoration(labelText: l.text('planName')),
                   maxLength: 120,
                   validator: (v) =>
                       v?.trim().isNotEmpty == true ? null : s.requiredField,
@@ -145,7 +148,9 @@ class _TreatmentPlanFormState extends State<TreatmentPlanForm> {
                         TextFormField(
                           controller: entry.$1,
                           decoration: InputDecoration(
-                            labelText: '${l.text('sessions')} ${i + 1}',
+                            labelText: l
+                                .text('sittingNumber')
+                                .replaceAll('{number}', '${i + 1}'),
                           ),
                           validator: (v) => v?.trim().isNotEmpty == true
                               ? null
@@ -184,6 +189,7 @@ class _TreatmentPlanFormState extends State<TreatmentPlanForm> {
                       )),
                     ),
                   ),
+                const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _notes,
                   decoration: InputDecoration(labelText: s.description),
@@ -371,6 +377,7 @@ class _LabValueFormState extends State<LabValueForm> {
         child: SingleChildScrollView(
           child: Form(
             key: _form,
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

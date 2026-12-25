@@ -2,7 +2,7 @@ const {test,after}=require('node:test');
 const assert=require('node:assert/strict');
 const {initializeApp,deleteApp}=require('firebase-admin/app');
 const {getFirestore}=require('firebase-admin/firestore');
-const {createPublicClinicHandler,publishProblems,randomPageCode}=require('../lib/public_clinics.js');
+const {createPublicClinicHandler,publishProblems,randomPageCode,refreshPublicPage,pagesToRefresh,clinicFactsChanged}=require('../lib/public_clinics.js');
 if(!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST??''))throw Error('Local Firestore emulator required');
 const app=initializeApp({projectId:'demo-clinic-public'}),db=getFirestore(app);
 after(()=>deleteApp(app));
@@ -85,4 +85,35 @@ test('changing the address keeps the old one for this clinic only',async()=>{
   }
   await call(f,'publish',{code:a});
   assert.deepEqual([(await pageOf(f)).code,(await pageOf(f)).previous_codes],[a,[b]]);
+});
+
+test('a published page follows the doctor and the clinic, and keeps the admin\'s own text',async()=>{
+  const f=await setup(),i=n;
+  await run({auth:f.admin,data:{clinicId:f.id,action:'publish',code:`follow-${i}`,city:'Surat',about:'Our clinic',specialties:['Paediatrics'],acceptingBookings:true}});
+  await db.doc(`users/doctor-${i}`).update({display_name:'Dr Renamed'});
+  await db.doc(`clinics/${f.id}`).update({opening_time:'10:00'});
+  assert.equal(await refreshPublicPage(db,f.id),true);
+  const ref=db.doc(`public_clinics/${f.id}`),page=(await ref.get()).data();
+  assert.equal(page.doctors[0].name,'Dr Renamed');
+  assert.equal(page.opening_time,'10:00');
+  assert.deepEqual([page.city,page.about,page.code,page.accepting_bookings],['Surat','Our clinic',`follow-${i}`,true]);
+  assert.match(page.search,/dr renamed/);
+  assert.equal(JSON.stringify(page).includes('private@example.com'),false);
+
+  // A blank address would make the page incomplete, so it is left as it was.
+  await db.doc(`clinics/${f.id}`).update({address:''});
+  assert.equal(await refreshPublicPage(db,f.id),false);
+  assert.equal((await ref.get()).data().address,'Ring Road, Surat');
+
+  await run({auth:f.admin,data:{clinicId:f.id,action:'unpublish'}});
+  await db.doc(`clinics/${f.id}`).update({address:'New Road, Surat'});
+  assert.equal(await refreshPublicPage(db,f.id),false);
+});
+
+test('only changes that a page shows refresh it',()=>{
+  const user={display_name:'A',clinic_ids:['one'],role:'doctor',last_seen:1};
+  assert.deepEqual(pagesToRefresh(user,{...user,last_seen:2}),[]);
+  assert.deepEqual(pagesToRefresh(user,{...user,display_name:'B',clinic_ids:['two']}),['one','two']);
+  assert.equal(clinicFactsChanged({name:'A',theme:1},{name:'A',theme:2}),false);
+  assert.equal(clinicFactsChanged({working_days:[1]},{working_days:[1,2]}),true);
 });

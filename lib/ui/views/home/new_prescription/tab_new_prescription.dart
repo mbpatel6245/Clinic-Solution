@@ -93,6 +93,9 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
   PatientModel? _clinicalPatient;
   bool _clinicalLoading = false, _clinicalLoadError = false;
   int _clinicalRevision = 0;
+
+  /// The queue visit a new record closes, once looked up.
+  String? _visitId;
   final _clinicalOperations = <String, Map<String, Object?>>{};
   Future<List<PrescriptionModel>>? _clinicalDrafts;
 
@@ -369,6 +372,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
       setState(() {
         _signedEncounter = null;
         _clinicalRevision = 0;
+        _visitId = null;
         _clearForm();
       });
     }
@@ -619,11 +623,27 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         followUpDate: _followUpDate,
       );
       if (_clinicalMigration) {
+        // Opened from the menu or the patient's page, the record still belongs
+        // to the visit the patient is waiting for, so signing closes it.
+        if (_clinicalRevision == 0 &&
+            record.appointmentId.isEmpty &&
+            _visitId == null) {
+          try {
+            _visitId = await service.arrivedVisitId(patient.id, _userId ?? '');
+          } catch (_) {
+            // The record is saved anyway; reception can close the visit.
+          }
+          if (!mounted || !_authorized) return;
+        }
         final details = <String, Object?>{
           'kind': 'saveDraft',
           'encounterId': record.id,
           'patientId': patient.id,
-          'appointmentId': record.appointmentId,
+          // The visit is fixed by the first save.
+          if (_clinicalRevision == 0)
+            'appointmentId': record.appointmentId.isEmpty
+                ? _visitId ?? ''
+                : record.appointmentId,
           'expectedRevision': _clinicalRevision,
           'record': clinicalRecordPayload(record),
           if (_notesLoaded) 'privateNotes': _privateNotes.text,

@@ -1802,6 +1802,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
   final _reference = TextEditingController();
   final _form = GlobalKey<FormState>();
   String _method = 'cash';
+  final _errorKey = GlobalKey();
   bool _checkedReceipt = false;
   bool _checkedNoDuplicate = false;
   _RecordStep _step = _RecordStep.enter;
@@ -1824,6 +1825,11 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
     if (!_form.currentState!.validate()) return;
     if (!_checkedReceipt || !_checkedNoDuplicate) {
       setState(() => _error = paymentText(context, 'recordTickBoth'));
+      // On a short screen the message is below the fold.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final message = _errorKey.currentContext;
+        if (message != null) Scrollable.ensureVisible(message);
+      });
       return;
     }
     setState(() {
@@ -2103,6 +2109,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   _error,
+                  key: _errorKey,
                   style: text.bodySmall?.copyWith(color: AppColors.danger),
                 ),
               ],

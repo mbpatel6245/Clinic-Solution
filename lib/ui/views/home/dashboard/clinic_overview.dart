@@ -347,6 +347,7 @@ class _FinanceEntryDialogState extends State<_FinanceEntryDialog> {
         width: 440,
         child: SingleChildScrollView(
           child: Form(
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             key: _formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,

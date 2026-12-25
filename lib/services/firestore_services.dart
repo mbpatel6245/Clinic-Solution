@@ -974,6 +974,20 @@ class FirebaseFireStore with ChangeNotifier {
     });
   }
 
+  /// The visit [patientId] checked in for today and that [doctorId] can see,
+  /// or '' when there is none.
+  Future<String> arrivedVisitId(String patientId, String doctorId) async {
+    if (patientId.isEmpty) return '';
+    final snapshot = await _collection(
+      pathAppointments,
+    ).where('patient_id', isEqualTo: patientId).get();
+    return arrivedVisitToday([
+          for (final doc in snapshot.docs)
+            AppointmentModel.fromMap(doc.data(), doc.id),
+        ], doctorId)?.id ??
+        '';
+  }
+
   /// Every visit of a signed-in patient, newest first: the ones they booked
   /// and the ones a clinic booked on their patient record.
   Stream<List<AppointmentModel>> streamAppointmentsForUser(String userId) {

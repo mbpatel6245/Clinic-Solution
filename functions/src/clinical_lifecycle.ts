@@ -106,7 +106,8 @@ export function createClinicalHandler(db: Firestore) {
         if (e?.state !== "draft" || input.identityReviewed !== true || input.medicationReviewed !== true || input.planReviewed !== true || input.finalAcknowledgement !== true) return fail("failed-precondition", "Review all clinical acknowledgements before signing");
         if (blank(e.record ?? {})) return fail("failed-precondition", "empty-record: add a diagnosis, notes, advice or a medicine before signing");
         if (createHash("sha256").update(canonical(patientSnapshot(patient))).digest("hex") !== e.patient_fingerprint) return fail("aborted", "Patient identity or allergy information changed. Save and review the draft again");
-        if (appointment && appointment.data()?.status !== "confirmed" && !(appointment.data()?.status === "completed" && appointment.data()?.prescription_id === encounterId)) return fail("failed-precondition", "Review the current queue visit before completion");
+        // Reception may tap "Visit finished" while the doctor is still writing.
+        if (appointment && appointment.data()?.status !== "confirmed" && !(appointment.data()?.status === "completed" && (appointment.data()?.prescription_id || encounterId) === encounterId)) return fail("failed-precondition", "Review the current queue visit before completion");
         const print = printDoc.data() ?? {}, signerName = String(user.display_name ?? user.name ?? ""), matchedLetterhead = signerName.length > 0 && String(print.clinician_name ?? "").trim() === signerName.trim();
         if (!signerName.trim()) return fail("failed-precondition", "Complete the practitioner identity before signing");
         const printContext = {...Object.fromEntries(["layout", "footer_note", "show_diagnoses", "show_vitals", "show_phone", "font_size", "margin_mm"].filter(k => print[k] !== undefined).map(k => [k, print[k]])), name: clinic.name ?? "Clinic", phone: clinic.phone ?? "", address: clinic.address ?? "", clinician_name: signerName, qualifications: matchedLetterhead ? print.qualifications ?? "" : "", registration: matchedLetterhead ? print.registration ?? "" : ""};
@@ -118,7 +119,7 @@ export function createClinicalHandler(db: Firestore) {
         tx.create(privateRef.collection("versions").doc(String(version + 1)), {author_id: uid, body: privateDoc.data()?.body ?? "", signed_at: FieldValue.serverTimestamp()});
         tx.set(projectionRef, snapshot);
         tx.set(clinicRef.collection("clinical_notes").doc(encounterId), {patient_id: patientId, body: privateDoc.data()?.body ?? "", author_id: uid, updated_at: FieldValue.serverTimestamp()});
-        if (appointmentRef && appointment?.data()?.status !== "completed") tx.update(appointmentRef, {status: "completed", completed_at: FieldValue.serverTimestamp(), prescription_id: encounterId, updated_at: FieldValue.serverTimestamp()});
+        if (appointmentRef && (appointment?.data()?.status !== "completed" || !appointment.data()?.prescription_id)) tx.update(appointmentRef, {status: "completed", completed_at: appointment?.data()?.completed_at ?? FieldValue.serverTimestamp(), prescription_id: encounterId, updated_at: FieldValue.serverTimestamp()});
         update = {state: "signed", revision, version: version + 1, released_version: 0, signed_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp()};
         result = {state: "signed", revision, version: version + 1};
       } else if (kind === "revoke") {
