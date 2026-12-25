@@ -456,7 +456,7 @@
   "aiCredits.ownerFootnote": "Plan credits reset on the 1st of each month and do not carry over. Branches share their main clinic's credits. Pack prices are what Razorpay charges.",
   "aiCredits.ownerTitle": "AI credits",
   "aiCredits.packLabel": "{n} credits · {price}",
-  "aiCredits.packNote": "Top-up credits never expire and are used after this month's plan credits. They are added as soon as Razorpay confirms the payment.",
+  "aiCredits.packNote": "Top-up credits never expire and are used after this month's plan credits. They are added as soon as Razorpay confirms the payment. They are not refundable.",
   "aiCredits.packsTitle": "Top-up packs",
   "aiCredits.perMonth": "{n} a month",
   "aiCredits.plan_clinic": "Clinic",
