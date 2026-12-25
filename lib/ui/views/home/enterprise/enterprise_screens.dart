@@ -748,8 +748,9 @@ class ClinicFeaturesSection extends StatelessWidget {
             onChanged: (module, on) {
               final modules = {...clinic.enabledModules};
               on ? modules.add(module) : modules.remove(module);
-              return context.read<FirebaseFireStore>().saveClinic(
-                clinic.copyWith(enabledModules: modules),
+              return context.read<FirebaseFireStore>().saveClinicModules(
+                clinic.id,
+                modules,
               );
             },
           ),

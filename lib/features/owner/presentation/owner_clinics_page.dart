@@ -685,7 +685,6 @@ class _ClinicDetailState extends State<_ClinicDetail> {
           compactMinimumItemWidth: 280,
           children: [
             _plan(d),
-            ?widget.features?.call(widget.clinicId),
             AppSection(
               title: t('privateNote'),
               child: Column(
@@ -779,6 +778,10 @@ class _ClinicDetailState extends State<_ClinicDetail> {
               ),
           ],
         ),
+        if (widget.features case final features?) ...[
+          const SizedBox(height: AppSpacing.md),
+          features(widget.clinicId),
+        ],
       ],
     );
   }

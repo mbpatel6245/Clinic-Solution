@@ -1750,6 +1750,18 @@ class FirebaseFireStore with ChangeNotifier {
     }
   }
 
+  /// Turns features on or off for a clinic. Unlike [saveClinic] it leaves the
+  /// rest of the profile alone and does not take the owner into the clinic.
+  Future<void> saveClinicModules(
+    String clinicId,
+    Set<ClinicModule> modules,
+  ) async {
+    await _db.collection('clinics').doc(clinicId).update({
+      'enabled_modules': modules.map((m) => m.storageValue).toList(),
+    });
+    await _writeAuditToClinic(clinicId, 'clinic.updated', clinicId);
+  }
+
   Future<void> saveClinic(ClinicProfile clinic) async {
     final previous = await _db
         .collection('clinics')

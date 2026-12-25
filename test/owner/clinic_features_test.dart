@@ -30,16 +30,19 @@ class _Session extends ChangeNotifier implements SessionController {
 
 class _Clinics extends ChangeNotifier implements FirebaseFireStore {
   final stored = StreamController<List<ClinicProfile>>.broadcast();
-  final saved = <ClinicProfile>[];
+  final saved = <Set<ClinicModule>>[];
   @override
   Stream<List<ClinicProfile>> streamClinics(List<String> clinicIds) =>
       stored.stream;
   @override
   Stream<List<ClinicProfile>> streamAllClinics() => stored.stream;
   @override
-  Future<void> saveClinic(ClinicProfile clinic) async {
-    saved.add(clinic);
-    stored.add([clinic]);
+  Future<void> saveClinicModules(
+    String clinicId,
+    Set<ClinicModule> modules,
+  ) async {
+    saved.add(modules);
+    stored.add([_clinic.copyWith(enabledModules: modules)]);
   }
 
   @override
@@ -104,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('module-laboratory')));
     await tester.pumpAndSettle();
-    expect(clinics.saved.last.enabledModules, {
+    expect(clinics.saved.last, {
       ClinicModule.appointments,
       ClinicModule.pharmacy,
       ClinicModule.laboratory,
