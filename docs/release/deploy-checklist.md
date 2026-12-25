@@ -378,6 +378,12 @@ expire. Credits are on as soon as this is deployed.
 7. Packs are paid in full on Razorpay's page and credited only by the signed
    webhook, and only for the exact pack price; a different amount is marked
    `review: amount-mismatch` on the payment link for you to check.
+8. Every plan has every feature. New clinics start with every module on;
+   existing clinics keep theirs. AI stays off until the clinic turns on **AI
+   assistance for doctors** in Clinic profile. In **All clinics > Plans &
+   income > Free > Edit**, turn every feature on before **Apply plan limits**
+   is ever turned on, or Free clinics get no AI. WhatsApp, email and video have
+   no limit per clinic until you set one in **All clinics > Paid services**.
 
 ## 17. Platform owner console
 

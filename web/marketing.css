@@ -160,6 +160,7 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .included { display: flex; flex-direction: column; gap: 18px; font-size: 12px; }
 .included li { display: flex; gap: 9px; align-items: flex-start; }
 .included .icon { width: 15px; height: 15px; color: var(--teal); }
+.plans-note { max-width: 750px; margin-top: 24px; font-size: 13px; }
 .plan .button { align-self: flex-start; margin-top: auto; }
 
 /* App downloads (links come from downloads/manifest.json, see marketing.js) */

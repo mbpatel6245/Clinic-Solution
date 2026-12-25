@@ -86,6 +86,9 @@ class ClinicProfile {
     ClinicModule.reports,
   };
 
+  /// Every plan has every feature, so a new clinic starts with all modules.
+  static Set<ClinicModule> get newClinicModules => ClinicModule.values.toSet();
+
   factory ClinicProfile.fromMap(Map<String, dynamic> data, String id) {
     final rawModules = (data['enabled_modules'] as Iterable?) ?? const [];
     final modules = rawModules
