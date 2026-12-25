@@ -4,7 +4,7 @@ HostGator sometimes takes 15 to 23 seconds to answer, or does not answer at
 all. This moves the website and web app to Firebase Hosting. The address, the
 Firebase data and the email set-up stay the same.
 
-Nothing changes for visitors until the DNS records in step 3 are changed.
+Nothing changes for visitors until the DNS records in step 4 are changed.
 
 ## How it works
 
@@ -35,7 +35,20 @@ the first time. Until this is done the workflow only shows a warning.
 
 Open `https://uvilo-web.web.app` and try the website and a sign-in.
 
-### 2. Prepare the domain (no visitor notices)
+### 2. Protect email for support@uvilo.in
+
+Looked up on 25 December 2026: `uvilo.in` has **no MX record**. Mail servers
+then deliver to the `A` record, which is HostGator today and would be Firebase
+after the switch, and Firebase takes no mail. So before the switch, find where
+the `support@uvilo.in` mailbox lives and add its MX record in Hostinger:
+
+- **HostGator cPanel:** `sh016.hostgator.in`, priority 0.
+- **Google Workspace or another provider:** the MX record it shows.
+
+Send a mail to `support@uvilo.in` from another account and see it arrive before
+going on.
+
+### 3. Prepare the domain (no visitor notices)
 
 In Firebase console > Hosting > `uvilo-web` > **Add custom domain**:
 
@@ -45,9 +58,9 @@ In Firebase console > Hosting > `uvilo-web` > **Add custom domain**:
 2. `www.uvilo.in`, with **Redirect to an existing website** set to `uvilo.in`.
    Add its TXT records too.
 
-A name can hold several TXT records: **add** new ones, never edit the SPF record.
+A name can hold several TXT records: **add** new ones, never edit an existing one.
 
-### 3. Switch
+### 4. Switch
 
 When the console asks for the final records, in Hostinger > `uvilo.in` > DNS:
 
@@ -57,13 +70,12 @@ When the console asks for the final records, in Hostinger > `uvilo.in` > DNS:
 | `AAAA` for `@` | Only what the console shows; delete any other |
 | `CNAME` for `www` | Replace with what the console shows for `www.uvilo.in` |
 
-Leave everything else: MX, SPF, DKIM, DMARC, the MSG91 CNAMEs, the Search
-Console TXT and the `hosting-site` TXT (it keeps the certificate renewing).
+Leave everything else: MX, DMARC, any MSG91 records, the Search Console TXT and the `hosting-site` TXT (it keeps the certificate renewing).
 
 Then run **Deploy clinic web app** once more. Its **Firebase Hosting** job must
 be green and the HostGator jobs skipped.
 
-### 4. Keep on HostGator
+### 5. Keep on HostGator
 
 `uvilo.fit`, `clinic.orbyteza.com` and `clinic.mobitab.co.in` still point at
 HostGator, and its last `.htaccess` sends them on to `uvilo.in`. Printed QR

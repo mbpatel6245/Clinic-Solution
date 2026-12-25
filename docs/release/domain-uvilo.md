@@ -41,6 +41,8 @@ itself never links to it.
 Account and notification emails are sent through MSG91 from
 `no-reply@uvilo.in`. The `uvilo.in` DNS zone holds the MSG91 records (SPF,
 DKIM, CNAMEs, MX `mx1.mailer91.com` 5 / `mx2.mailer91.com` 10) and DMARC.
+On 25 December 2026 a public lookup of `uvilo.in` found DMARC but no MX or SPF
+record: check them in Hostinger and MSG91.
 In `functions/.env.clinical-solution-5dc1d`:
 
 ```
