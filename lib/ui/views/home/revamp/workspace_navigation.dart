@@ -362,12 +362,16 @@ class _LazyWorkspacePagesState extends State<LazyWorkspacePages> {
   @override
   Widget build(BuildContext context) {
     _visited.add(widget.selected);
-    return IndexedStack(
-      index: widget.features.indexOf(widget.selected),
+    // Not an IndexedStack: it wraps each child without its key, so a page lost
+    // its state whenever a feature was added to or removed from the menu.
+    return Stack(
+      fit: StackFit.passthrough,
       children: [
         for (var i = 0; i < widget.features.length; i++)
-          KeyedSubtree(
+          Visibility(
             key: ValueKey(widget.features[i]),
+            maintainState: true,
+            visible: widget.features[i] == widget.selected,
             child: _visited.contains(widget.features[i])
                 ? widget.pages[i]
                 : const SizedBox.shrink(),

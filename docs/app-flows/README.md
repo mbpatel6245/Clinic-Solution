@@ -28,9 +28,10 @@ are from the flow review of 23 December 2026.
    and prescription, orders or records lab results, and signs. An empty
    prescription cannot be signed.
 4. **After the visit.** The clinic prints or releases the documents. Reception
-   makes the invoice and records payment, or sends an online payment link.
+   makes the invoice, records payment and prints or shares the receipt, or sends an online payment link.
 5. **Next step.** Follow-up, treatment plan, vaccination or referral letter.
-   Reminders go only to patients who agreed to them.
+   Reminders go only to patients who agreed to them, and one still waiting
+   can be cancelled.
 
 ## A video visit
 

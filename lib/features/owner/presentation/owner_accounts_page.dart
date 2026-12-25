@@ -214,6 +214,11 @@ class _OwnerAccountsPageState extends State<OwnerAccountsPage> {
     final status = '${a['status']}';
     final role = AppRole.fromValue('${a['role']}');
     final owner = role == AppRole.platformOwner;
+    // The roles held in the clinics; older servers send only `role`.
+    final roles = {
+      for (final r in a['roles'] as List? ?? [a['role']])
+        AppRole.fromValue('$r').displayName,
+    };
     final signIn = DateTime.tryParse('${a['last_sign_in']}');
     final clinicNames = [
       for (final id in a['clinic_ids'] as List? ?? const [])
@@ -249,7 +254,7 @@ class _OwnerAccountsPageState extends State<OwnerAccountsPage> {
               ),
               Text(
                 [
-                  role.displayName,
+                  roles.join(', '),
                   if (email.isNotEmpty && email != name) email,
                   if ('${a['phone']}'.isNotEmpty) '${a['phone']}',
                 ].join(' · '),

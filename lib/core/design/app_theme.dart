@@ -437,6 +437,24 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ),
+      // The seed colours gave the clock a cyan and lavender of its own.
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: AppColors.surface,
+        dialBackgroundColor: AppColors.soft,
+        hourMinuteColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.softLine
+              : AppColors.soft,
+        ),
+        hourMinuteTextColor: AppColors.ink,
+        dayPeriodColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.softLine
+              : AppColors.surface,
+        ),
+        dayPeriodTextColor: AppColors.ink,
+        dayPeriodBorderSide: const BorderSide(color: AppColors.control),
+      ),
       listTileTheme: const ListTileThemeData(
         iconColor: AppColors.primary,
         textColor: AppColors.ink,

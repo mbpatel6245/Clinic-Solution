@@ -229,7 +229,9 @@ export function createOwnerHandler(dbFactory: () => Firestore = getFirestore, au
       // Free top-up credits for a clinic (a pilot, a goodwill gesture), or a
       // negative number to take unused ones back.
       const balance = await grantAiCredits(db, String(request.data?.clinicId ?? ""), Number(request.data?.credits), uid);
-      await platformAudit(db, uid, "ai_credits_granted", {type: "clinic", id: String(request.data?.clinicId)}, {credits: Number(request.data?.credits)});
+      const clinicId = String(request.data?.clinicId);
+      const clinic = (await db.doc(`clinics/${clinicId}`).get()).data();
+      await platformAudit(db, uid, "ai_credits_granted", {type: "clinic", id: clinicId, name: String(clinic?.name ?? "")}, {credits: Number(request.data?.credits)});
       return {status: "saved", balance};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");

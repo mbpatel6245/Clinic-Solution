@@ -63,6 +63,37 @@ void main() {
       );
     }
   }
+  testWidgets('the front desk sees the age and a readable visit status', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        AdministrativePatientProfileView(
+          patient: const PatientModel(
+            id: 'p',
+            firstName: 'Asha',
+            age: 35,
+            gender: 'female',
+          ),
+          appointments: [
+            AppointmentModel(
+              id: 'v',
+              patientId: 'p',
+              patientName: 'Asha',
+              phone: '',
+              scheduledAt: DateTime(2026, 12, 25, 10),
+              reason: '',
+              status: 'confirmed',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('35 Years · Female'), findsOneWidget);
+    expect(find.text('Checked in'), findsOneWidget);
+    expect(find.text('confirmed'), findsNothing);
+  });
   testWidgets(
     'review never enables save before independent consent and duplicate review',
     (tester) async {

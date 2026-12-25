@@ -4,6 +4,7 @@ import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/auth/app_role.dart';
+import '../../../core/design/revamp_labels.dart';
 import '../../../core/design/uvilo_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../services/firestore_services.dart';
@@ -11,6 +12,14 @@ import '../../../services/session_controller.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../../shared/presentation/guarded_dialog_content.dart';
 import 'patient_labels.dart';
+import 'patient_picker.dart';
+
+/// The age beside the date of birth. Babies are left to the date itself.
+String _age(BuildContext context, PatientModel patient) {
+  if (patient.dateOfBirth == null) return patientAge(context, patient);
+  final years = patient.ageInYearsAt(DateTime.now())?.floor() ?? 0;
+  return years < 1 ? '' : '$years ${RevampLabels.of(context).text('years')}';
+}
 
 class AdministrativePatientProfile extends StatefulWidget {
   const AdministrativePatientProfile({
@@ -290,6 +299,14 @@ class _AdministrativePatientProfileViewState
                             Localizations.localeOf(context).toString(),
                           ).format(p.dateOfBirth!),
                   ),
+                  detail(
+                    l('ageSex'),
+                    [
+                      _age(context, p),
+                      if (p.gender.isNotEmpty)
+                        RevampLabels.of(context).text(p.gender.toLowerCase()),
+                    ].where((part) => part.isNotEmpty).join(' · '),
+                  ),
                 ],
               ),
             ),
@@ -327,7 +344,9 @@ class _AdministrativePatientProfileViewState
                             Localizations.localeOf(context).toString(),
                           ).add_jm().format(a.scheduledAt),
                         ),
-                        subtitle: Text(a.status),
+                        subtitle: Text(
+                          RevampLabels.of(context).appointmentStatus(a.status),
+                        ),
                       ),
                   if (widget.onBook != null)
                     Align(

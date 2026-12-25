@@ -3,6 +3,7 @@ import '../../../../features/payments/data/payments_repository.dart';
 import '../../../../features/branches/presentation/clinic_branches_section.dart';
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
 import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
+import '../../../../features/payments/presentation/bill_document.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
@@ -116,7 +117,9 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                 context.tr('settings', 'intro'),
               ),
               const SizedBox(height: AppSpacing.lg),
-              if (selectedClinic == null) ...[
+              if (!snapshot.hasData && !snapshot.hasError)
+                const Center(child: AppSpinner())
+              else if (selectedClinic == null) ...[
                 const SizedBox(height: AppSpacing.lg),
                 AppSection(
                   child: Text(context.tr('admin', 'selectAClinicToEdit')),
@@ -234,52 +237,7 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                     },
                   ),
                 if (tab == _SettingsTab.features)
-                  AppSection(
-                    title: isOwner
-                        ? context.tr('admin', 'modules')
-                        : context.tr('admin', 'purchasedModules'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!isOwner) ...[
-                          Text(context.tr('admin', 'moduleAskUvilo')),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        ModuleSwitchList(
-                          key: ValueKey('modules-${selectedClinic.id}'),
-                          enabled: {
-                            ...selectedClinic.enabledModules,
-                            ..._coreModules,
-                          }.intersection(session.platformEnabledModules),
-                          locked: (module) =>
-                              !isOwner ||
-                              _coreModules.contains(module) ||
-                              !session.platformEnabledModules.contains(module),
-                          subtitle: (module, _) => context.tr(
-                            'admin',
-                            !session.platformEnabledModules.contains(module)
-                                ? 'disabledPlatformWide'
-                                : _coreModules.contains(module)
-                                ? 'coreClinicalModule'
-                                : isOwner
-                                ? 'optionalEnableWhenThisClinic'
-                                : selectedClinic!.enabledModules.contains(
-                                    module,
-                                  )
-                                ? 'moduleOn'
-                                : 'moduleOff',
-                          ),
-                          onChanged: (module, on) {
-                            final modules = {...selectedClinic!.enabledModules};
-                            on ? modules.add(module) : modules.remove(module);
-                            return service.saveClinic(
-                              selectedClinic.copyWith(enabledModules: modules),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+                  ClinicFeaturesSection(clinic: selectedClinic),
                 if (tab == _SettingsTab.publicPage) ...[
                   ClinicPagePublisherSection(
                     key: ValueKey('public-${selectedClinic.id}'),
@@ -742,6 +700,98 @@ class _PlatformModulesCard extends StatelessWidget {
 }
 
 const _coreModules = {ClinicModule.patients, ClinicModule.clinical};
+
+/// The feature switches of one clinic. Only the platform owner can turn them;
+/// everyone else sees what is on.
+class ClinicFeaturesSection extends StatelessWidget {
+  const ClinicFeaturesSection({super.key, required this.clinic});
+
+  final ClinicProfile clinic;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionController>();
+    final isOwner = session.role == AppRole.platformOwner;
+    final platform = session.platformEnabledModules;
+    return AppSection(
+      title: isOwner
+          ? context.tr('settings', 'tab_features')
+          : context.tr('admin', 'purchasedModules'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isOwner) ...[
+            Text(context.tr('admin', 'moduleAskUvilo')),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          ModuleSwitchList(
+            key: ValueKey('modules-${clinic.id}'),
+            enabled: {
+              ...clinic.enabledModules,
+              ..._coreModules,
+            }.intersection(platform),
+            locked: (module) =>
+                !isOwner ||
+                _coreModules.contains(module) ||
+                !platform.contains(module),
+            subtitle: (module, _) => context.tr(
+              'admin',
+              !platform.contains(module)
+                  ? 'disabledPlatformWide'
+                  : _coreModules.contains(module)
+                  ? 'coreClinicalModule'
+                  : isOwner
+                  ? 'optionalEnableWhenThisClinic'
+                  : clinic.enabledModules.contains(module)
+                  ? 'moduleOn'
+                  : 'moduleOff',
+            ),
+            onChanged: (module, on) {
+              final modules = {...clinic.enabledModules};
+              on ? modules.add(module) : modules.remove(module);
+              return context.read<FirebaseFireStore>().saveClinicModules(
+                clinic.id,
+                modules,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [ClinicFeaturesSection] for a clinic known only by its id, as on the
+/// owner's clinic page.
+class ClinicFeaturesLoader extends StatefulWidget {
+  const ClinicFeaturesLoader({super.key, required this.clinicId});
+
+  final String clinicId;
+
+  @override
+  State<ClinicFeaturesLoader> createState() => _ClinicFeaturesLoaderState();
+}
+
+class _ClinicFeaturesLoaderState extends State<ClinicFeaturesLoader> {
+  late final _clinics = context.read<FirebaseFireStore>().streamClinics([
+    widget.clinicId,
+  ]);
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<ClinicProfile>>(
+    stream: _clinics,
+    builder: (context, snapshot) {
+      final clinic = snapshot.data?.firstOrNull;
+      if (clinic != null) return ClinicFeaturesSection(clinic: clinic);
+      return AppSection(
+        title: context.tr('settings', 'tab_features'),
+        child: snapshot.hasData || snapshot.hasError
+            ? Text(context.tr('admin', 'featuresNotLoaded'))
+            : const Center(child: AppSpinner()),
+      );
+    },
+  );
+}
 
 /// One switch per module. A tapped switch moves at once and the list waits for
 /// the save, because each save sends the whole set and a second one started
@@ -2209,6 +2259,16 @@ class _InvoiceTable extends StatelessWidget {
         _ => AppStatusTone.danger,
       },
     );
+    void openBill(ClinicInvoice invoice) => showBill(
+      context,
+      clinicId: context.read<SessionController>().activeClinicId,
+      invoice: invoice,
+    );
+    Widget bill(ClinicInvoice invoice) => TextButton.icon(
+      icon: const Icon(Icons.print_outlined, size: 16),
+      label: Text(context.tr('payments', 'printBill')),
+      onPressed: () => openBill(invoice),
+    );
     Widget? record(ClinicInvoice invoice) =>
         invoice.balance >= 1 && invoice.id.isNotEmpty
         ? TextButton.icon(
@@ -2219,6 +2279,7 @@ class _InvoiceTable extends StatelessWidget {
               invoice: invoice,
               recordedBy: context.read<SessionController>().displayName,
               save: context.read<FirebaseFireStore>().saveInvoice,
+              onPrint: openBill,
             ),
           )
         : null;
@@ -2264,6 +2325,7 @@ class _InvoiceTable extends StatelessWidget {
                             ),
                             ?collect(invoice),
                             ?record(invoice),
+                            bill(invoice),
                           ],
                         ),
                       ),
@@ -2330,6 +2392,7 @@ class _InvoiceTable extends StatelessWidget {
                       pill(invoice),
                       ?collect(invoice),
                       ?record(invoice),
+                      bill(invoice),
                     ],
                   ),
                 ]),
@@ -2431,7 +2494,7 @@ class VaccinationScreen extends StatelessWidget {
       context.tr('admin', 'recordVaccination'),
       [
         if (patient == null)
-          _VaccinatedPatient(name: patientName, onChanged: (p) => linked = p)
+          _RegisteredOrNamed(name: patientName, onChanged: (p) => linked = p)
         else
           Text(patient!.fullName),
         _field(vaccine, context.tr('admin', 'vaccine')),
@@ -2496,17 +2559,17 @@ class VaccinationScreen extends StatelessWidget {
   }
 }
 
-/// Who had the vaccine. A registered patient is chosen from the list, so the
-/// dose appears on their record; others are recorded by name only.
-class _VaccinatedPatient extends StatefulWidget {
-  const _VaccinatedPatient({required this.name, required this.onChanged});
+/// Who a dose or a reminder is for. A registered patient is chosen from the
+/// list; others are entered by name only.
+class _RegisteredOrNamed extends StatefulWidget {
+  const _RegisteredOrNamed({required this.name, required this.onChanged});
   final TextEditingController name;
   final ValueChanged<PatientModel?> onChanged;
   @override
-  State<_VaccinatedPatient> createState() => _VaccinatedPatientState();
+  State<_RegisteredOrNamed> createState() => _RegisteredOrNamedState();
 }
 
-class _VaccinatedPatientState extends State<_VaccinatedPatient> {
+class _RegisteredOrNamedState extends State<_RegisteredOrNamed> {
   late final _patients = context.read<FirebaseFireStore>().streamPatients();
   bool _registered = true;
   String? _id;
@@ -2605,10 +2668,16 @@ class RemindersScreen extends StatelessWidget {
                         '${item.patientName} — ${_reminderType(context, item.type)}',
                       ),
                       subtitle: Text(
-                        '${DateFormat.yMMMd().add_jm().format(item.scheduledAt)} • ${item.channel} • ${item.status}\n${item.message}'
+                        '${DateFormat.yMMMd().add_jm().format(item.scheduledAt)} • ${item.channel} • ${_reminderStatus(context, item.status)}\n${item.message}'
                         '${item.failureReason.isEmpty ? '' : '\n${item.failureReason}'}',
                       ),
                       isThreeLine: true,
+                      trailing: item.status == 'scheduled'
+                          ? TextButton(
+                              onPressed: () => _cancel(context, item),
+                              child: Text(context.tr('admin', 'cancel')),
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -2619,17 +2688,67 @@ class RemindersScreen extends StatelessWidget {
     },
   );
 
+  Future<void> _cancel(BuildContext context, ClinicReminder item) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(context.tr('admin', 'reminderCancel')),
+        content: Text(
+          '${item.patientName}\n${DateFormat.yMMMd().add_jm().format(item.scheduledAt)}\n\n'
+          '${context.tr('admin', 'reminderCancelAsk')}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(context.tr('admin', 'reminderKeep')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(context.tr('admin', 'reminderCancel')),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !context.mounted) return;
+    try {
+      await context.read<FirebaseFireStore>().cancelReminder(item);
+      if (context.mounted) {
+        _notice(context, context.tr('admin', 'reminderCancelled'));
+      }
+    } catch (_) {
+      // Refused when the sender has already picked it up.
+      if (context.mounted) {
+        _notice(context, context.tr('admin', 'reminderCancelFailed'));
+      }
+    }
+  }
+
   Future<void> _dialog(BuildContext context) async {
     final patient = TextEditingController();
     final message = TextEditingController();
     final recipient = TextEditingController();
     final days = TextEditingController(text: '1');
     var type = 'appointment', channel = 'sms', consent = false;
+    PatientModel? chosen;
+    // The chosen patient's own number or address, so nobody retypes it.
+    void address() {
+      final p = chosen;
+      if (p == null) return;
+      recipient.text = channel == 'email' ? p.email ?? '' : p.phone;
+    }
+
     final saved = await _formDialog(
       context,
       context.tr('admin', 'scheduleReminder'),
       [
-        _field(patient, context.tr('admin', 'patientName')),
+        _RegisteredOrNamed(
+          name: patient,
+          onChanged: (value) {
+            if (value == null) recipient.clear();
+            chosen = value;
+            address();
+          },
+        ),
         _choice(
           context.tr('admin', 'type'),
           {for (final t in _reminderTypes) t: _reminderType(context, t)},
@@ -2644,7 +2763,10 @@ class RemindersScreen extends StatelessWidget {
               c: context.tr('admin', 'channel_$c'),
           },
           channel,
-          (value) => channel = value,
+          (value) {
+            channel = value;
+            address();
+          },
         ),
         _field(recipient, context.tr('admin', 'recipientEmailOrPhoneWith')),
         _field(
@@ -2707,6 +2829,11 @@ String _reminderType(BuildContext context, String type) =>
     _reminderTypes.contains(type)
     ? context.tr('admin', 'reminder_$type')
     : type;
+
+String _reminderStatus(BuildContext context, String status) =>
+    const {'scheduled', 'sent', 'cancelled', 'failed'}.contains(status)
+    ? context.tr('admin', 'reminderStatus_$status')
+    : status;
 
 /// Runs a save and says so when it did not work.
 Future<void> _saveOrTell(

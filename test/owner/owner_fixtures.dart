@@ -143,6 +143,7 @@ const _accounts = <String, dynamic>{
       'email': 'asha@example.com',
       'phone': '',
       'role': 'clinic_admin',
+      'roles': ['doctor', 'receptionist'],
       'status': 'approved',
       'clinic_ids': ['c1'],
       'last_sign_in': '2026-12-21T08:00:00.000Z',

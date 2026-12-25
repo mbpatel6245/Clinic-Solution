@@ -131,7 +131,40 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Unsaved draft');
     await tester.pumpWidget(pages(AppFeature.patients));
     expect(builds, 1);
+    // The page that is not on show is hidden from screen readers too.
+    expect(find.byType(TextField), findsNothing);
+    expect(find.semantics.byValue('Unsaved draft'), findsNothing);
     await tester.pumpWidget(pages(AppFeature.dashboard));
+    expect(find.text('Unsaved draft'), findsOneWidget);
+  });
+  testWidgets('a page keeps its state when a feature joins the menu', (
+    tester,
+  ) async {
+    Widget pages(List<AppFeature> features) => app(
+      LazyWorkspacePages(
+        features: features,
+        selected: AppFeature.clinicSetup,
+        pages: [
+          for (final f in features)
+            f == AppFeature.clinicSetup ? const TextField() : Text(f.name),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      pages(const [AppFeature.dashboard, AppFeature.clinicSetup]),
+    );
+    await tester.enterText(find.byType(TextField), 'Unsaved draft');
+    await tester.pumpWidget(
+      pages(const [
+        AppFeature.dashboard,
+        AppFeature.inventory,
+        AppFeature.clinicSetup,
+      ]),
+    );
+    expect(find.text('Unsaved draft'), findsOneWidget);
+    await tester.pumpWidget(
+      pages(const [AppFeature.inventory, AppFeature.clinicSetup]),
+    );
     expect(find.text('Unsaved draft'), findsOneWidget);
   });
 }

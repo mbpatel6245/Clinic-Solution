@@ -585,4 +585,16 @@ firebase deploy --only functions:clinicalCommand,functions:publicClinicCommand,f
 3. An existing public page is refreshed at the next change. To refresh it at
    once, open Clinic settings > Online booking page and save it again.
 
+## 29. Right roles on the owner's Accounts page
+
+One function, not urgent. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:ownerDashboard
+```
+
+Accounts then shows what each person does in their clinic, and the activity
+log names the clinic that was given AI credits. Until then the page shows the
+role chosen at sign-up.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

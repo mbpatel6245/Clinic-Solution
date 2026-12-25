@@ -9,7 +9,7 @@ import '../../../data/datasources/enterprise_models.dart';
 import '../../../data/datasources/patient_intake.dart';
 import '../../patients/presentation/patient_labels.dart';
 
-class OperationalWeek extends StatelessWidget {
+class OperationalWeek extends StatefulWidget {
   const OperationalWeek({
     super.key,
     required this.clinic,
@@ -22,7 +22,40 @@ class OperationalWeek extends StatelessWidget {
   final List<AppointmentModel> items;
   final ValueChanged<DateTime>? onDay;
   @override
+  State<OperationalWeek> createState() => _OperationalWeekState();
+}
+
+class _OperationalWeekState extends State<OperationalWeek> {
+  final _chosen = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _showChosenDay();
+  }
+
+  @override
+  void didUpdateWidget(OperationalWeek old) {
+    super.didUpdateWidget(old);
+    if (!DateUtils.isSameDay(old.day, widget.day)) _showChosenDay();
+  }
+
+  /// On a narrow screen the week scrolls sideways; the chosen day must not
+  /// start out of sight.
+  void _showChosenDay() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final chosen = _chosen.currentContext;
+    if (chosen == null || !chosen.mounted) return;
+    // This row only: the page itself must not jump.
+    Scrollable.of(
+      chosen,
+    ).position.ensureVisible(chosen.findRenderObject()!, alignment: 0.5);
+  });
+
+  @override
   Widget build(BuildContext context) {
+    final clinic = widget.clinic, day = widget.day, onDay = widget.onDay;
+    final items = [...widget.items]
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     final l = PatientLabels.of(context),
         monday = day.subtract(Duration(days: day.weekday - 1));
     final days = [
@@ -41,13 +74,14 @@ class OperationalWeek extends StatelessWidget {
             children: [
               for (final date in days)
                 Expanded(
+                  key: DateUtils.isSameDay(day, date) ? _chosen : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         OutlinedButton(
-                          onPressed: onDay == null ? null : () => onDay!(date),
+                          onPressed: onDay == null ? null : () => onDay(date),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: DateUtils.isSameDay(day, date)
                                 ? UviloTheme.soft

@@ -206,7 +206,10 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
                         ],
                         onChanged: _busy
                             ? null
-                            : (v) => setState(() => _doctor = v),
+                            : (v) => setState(() {
+                                _doctor = v;
+                                _error = null;
+                              }),
                       ),
                     const SizedBox(height: AppSpacing.md),
                     AppPickerField(
@@ -223,7 +226,10 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
                                 initialTime: _time,
                               );
                               if (time != null && mounted) {
-                                setState(() => _time = time);
+                                setState(() {
+                                  _time = time;
+                                  _error = null;
+                                });
                               }
                             },
                     ),

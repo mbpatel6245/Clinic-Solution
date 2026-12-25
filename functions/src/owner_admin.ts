@@ -89,6 +89,12 @@ export async function platformAudit(db: Firestore, uid: string, action: string,
   });
 }
 
+/** What someone does in one clinic; `role` alone is only their first sign-up role. */
+function clinicRoles(u: DocumentData, clinicId: string): string[] {
+  const list = u.clinic_role_lists?.[clinicId] ?? [u.clinic_roles?.[clinicId] ?? u.role];
+  return (Array.isArray(list) ? list : [list]).map(String);
+}
+
 async function clinicOf(c: OwnerContext) {
   const clinicId = id(c.input.clinicId, "clinic");
   const ref = c.db.doc(`clinics/${clinicId}`);
@@ -151,10 +157,7 @@ async function clinicDetail(c: OwnerContext) {
   const s = sub.data();
   const planName = (code: unknown) => String(billing.data()?.plans?.[String(code)]?.name ?? code ?? "");
   const plan = effectivePlan(billing.data(), s, c.now.getTime());
-  const rolesOf = (u: DocumentData): string[] => {
-    const list = u.clinic_role_lists?.[clinicId] ?? [u.clinic_roles?.[clinicId] ?? u.role];
-    return (Array.isArray(list) ? list : [list]).map(String);
-  };
+  const rolesOf = (u: DocumentData) => clinicRoles(u, clinicId);
   // Staff only: patients who chose this clinic stay out of the owner's view.
   const staff = members.docs.map((d): DocumentData => ({...d.data(), uid: d.id})).filter((u) => norm(u.role) !== "patient");
   return {
@@ -556,6 +559,7 @@ async function accounts(c: OwnerContext) {
     return {
       uid: d.id, name: String(u.name ?? ""), email: String(u.email ?? ""), phone: String(u.phone ?? ""),
       role: String(u.role ?? ""), status: String(u.status ?? "approved"), clinic_ids: clinicIds,
+      roles: isOwnerRole(u.role) || !clinicIds.length ? [String(u.role ?? "")] : [...new Set(clinicIds.flatMap((clinic) => clinicRoles(u, clinic)))],
       requested_clinic: String(u.requested_clinic_name ?? ""), created_at: iso(u.createdAt),
       deletion_requested: !!u.deletion_requested_at,
     };
