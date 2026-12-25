@@ -42,7 +42,7 @@ Need the project id? Use `AppBackend.projectId`: `Firebase.app()` throws on Linu
 
 ## Client modules
 
-`lib/core` and `lib/data` sit at the bottom and should not import features or screens. One exception exists: `lib/core/utils/toast_utils.dart`.
+`lib/core` and `lib/data` sit at the bottom and should not import features or screens.
 
 | Module (`lib/features/`) | Does | Uses other features |
 | --- | --- | --- |
