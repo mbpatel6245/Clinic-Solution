@@ -173,5 +173,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('complete-save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('already has a visit'), findsOneWidget);
+    // Picking another time answers the message, so it goes away.
+    await tester.tap(find.byKey(const ValueKey('complete-time')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('already has a visit'), findsNothing);
   });
 }

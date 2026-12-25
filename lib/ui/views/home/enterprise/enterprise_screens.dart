@@ -2480,7 +2480,7 @@ class VaccinationScreen extends StatelessWidget {
       context.tr('admin', 'recordVaccination'),
       [
         if (patient == null)
-          _VaccinatedPatient(name: patientName, onChanged: (p) => linked = p)
+          _RegisteredOrNamed(name: patientName, onChanged: (p) => linked = p)
         else
           Text(patient!.fullName),
         _field(vaccine, context.tr('admin', 'vaccine')),
@@ -2545,17 +2545,17 @@ class VaccinationScreen extends StatelessWidget {
   }
 }
 
-/// Who had the vaccine. A registered patient is chosen from the list, so the
-/// dose appears on their record; others are recorded by name only.
-class _VaccinatedPatient extends StatefulWidget {
-  const _VaccinatedPatient({required this.name, required this.onChanged});
+/// Who a dose or a reminder is for. A registered patient is chosen from the
+/// list; others are entered by name only.
+class _RegisteredOrNamed extends StatefulWidget {
+  const _RegisteredOrNamed({required this.name, required this.onChanged});
   final TextEditingController name;
   final ValueChanged<PatientModel?> onChanged;
   @override
-  State<_VaccinatedPatient> createState() => _VaccinatedPatientState();
+  State<_RegisteredOrNamed> createState() => _RegisteredOrNamedState();
 }
 
-class _VaccinatedPatientState extends State<_VaccinatedPatient> {
+class _RegisteredOrNamedState extends State<_RegisteredOrNamed> {
   late final _patients = context.read<FirebaseFireStore>().streamPatients();
   bool _registered = true;
   String? _id;
@@ -2674,11 +2674,26 @@ class RemindersScreen extends StatelessWidget {
     final recipient = TextEditingController();
     final days = TextEditingController(text: '1');
     var type = 'appointment', channel = 'sms', consent = false;
+    PatientModel? chosen;
+    // The chosen patient's own number or address, so nobody retypes it.
+    void address() {
+      final p = chosen;
+      if (p == null) return;
+      recipient.text = channel == 'email' ? p.email ?? '' : p.phone;
+    }
+
     final saved = await _formDialog(
       context,
       context.tr('admin', 'scheduleReminder'),
       [
-        _field(patient, context.tr('admin', 'patientName')),
+        _RegisteredOrNamed(
+          name: patient,
+          onChanged: (value) {
+            if (value == null) recipient.clear();
+            chosen = value;
+            address();
+          },
+        ),
         _choice(
           context.tr('admin', 'type'),
           {for (final t in _reminderTypes) t: _reminderType(context, t)},
@@ -2693,7 +2708,10 @@ class RemindersScreen extends StatelessWidget {
               c: context.tr('admin', 'channel_$c'),
           },
           channel,
-          (value) => channel = value,
+          (value) {
+            channel = value;
+            address();
+          },
         ),
         _field(recipient, context.tr('admin', 'recipientEmailOrPhoneWith')),
         _field(
