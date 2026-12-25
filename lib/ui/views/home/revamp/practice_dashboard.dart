@@ -598,6 +598,18 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
                       icon: const Icon(Icons.notifications_none),
                       label: Text(l.text('reminders')),
                     ),
+                  if (can(AppFeature.billing))
+                    OutlinedButton.icon(
+                      onPressed: () => widget.onOpen(AppFeature.billing),
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: Text(l.text('billing')),
+                    ),
+                  if (can(AppFeature.reports))
+                    OutlinedButton.icon(
+                      onPressed: () => widget.onOpen(AppFeature.reports),
+                      icon: const Icon(Icons.query_stats),
+                      label: Text(l.text('reports')),
+                    ),
                 ],
               ),
             ),

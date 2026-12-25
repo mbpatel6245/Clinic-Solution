@@ -2864,5 +2864,18 @@
   "payments.printBill": "પ્રિન્ટ અથવા શેર કરો",
   "payments.printReceipt": "રસીદ પ્રિન્ટ અથવા શેર કરો",
   "admin.givenOn": "આપ્યાની તારીખ",
-  "revamp.upperBelowLower": "ઉપલી મર્યાદા નીચલી મર્યાદાથી ઓછી ન હોઈ શકે"
+  "revamp.upperBelowLower": "ઉપલી મર્યાદા નીચલી મર્યાદાથી ઓછી ન હોઈ શકે",
+  "correct.correct": "સુધારો",
+  "correct.corrected": "સુધારેલું. ઇતિહાસ જુઓ",
+  "correct.history": "સુધારાનો ઇતિહાસ",
+  "correct.reason": "સુધારાનું કારણ",
+  "correct.reasonNeeded": "તે શા માટે સુધારાય છે તે લખો.",
+  "correct.removeDate": "તારીખ દૂર કરો",
+  "correct.reportDate": "રિપોર્ટની તારીખ",
+  "correct.was": "પહેલાં",
+  "allergy.title": "એલર્જીની ચેતવણી",
+  "allergy.match": "{medicine}: દર્દીને {allergy} ની એલર્જી છે.",
+  "allergy.related": "{medicine}: આ {allergy} સાથે સંબંધિત છે, જેની દર્દીને એલર્જી છે. પ્રતિક્રિયા થઈ શકે છે.",
+  "allergy.limits": "આ તપાસ ફક્ત સામાન્ય દવાઓ ઓળખે છે. ચેતવણી ન દેખાય એનો અર્થ એ નથી કે દવા સલામત છે.",
+  "allergy.checked": "મેં એલર્જીની ચેતવણી તપાસી છે અને આ દવા આપવા માગું છું."
 }

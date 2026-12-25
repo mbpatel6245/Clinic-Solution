@@ -1969,6 +1969,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
       case _RecordStep.enter:
         body = Form(
           key: _form,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

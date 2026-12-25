@@ -8,7 +8,9 @@ import '../../../../data/datasources/workflow_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
+import '../../../../l10n/ui_text.dart';
 import '../../../widgets/app_design.dart';
+import '../../../widgets/correction_history.dart';
 import 'lab_trend_chart.dart';
 import 'treatment_plan_card.dart';
 import '../../../../core/auth/app_role.dart';
@@ -281,9 +283,39 @@ class LaboratoryScreen extends StatelessWidget {
                 : AppColors.primary,
           ),
           title: Text('${item.patientName} · ${item.analyte}'),
-          subtitle: Text(
-            '${DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(item.reportedAt)}\n${item.value} ${item.unit}${item.outsideReportedRange ? ' · ${l.text('outsideRange')}' : ''}',
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(item.reportedAt)}\n${item.value} ${item.unit}${item.outsideReportedRange ? ' · ${l.text('outsideRange')}' : ''}',
+              ),
+              if (item.corrections.isNotEmpty)
+                CorrectionHistoryButton(
+                  corrections: item.corrections,
+                  labels: {
+                    for (final key in const [
+                      'analyte',
+                      'value',
+                      'unit',
+                      'lower',
+                      'upper',
+                    ])
+                      key: l.text(key),
+                    'reported_at': context.tr('correct', 'reportDate'),
+                  },
+                ),
+            ],
           ),
+          trailing: item.fromSignedReport
+              ? null
+              : IconButton(
+                  tooltip: context.tr('correct', 'correct'),
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => LabValueForm(correcting: item),
+                  ),
+                ),
           onTap: () => _showSeries(context, item),
         ),
       ),
@@ -343,7 +375,10 @@ class LaboratoryScreen extends StatelessWidget {
 }
 
 class LabValueForm extends StatefulWidget {
-  const LabValueForm({super.key});
+  const LabValueForm({super.key, this.correcting});
+
+  /// A saved value to put right; null records a new one.
+  final LabObservation? correcting;
   @override
   State<LabValueForm> createState() => _LabValueFormState();
 }
@@ -354,13 +389,32 @@ class _LabValueFormState extends State<LabValueForm> {
       _value = TextEditingController(),
       _unit = TextEditingController(),
       _lower = TextEditingController(),
-      _upper = TextEditingController();
+      _upper = TextEditingController(),
+      _reason = TextEditingController();
   PatientModel? _patient;
-  DateTime _date = DateTime.now();
+  late DateTime _date = widget.correcting?.reportedAt ?? DateTime.now();
   bool _saving = false, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final old = widget.correcting;
+    if (old == null) return;
+    String number(double? v) => v == null
+        ? ''
+        : v == v.roundToDouble()
+        ? '${v.round()}'
+        : '$v';
+    _test.text = old.analyte;
+    _value.text = number(old.value);
+    _unit.text = old.unit;
+    _lower.text = number(old.lower);
+    _upper.text = number(old.upper);
+  }
+
   @override
   void dispose() {
-    for (final c in [_test, _value, _unit, _lower, _upper]) {
+    for (final c in [_test, _value, _unit, _lower, _upper, _reason]) {
       c.dispose();
     }
     super.dispose();
@@ -371,7 +425,11 @@ class _LabValueFormState extends State<LabValueForm> {
     final l = RevampLabels.of(context);
     final s = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: Text(l.text('addLab')),
+      title: Text(
+        widget.correcting == null
+            ? l.text('addLab')
+            : context.tr('correct', 'correct'),
+      ),
       content: SizedBox(
         width: 500,
         child: SingleChildScrollView(
@@ -381,7 +439,10 @@ class _LabValueFormState extends State<LabValueForm> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                WorkflowPatientPicker(onSelected: (v) => _patient = v),
+                if (widget.correcting case final old?)
+                  Text(old.patientName)
+                else
+                  WorkflowPatientPicker(onSelected: (v) => _patient = v),
                 const SizedBox(height: 16),
                 for (final (controller, key, number, requiredValue) in [
                   (_test, 'analyte', false, true),
@@ -436,6 +497,19 @@ class _LabValueFormState extends State<LabValueForm> {
                     ).format(_date),
                   ),
                 ),
+                if (widget.correcting != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: TextFormField(
+                      controller: _reason,
+                      decoration: InputDecoration(
+                        labelText: context.tr('correct', 'reason'),
+                      ),
+                      validator: (v) => (v ?? '').trim().isEmpty
+                          ? context.tr('correct', 'reasonNeeded')
+                          : null,
+                    ),
+                  ),
                 if (_failed) Text(l.text('saveError')),
               ],
             ),
@@ -453,21 +527,35 @@ class _LabValueFormState extends State<LabValueForm> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate() || _patient == null) return;
+    final old = widget.correcting;
+    if (!_form.currentState!.validate() || (old == null && _patient == null)) {
+      return;
+    }
     setState(() => _saving = true);
+    final service = context.read<FirebaseFireStore>();
+    final entered = LabObservation(
+      id: old?.id ?? '',
+      patientId: old?.patientId ?? _patient!.id,
+      patientName: old?.patientName ?? _patient!.fullName,
+      analyte: _test.text,
+      value: double.parse(_value.text),
+      unit: _unit.text,
+      reportedAt: _date,
+      lower: double.tryParse(_lower.text),
+      upper: double.tryParse(_upper.text),
+      notes: old?.notes ?? '',
+    );
     try {
-      await context.read<FirebaseFireStore>().saveLabObservation(
-        LabObservation(
-          patientId: _patient!.id,
-          patientName: _patient!.fullName,
-          analyte: _test.text,
-          value: double.parse(_value.text),
-          unit: _unit.text,
-          reportedAt: _date,
-          lower: double.tryParse(_lower.text),
-          upper: double.tryParse(_upper.text),
-        ),
-      );
+      if (old == null) {
+        await service.saveLabObservation(entered);
+      } else {
+        await service.correctLabObservation(
+          old,
+          entered,
+          reason: _reason.text,
+          by: context.read<SessionController>().displayName,
+        );
+      }
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) {

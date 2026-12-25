@@ -30,7 +30,9 @@ void main() {
               find.byKey(const ValueKey('clinical-review-confirm')),
             );
             expect(confirm.onPressed, isNull);
-            for (var i = 0; i < (screen == 'final-review' ? 4 : 3); i++) {
+            // The sample patient is allergic to a sample medicine, so signing
+            // asks for a fifth tick.
+            for (var i = 0; i < (screen == 'final-review' ? 5 : 3); i++) {
               final check = find.byKey(ValueKey('clinical-review-$i'));
               await tester.ensureVisible(check);
               await tester.tap(check);

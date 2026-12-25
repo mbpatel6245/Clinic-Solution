@@ -6,6 +6,7 @@ import '../../../../core/design/uvilo_theme.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../l10n/ui_text.dart';
 import '../../../widgets/app_design.dart';
+import '../../../../features/clinical/domain/allergy_check.dart';
 import '../../../../features/clinical/presentation/clinical_components.dart';
 import '../../../../features/clinical/domain/clinical_draft_repository.dart';
 import '../../../../features/clinical/domain/clinical_repository.dart';
@@ -1135,6 +1136,28 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                                     });
                                   },
                                 ),
+                              ),
+                            if (linkedPatient != null)
+                              ListenableBuilder(
+                                listenable: Listenable.merge([
+                                  for (final m in _medicines) m.name,
+                                ]),
+                                builder: (context, _) {
+                                  final matches = checkAllergies(
+                                    linkedPatient.allergies,
+                                    _medicines.map((m) => m.name.text),
+                                  );
+                                  return matches.isEmpty
+                                      ? const SizedBox.shrink()
+                                      : Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: AppSpacing.sm,
+                                          ),
+                                          child: ClinicalAllergyWarning(
+                                            matches: matches,
+                                          ),
+                                        );
+                                },
                               ),
                             Align(
                               alignment: AlignmentDirectional.centerStart,

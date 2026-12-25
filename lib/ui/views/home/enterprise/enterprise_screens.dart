@@ -44,6 +44,8 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../data/datasources/enterprise_models.dart';
+import '../../../../data/datasources/record_correction.dart';
+import '../../../widgets/correction_history.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
@@ -2460,16 +2462,35 @@ class VaccinationScreen extends StatelessWidget {
                         child: Icon(Icons.vaccines_outlined),
                       ),
                       title: Text('${record.patientName} — ${record.vaccine}'),
-                      subtitle: Text(
+                      subtitle: _CorrectedText(
+                        corrections: record.corrections,
+                        labels: {
+                          'vaccine': context.tr('admin', 'vaccine'),
+                          'dose_number': context.tr('admin', 'doseNumber'),
+                          'batch_number': context.tr('admin', 'batchNumber'),
+                          'manufacturer': context.tr('admin', 'manufacturer'),
+                          'vaccinator': context.tr('admin', 'vaccinator'),
+                          'administered_at': context.tr('admin', 'givenOn'),
+                          'next_dose_at': context.tr('admin', 'nextDose'),
+                        },
                         '${context.tr('admin', 'doseNumber')} ${record.doseNumber} • ${context.tr('admin', 'batchNumber')} ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}'
                         '${record.vaccinator.isEmpty ? '' : ' • ${record.vaccinator}'}',
                       ),
-                      trailing: record.nextDoseAt == null
-                          ? null
-                          : Text(
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (record.nextDoseAt != null)
+                            Text(
                               '${context.tr('admin', 'nextDose')}\n${DateFormat.yMMMd().format(record.nextDoseAt!)}',
                               textAlign: TextAlign.end,
                             ),
+                          IconButton(
+                            tooltip: context.tr('correct', 'correct'),
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _dialog(context, record),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -2480,28 +2501,37 @@ class VaccinationScreen extends StatelessWidget {
     },
   );
 
-  Future<void> _dialog(BuildContext context) async {
-    final patientName = TextEditingController(text: patient?.fullName ?? '');
+  Future<void> _dialog(BuildContext context, [VaccinationRecord? old]) async {
+    final patientName = TextEditingController(
+      text: old?.patientName ?? patient?.fullName ?? '',
+    );
     final clinic = context.read<FirebaseFireStore>().activeClinicId;
-    final vaccine = TextEditingController();
-    final dose = TextEditingController(text: '1');
-    final batch = TextEditingController();
-    final manufacturer = TextEditingController();
+    final vaccine = TextEditingController(text: old?.vaccine);
+    final dose = TextEditingController(text: '${old?.doseNumber ?? 1}');
+    final batch = TextEditingController(text: old?.batchNumber);
+    final manufacturer = TextEditingController(text: old?.manufacturer);
+    final reason = TextEditingController();
     final session = context.read<SessionController>();
     // Whoever gives vaccines usually records their own.
     final vaccinator = TextEditingController(
-      text: session.roles.contains(AppRole.vaccinator)
-          ? session.displayName
-          : '',
+      text:
+          old?.vaccinator ??
+          (session.roles.contains(AppRole.vaccinator)
+              ? session.displayName
+              : ''),
     );
     var linked = patient;
-    var given = DateUtils.dateOnly(DateTime.now());
-    DateTime? nextDose;
+    var given = DateUtils.dateOnly(old?.administeredAt ?? DateTime.now());
+    var nextDose = old?.nextDoseAt;
     final saved = await _formDialog(
       context,
-      context.tr('admin', 'recordVaccination'),
+      old == null
+          ? context.tr('admin', 'recordVaccination')
+          : context.tr('correct', 'correct'),
       [
-        if (patient == null)
+        if (old != null)
+          Text(old.patientName)
+        else if (patient == null)
           _RegisteredOrNamed(name: patientName, onChanged: (p) => linked = p)
         else
           Text(patient!.fullName),
@@ -2540,55 +2570,102 @@ class VaccinationScreen extends StatelessWidget {
                     Localizations.localeOf(context).toString(),
                   ).format(nextDose!),
             icon: Icons.event_outlined,
+            suffix: nextDose == null
+                ? null
+                : IconButton(
+                    tooltip: context.tr('correct', 'removeDate'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => nextDose = null),
+                  ),
             onTap: () async {
               final today = DateUtils.dateOnly(DateTime.now());
               final date = await showDatePicker(
                 context: context,
                 initialDate: nextDose ?? today,
-                firstDate: today,
+                firstDate: nextDose != null && nextDose!.isBefore(today)
+                    ? nextDose!
+                    : today,
                 lastDate: DateTime(today.year + 20),
               );
               if (date != null) setState(() => nextDose = date);
             },
           ),
         ),
+        if (old != null) ...[
+          const SizedBox(height: 12),
+          _field(reason, context.tr('correct', 'reason')),
+        ],
       ],
       problem: () {
         if (patientName.text.trim().isEmpty || vaccine.text.trim().isEmpty) {
           return context.tr('admin', 'vaccinationMissing');
         }
         final number = int.tryParse(dose.text.trim()) ?? 0;
-        return number < 1 || number > 99
-            ? context.tr('admin', 'doseNumberWrong')
+        if (number < 1 || number > 99) {
+          return context.tr('admin', 'doseNumberWrong');
+        }
+        return old != null && reason.text.trim().isEmpty
+            ? context.tr('correct', 'reasonNeeded')
             : '';
       },
-      changes: Listenable.merge([patientName, vaccine, dose]),
+      changes: Listenable.merge([patientName, vaccine, dose, reason]),
     );
     if (saved && context.mounted) {
       if (context.read<FirebaseFireStore>().activeClinicId != clinic) {
         _notice(context, RevampLabels.of(context).text('clinicChanged'));
         return;
       }
+      final at = old?.administeredAt ?? DateTime.now();
+      final record = VaccinationRecord(
+        id: old?.id ?? '',
+        patientName: patientName.text,
+        patientId: old?.patientId ?? linked?.id ?? '',
+        nextDoseAt: nextDose,
+        vaccine: vaccine.text,
+        doseNumber: int.parse(dose.text.trim()),
+        batchNumber: batch.text,
+        manufacturer: manufacturer.text,
+        route: old?.route ?? '',
+        site: old?.site ?? '',
+        vaccinator: vaccinator.text,
+        administeredAt: DateUtils.isSameDay(given, at) ? at : given,
+        adverseReaction: old?.adverseReaction ?? '',
+      );
       await _saveOrTell(
         context,
-        (service) => service.saveVaccination(
-          VaccinationRecord(
-            patientName: patientName.text,
-            patientId: linked?.id ?? '',
-            nextDoseAt: nextDose,
-            vaccine: vaccine.text,
-            doseNumber: int.parse(dose.text.trim()),
-            batchNumber: batch.text,
-            manufacturer: manufacturer.text,
-            vaccinator: vaccinator.text,
-            administeredAt: DateUtils.isSameDay(given, DateTime.now())
-                ? DateTime.now()
-                : given,
-          ),
-        ),
+        (service) => old == null
+            ? service.saveVaccination(record)
+            : service.correctVaccination(
+                old,
+                record,
+                reason: reason.text,
+                by: session.displayName,
+              ),
       );
     }
   }
+}
+
+/// A record's details, with its corrections below when it has any.
+class _CorrectedText extends StatelessWidget {
+  const _CorrectedText(
+    this.text, {
+    required this.corrections,
+    required this.labels,
+  });
+  final String text;
+  final List<RecordCorrection> corrections;
+  final Map<String, String> labels;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(text),
+      if (corrections.isNotEmpty)
+        CorrectionHistoryButton(corrections: corrections, labels: labels),
+    ],
+  );
 }
 
 /// Who a dose or a reminder is for. A registered patient is chosen from the
@@ -2894,7 +2971,7 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   DateTimeRange _range = DateTimeRange(
     start: DateTime(DateTime.now().year, DateTime.now().month),
-    end: DateTime.now(),
+    end: DateUtils.dateOnly(DateTime.now()),
   );
 
   @override

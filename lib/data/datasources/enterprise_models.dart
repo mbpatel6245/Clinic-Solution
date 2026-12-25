@@ -1,6 +1,7 @@
 import 'package:clinic_solution/core/store/store.dart';
 
 import '../../core/auth/app_role.dart';
+import 'record_correction.dart';
 
 DateTime? _date(dynamic value) {
   if (value is Timestamp) return value.toDate();
@@ -438,6 +439,7 @@ class VaccinationRecord {
     this.vaccinator = '',
     this.nextDoseAt,
     this.adverseReaction = '',
+    this.corrections = const [],
   });
 
   final String id;
@@ -454,6 +456,9 @@ class VaccinationRecord {
   final DateTime? nextDoseAt;
   final String adverseReaction;
 
+  /// Written only by [FirebaseFireStore.correctVaccination].
+  final List<RecordCorrection> corrections;
+
   factory VaccinationRecord.fromMap(Map<String, dynamic> data, String id) =>
       VaccinationRecord(
         id: id,
@@ -469,6 +474,7 @@ class VaccinationRecord {
         administeredAt: _date(data['administered_at']) ?? DateTime.now(),
         nextDoseAt: _date(data['next_dose_at']),
         adverseReaction: data['adverse_reaction']?.toString() ?? '',
+        corrections: RecordCorrection.listFrom(data['corrections']),
       );
 
   Map<String, dynamic> toMap() => {

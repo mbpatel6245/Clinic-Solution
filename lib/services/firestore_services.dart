@@ -12,6 +12,7 @@ import '../data/datasources/stock_model.dart';
 import '../data/datasources/clinical_models.dart';
 import '../data/datasources/merge_visits.dart';
 import '../data/datasources/enterprise_models.dart';
+import '../data/datasources/record_correction.dart';
 import '../data/datasources/user_model.dart';
 import '../data/datasources/workflow_models.dart';
 import '../data/datasources/prescription_print_settings.dart';
@@ -129,13 +130,14 @@ class FirebaseFireStore with ChangeNotifier {
     void Function(WriteBatch batch) write, {
     String patientId = '',
     String? clinicId,
+    Map<String, dynamic> details = const {},
   }) {
     final batch = _db.batch();
     write(batch);
-    batch.set(
-      _auditDocument(clinicId),
-      _auditEntry(action, record.id, patientId: patientId),
-    );
+    batch.set(_auditDocument(clinicId), {
+      ..._auditEntry(action, record.id, patientId: patientId),
+      ...details,
+    });
     return _queueWrite(batch.commit());
   }
 
@@ -1977,6 +1979,76 @@ class FirebaseFireStore with ChangeNotifier {
         : _collection(pathReminders).doc(reminder.id);
     await _queueWrite(document.set(reminder.toMap(), SetOptions(merge: true)));
     await logAudit('reminder.saved', document.id);
+  }
+
+  Future<void> correctVaccination(
+    VaccinationRecord before,
+    VaccinationRecord after, {
+    required String reason,
+    required String by,
+  }) => _correctRecord(
+    'vaccination.corrected',
+    _collection(pathVaccinations).doc(before.id),
+    before.toMap(),
+    after.toMap(),
+    patientId: before.patientId,
+    reason: reason,
+    by: by,
+  );
+
+  Future<void> correctLabObservation(
+    LabObservation before,
+    LabObservation after, {
+    required String reason,
+    required String by,
+  }) => _correctRecord(
+    'lab_result.corrected',
+    _collection('laboratory').doc(before.id),
+    before.toMap(),
+    after.toMap(),
+    patientId: before.patientId,
+    reason: reason,
+    by: by,
+  );
+
+  /// Changes a saved record and keeps what it said before in two places: on
+  /// the record, for the people who use it, and in the activity log, which
+  /// nobody can edit.
+  Future<void> _correctRecord(
+    String action,
+    DocumentReference<Map<String, dynamic>> document,
+    Map<String, dynamic> before,
+    Map<String, dynamic> after, {
+    required String patientId,
+    required String reason,
+    required String by,
+  }) {
+    final changed = RecordCorrection.changes(before, after);
+    if (changed.isEmpty) return Future.value();
+    final old = {for (final key in changed) key: before[key]};
+    return _writeWithAudit(
+      action,
+      document,
+      (batch) => batch.update(document, {
+        for (final key in changed) key: after[key],
+        'updated_at': FieldValue.serverTimestamp(),
+        'corrections': FieldValue.arrayUnion([
+          {
+            'at': Timestamp.now(),
+            'by': by,
+            'by_uid': _authService.currentUser?.uid ?? '',
+            'reason': reason.trim(),
+            'before': old,
+          },
+        ]),
+      }),
+      patientId: patientId,
+      details: {
+        'reason': reason.trim(),
+        'before': old,
+        'after': {for (final key in changed) key: after[key]},
+      },
+    );
   }
 
   /// Only a reminder that has not gone out can be cancelled; the access rules

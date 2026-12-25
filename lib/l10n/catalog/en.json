@@ -2864,5 +2864,18 @@
   "payments.printBill": "Print or share",
   "payments.printReceipt": "Print or share receipt",
   "admin.givenOn": "Given on",
-  "revamp.upperBelowLower": "The upper limit must not be below the lower limit"
+  "revamp.upperBelowLower": "The upper limit must not be below the lower limit",
+  "correct.correct": "Correct",
+  "correct.corrected": "Corrected. See history",
+  "correct.history": "Correction history",
+  "correct.reason": "Reason for correction",
+  "correct.reasonNeeded": "Write why it is being corrected.",
+  "correct.removeDate": "Remove date",
+  "correct.reportDate": "Report date",
+  "correct.was": "was",
+  "allergy.title": "Allergy warning",
+  "allergy.match": "{medicine}: the patient is allergic to {allergy}.",
+  "allergy.related": "{medicine}: related to {allergy}, which the patient is allergic to. A reaction is possible.",
+  "allergy.limits": "This check knows common medicines only. No warning does not mean a medicine is safe.",
+  "allergy.checked": "I have checked the allergy warning and want to prescribe this medicine."
 }

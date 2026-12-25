@@ -5,6 +5,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../domain/allergy_check.dart';
 
 /// Figma "Doctor · Patient overview": health at a glance, medical history,
 /// recent visits and current prescriptions, with allergy and follow-up on
@@ -245,6 +246,7 @@ class ClinicalRecordOverview extends StatelessWidget {
       ),
     );
 
+    final allergies = knownAllergies(patient.allergies);
     final allergy = panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,16 +256,21 @@ class ClinicalRecordOverview extends StatelessWidget {
               Icon(
                 Icons.shield_outlined,
                 size: 17,
-                color: patient.allergies.isEmpty
+                color: allergies.isEmpty
                     ? AppColors.inkMuted
                     : AppColors.allergy,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  patient.allergies.isEmpty ? t('allergiesNone') : t('allergy'),
+                  patient.allergies.isEmpty
+                      ? t('allergiesNone')
+                      : allergies.isEmpty
+                      ? '${context.tr('revamp', 'allergies')}: '
+                            '${context.tr('revamp', 'noneKnown')}'
+                      : t('allergy'),
                   style: TextStyle(
-                    color: patient.allergies.isEmpty
+                    color: allergies.isEmpty
                         ? AppColors.inkMuted
                         : AppColors.allergy,
                     fontSize: AppFontSize.label,
@@ -273,10 +280,10 @@ class ClinicalRecordOverview extends StatelessWidget {
               ),
             ],
           ),
-          if (patient.allergies.isNotEmpty) ...[
+          if (allergies.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-              patient.allergies.join(', '),
+              allergies.join(', '),
               style: const TextStyle(
                 color: AppColors.ink,
                 fontSize: AppFontSize.body,
@@ -286,8 +293,8 @@ class ClinicalRecordOverview extends StatelessWidget {
           ],
         ],
       ),
-      color: patient.allergies.isEmpty ? Colors.white : AppColors.allergySoft,
-      border: patient.allergies.isEmpty ? null : AppColors.allergyLine,
+      color: allergies.isEmpty ? Colors.white : AppColors.allergySoft,
+      border: allergies.isEmpty ? null : AppColors.allergyLine,
     );
 
     final followUp = latest?.followUpDate;

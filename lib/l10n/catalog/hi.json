@@ -2864,5 +2864,18 @@
   "payments.printBill": "प्रिंट या शेयर करें",
   "payments.printReceipt": "रसीद प्रिंट या शेयर करें",
   "admin.givenOn": "दिया गया",
-  "revamp.upperBelowLower": "ऊपरी सीमा निचली सीमा से कम नहीं हो सकती"
+  "revamp.upperBelowLower": "ऊपरी सीमा निचली सीमा से कम नहीं हो सकती",
+  "correct.correct": "सुधारें",
+  "correct.corrected": "सुधारा गया। इतिहास देखें",
+  "correct.history": "सुधार का इतिहास",
+  "correct.reason": "सुधार का कारण",
+  "correct.reasonNeeded": "लिखें कि इसे क्यों सुधारा जा रहा है।",
+  "correct.removeDate": "तारीख हटाएँ",
+  "correct.reportDate": "रिपोर्ट की तारीख",
+  "correct.was": "पहले",
+  "allergy.title": "एलर्जी की चेतावनी",
+  "allergy.match": "{medicine}: मरीज़ को {allergy} से एलर्जी है।",
+  "allergy.related": "{medicine}: यह {allergy} से संबंधित है, जिससे मरीज़ को एलर्जी है। प्रतिक्रिया हो सकती है।",
+  "allergy.limits": "यह जाँच केवल आम दवाओं को पहचानती है। चेतावनी न दिखने का मतलब यह नहीं कि दवा सुरक्षित है।",
+  "allergy.checked": "मैंने एलर्जी की चेतावनी देख ली है और यह दवा देना चाहता/चाहती हूँ।"
 }
