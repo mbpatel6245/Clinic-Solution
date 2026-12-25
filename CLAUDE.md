@@ -48,6 +48,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 - Reuse the `operationId` pattern where a retry must not repeat a command.
 - A new collection or client write needs a `firestore.rules` change and a rules test.
 - Plan sales are hidden in store builds: keep the `lib/core/platform/store_policy.dart` checks.
+- Store rules (see `docs/store/README.md`): a new AI request calls `ensureAiSharingConsent` first and shows `AiReportButton` beside its draft; a new Android permission goes in `docs/store/android-permissions.txt`; in-app text never names Android or Google Play.
 
 ## Conventions
 

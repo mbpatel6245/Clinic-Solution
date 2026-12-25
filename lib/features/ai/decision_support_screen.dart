@@ -12,6 +12,8 @@ import '../../ui/widgets/app_design.dart';
 import '../../ui/widgets/review_flow.dart';
 import '../clinical/presentation/clinical_components.dart';
 import 'ai_access.dart';
+import 'ai_report_button.dart';
+import 'ai_sharing_consent.dart';
 
 String _n(num v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
@@ -168,6 +170,7 @@ class _DecisionSupportScreenState extends State<DecisionSupportScreen> {
       setState(() => _error = _t('noFacts'));
       return;
     }
+    if (!await ensureAiSharingConsent(context) || !mounted) return;
     setState(() {
       _busy = true;
       _error = '';
@@ -520,6 +523,7 @@ class _DecisionSupportScreenState extends State<DecisionSupportScreen> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(_t('discard')),
                     ),
+                    const AiReportButton(task: 'decision_support'),
                   ],
                 ),
               ],

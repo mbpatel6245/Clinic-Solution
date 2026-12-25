@@ -1,0 +1,25 @@
+# Android permissions the release app may ask for, and why. CI fails on any
+# other one (tool/store/check_android_permissions.sh). Keep in step with
+# docs/store/google-play.md and Play Console.
+
+# Network
+android.permission.INTERNET
+android.permission.ACCESS_NETWORK_STATE
+
+# Video consults (asked only when a call starts)
+android.permission.CAMERA
+android.permission.RECORD_AUDIO
+android.permission.MODIFY_AUDIO_SETTINGS
+android.permission.BLUETOOTH
+android.permission.BLUETOOTH_CONNECT
+
+# Appointment reminders (Firebase Cloud Messaging)
+android.permission.POST_NOTIFICATIONS
+android.permission.WAKE_LOCK
+com.google.android.c2dm.permission.RECEIVE
+
+# Saving exports and PDFs on Android 9 and older
+android.permission.WRITE_EXTERNAL_STORAGE
+
+# Added by AndroidX to guard its own broadcast receivers
+com.orbyteza.uvilo.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
