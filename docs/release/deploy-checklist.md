@@ -42,8 +42,7 @@ building before reception staff open patient conversations.
    Until mail is switched on, the app falls back to Firebase's email, so
    nothing breaks. To switch it on:
    - MSG91 → Email: the sending domain is `uvilo.in` (DNS at Hostinger):
-     SPF, DKIM, the MSG91 CNAMEs and the MX records `mx1.mailer91.com`
-     (priority 5) and `mx2.mailer91.com` (priority 10). The approved template is `uvilo_notification`
+     the MSG91 CNAMEs (bounce, DKIM, links) and DMARC. The approved template is `uvilo_notification`
      (subject `Uvilo: {{subject}}`), made from
      `email-templates/msg91-clinic-notification.html`.
    - In `functions/.env.clinical-solution-5dc1d` set

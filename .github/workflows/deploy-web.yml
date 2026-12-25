@@ -86,21 +86,25 @@ jobs:
         uses: ./.github/actions/firebase-hosting
         with:
           service_account_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-      # publish-apps.yml keeps the installers up to date after this first copy.
-      - name: Copy the app downloads the first time
-        if: steps.hosting.outputs.ready == 'true'
-        run: |
-          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 https://uvilo-downloads.web.app/manifest.json)"
-          if [[ "$status" == 404 ]]; then
-            node tool/ci/keep_downloads.cjs build/downloads https://uvilo.in/downloads/
-            firebase deploy --only hosting:uvilo-downloads --config firebase.hosting.json --project clinical-solution-5dc1d --non-interactive
-          fi
       - name: Deploy
         if: steps.hosting.outputs.ready == 'true'
         run: firebase deploy --only hosting:uvilo-web --config firebase.hosting.json --project clinical-solution-5dc1d --non-interactive --message "$GITHUB_SHA"
       - name: Check every page, redirect and protection
         if: steps.hosting.outputs.ready == 'true'
         run: node tool/ci/check_site.cjs https://uvilo-web.web.app "$GITHUB_SHA"
+      # publish-apps.yml keeps the installers up to date after this first copy.
+      # HostGator may not answer this machine; the next deploy tries again.
+      - name: Copy the app downloads the first time
+        if: steps.hosting.outputs.ready == 'true'
+        run: |
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 https://uvilo-downloads.web.app/manifest.json)"
+          if [[ "$status" == 404 ]]; then
+            if node tool/ci/keep_downloads.cjs build/downloads https://uvilo.in/downloads/; then
+              firebase deploy --only hosting:uvilo-downloads --config firebase.hosting.json --project clinical-solution-5dc1d --non-interactive
+            else
+              echo "::warning::The app downloads are not on Firebase yet: HostGator did not answer this machine. Run this workflow again before switching the DNS."
+            fi
+          fi
       - name: Check uvilo.in
         if: steps.hosting.outputs.live == 'true'
         run: node tool/ci/check_site.cjs https://uvilo.in "$GITHUB_SHA"
