@@ -151,6 +151,11 @@ class LoginScreen extends StatelessWidget {
                           icon: const Icon(Icons.search),
                           label: Text(context.tr('signin', 'findOrBook')),
                         ),
+                        TextButton.icon(
+                          onPressed: () => context.push('/tour'),
+                          icon: const Icon(Icons.help_outline),
+                          label: Text(context.tr('tour', 'open')),
+                        ),
                         const SizedBox(height: 24),
                         languageBar(localeProvider),
                         const LegalLinks(),
