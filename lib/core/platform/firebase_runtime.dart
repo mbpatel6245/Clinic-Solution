@@ -16,19 +16,4 @@ abstract final class FirebaseRuntime {
       TargetPlatform.linux || TargetPlatform.fuchsia => false,
     };
   }
-
-  static bool get supportsPersistentFirestoreCache {
-    if (kIsWeb) {
-      return true;
-    }
-
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.android ||
-      TargetPlatform.iOS ||
-      TargetPlatform.macOS => true,
-      TargetPlatform.linux ||
-      TargetPlatform.windows ||
-      TargetPlatform.fuchsia => false,
-    };
-  }
 }

@@ -49,7 +49,7 @@ Most topics have one callable that takes an `action`.
 
 - `FirebaseFireStore` scopes paths to the active clinic. `home_screen.dart` calls `useClinic` when the clinic changes.
 - `_queueWrite` waits 3 seconds, then lets the form close while the write stays queued. `PendingWriteTracker` counts it and `SyncStatusService` shows it as pending. A closed form is therefore not proof that the server accepted the write.
-- On Windows the app sets no cache options (`FirebaseRuntime.supportsPersistentFirestoreCache` is false), so Firebase's own default applies: it keeps a copy on disk, which sign-out does not erase.
+- Windows keeps and erases its offline copy like the other apps. `integration_test/saved_data_erase_test.dart` checks it on a real Windows machine in CI.
 - A change to a clinical record and its `audit_logs` entry go in one batch: use `_writeWithAudit`, or `_auditEntry` inside a transaction, in `firestore_services.dart`.
 - On Linux, listeners poll (documents every 20 seconds, queries every 30) and writes wait in an encrypted per-user outbox. Do not rely on instant updates.
 - Offline booking has its own encrypted queue: `BookingOutboxStore` with `BookingSync`. Only a server reply confirms a booking.
