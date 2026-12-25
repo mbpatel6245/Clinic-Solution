@@ -131,6 +131,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Unsaved draft');
     await tester.pumpWidget(pages(AppFeature.patients));
     expect(builds, 1);
+    // The page that is not on show is hidden from screen readers too.
+    expect(find.byType(TextField), findsNothing);
+    expect(find.semantics.byValue('Unsaved draft'), findsNothing);
     await tester.pumpWidget(pages(AppFeature.dashboard));
     expect(find.text('Unsaved draft'), findsOneWidget);
   });
@@ -159,7 +162,6 @@ void main() {
       ]),
     );
     expect(find.text('Unsaved draft'), findsOneWidget);
-    // Pages that are not on show stay out of sight and out of reach.
     await tester.pumpWidget(
       pages(const [AppFeature.inventory, AppFeature.clinicSetup]),
     );

@@ -368,8 +368,9 @@ class _LazyWorkspacePagesState extends State<LazyWorkspacePages> {
       fit: StackFit.passthrough,
       children: [
         for (var i = 0; i < widget.features.length; i++)
-          Visibility.maintain(
+          Visibility(
             key: ValueKey(widget.features[i]),
+            maintainState: true,
             visible: widget.features[i] == widget.selected,
             child: _visited.contains(widget.features[i])
                 ? widget.pages[i]
