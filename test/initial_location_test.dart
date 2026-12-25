@@ -2,6 +2,17 @@ import 'package:clinic_solution/ui/navigation/initial_location.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a phone opened for the first time starts on the guide', () {
+    final uri = Uri.parse('/');
+    expect(
+      initialClinicLocation(web: false, uri: uri, showTour: true),
+      '/tour',
+    );
+    expect(
+      initialClinicLocation(web: true, uri: uri, showTour: true),
+      '/login',
+    );
+  });
   test('native startup stays on login even with a web registration URL', () {
     expect(
       initialClinicLocation(

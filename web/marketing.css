@@ -101,6 +101,14 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .journey-steps h3 { font-size: 15px; font-weight: 600; margin-bottom: 7px; }
 .journey-steps p { color: var(--muted); font-size: 12px; line-height: 1.6; }
 
+/* Explainer video */
+.watch-inner { display: flex; align-items: center; gap: 64px; }
+.watch-copy { flex: 0 0 400px; display: flex; flex-direction: column; gap: 16px; }
+.watch-steps { display: flex; flex-direction: column; gap: 10px; padding-left: 20px; list-style: decimal; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.watch-steps li::marker { color: var(--teal); font-weight: 600; }
+.watch-video { flex: 1; min-width: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 16px; background: var(--tint); }
+.watch-video:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
+
 /* Feature cards */
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .feature .icon { width: 28px; height: 28px; color: var(--teal); }
@@ -141,7 +149,7 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .chart-summary { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 15px; font-weight: 600; }
 .chart-summary strong { color: var(--teal); font-size: 22px; font-weight: 600; }
 .bars { display: flex; align-items: flex-end; gap: 24px; height: 150px; }
-.bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; }
+.bars > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; }
 .bars span { display: block; width: 40px; height: var(--h); max-width: 100%; border-radius: 4px; background: var(--teal); }
 .chart-values { color: var(--muted); font-size: 11px; line-height: 1.6; }
 .audiences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; padding-top: 56px; }
@@ -230,6 +238,8 @@ html[data-experience=app]:has(#legal-text) #loading:not([hidden]) { display: non
 /* Smaller screens */
 @media (max-width: 1280px) {
   :root { --pad: 48px; }
+  .watch-inner { gap: 40px; }
+  .watch-copy { flex-basis: 320px; }
   .hero-inner, .split-inner, .portal-layout, .analytics { gap: 48px; }
   .care-photo { flex-basis: 46%; height: auto; aspect-ratio: 584 / 560; }
   .portal { flex-basis: 50%; }
@@ -241,6 +251,9 @@ html[data-experience=app]:has(#legal-text) #loading:not([hidden]) { display: non
 }
 @media (max-width: 960px) {
   :root { --pad: 32px; }
+  .watch-inner { flex-direction: column; align-items: stretch; gap: 28px; }
+  .watch-copy { flex: none; }
+  .watch-video { flex: none; }
   .desktop-nav { display: none; }
   h1 { font-size: 48px; }
   h2 { font-size: 32px; }

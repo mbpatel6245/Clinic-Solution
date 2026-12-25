@@ -1,8 +1,12 @@
+import 'package:clinic_solution/features/ai/ai_sharing_consent.dart';
 import 'package:clinic_solution/features/clinical/presentation/lab_ai_import.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  setUp(
+    () => AiSharingConsent.instance = AiSharingConsent.memory(granted: true),
+  );
   test('only fully verified rows are kept from a draft', () {
     final rows = LabAiObservation.fromDraft({
       'observations': [

@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
     if (realApp) {
       await page.goto(origin);
       assert.equal(await page.locator('#marketing').isVisible(), true);
-      await page.getByRole('link', {name:'Log in', exact:true}).first().click();
+      await page.getByRole('link', {name:'Sign in', exact:true}).first().click();
       await page.waitForSelector('#loading', {state:'detached', timeout:90000});
       await page.waitForSelector('flutter-view', {timeout:30000});
       await page.waitForTimeout(1500);
@@ -45,7 +45,7 @@ const { chromium } = require('playwright');
       await page.goBack();
       await page.waitForSelector('#marketing', {state:'visible', timeout:30000});
       await page.goto(origin);
-      await page.getByRole('link', {name:'Get started', exact:false}).click();
+      await page.getByRole('link', {name:'Create your clinic', exact:false}).click();
       await page.waitForSelector('#loading', {state:'detached', timeout:90000});
       await page.waitForSelector('flutter-view', {timeout:30000});
       await page.waitForTimeout(1000);
@@ -61,30 +61,39 @@ const { chromium } = require('playwright');
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin);
     assert.equal(bootstrapRequests, 0, 'marketing must not start Firebase/Flutter');
-    assert.match(await page.getByRole('heading', {level:1}).textContent(), /Manage your clinic/);
-    assert.equal(await page.locator('.feature-card').count(), 6);
-    assert.equal(await page.locator('.steps-grid article').count(), 3);
-    await page.getByText('Can I use it for more than one clinic?', {exact:true}).click();
-    assert.equal(await page.locator('details[open]').count(), 1);
+    assert.match(await page.getByRole('heading', {level:1}).textContent(), /More clarity/);
+    assert.equal(await page.locator('#platform .feature').count(), 6);
+    assert.equal(await page.locator('.setup-steps li').count(), 3);
+    // The questions in the structured data must match the ones on the page.
+    const faq = await page.evaluate(() => {
+      const text = (value) => value.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+      const data = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+      return {
+        page: [...document.querySelectorAll('.faq-list article')].map((a) => [text(a.querySelector('h3').textContent), text(a.querySelector('p').textContent)]),
+        data: data['@graph'].find((item) => item['@type'] === 'FAQPage').mainEntity.map((q) => [text(q.name), text(q.acceptedAnswer.text)]),
+      };
+    });
+    assert.ok(faq.page.length > 0);
+    assert.deepEqual(faq.data, faq.page);
     fs.mkdirSync('build/marketing-preview', {recursive:true});
     for (const width of [1440, 1024, 768, 390, 320]) {
       await page.setViewportSize({width,height:1000});
       await page.goto(origin);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `horizontal overflow at ${width}`);
-      assert.equal(await page.getByRole('link', {name:'Log in', exact:true}).first().isVisible(), true);
+      assert.equal(await page.getByRole('link', {name:'Sign in', exact:true}).first().isVisible(), true);
       await page.screenshot({path:`build/marketing-preview/home-${width}.png`,fullPage:true});
     }
     await page.setViewportSize({width:390,height:900});
     await page.evaluate(() => { document.body.style.zoom = '1.25'; });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'zoom overflow');
     await page.evaluate(() => { document.body.style.zoom = ''; });
-    await page.getByRole('link', {name:'Log in', exact:true}).first().click();
+    await page.getByRole('link', {name:'Sign in', exact:true}).first().click();
     await page.waitForFunction(() => window.testBootstrapCount === 1);
     assert.equal(new URL(page.url()).pathname, '/login');
     assert.equal(await page.locator('#marketing').isVisible(), false);
     await page.goBack();
     await page.waitForSelector('#marketing', {state:'visible'});
-    await page.getByRole('link', {name:'Get started', exact:false}).click();
+    await page.getByRole('link', {name:'Create your clinic', exact:false}).click();
     await page.waitForFunction(() => window.testBootstrapCount === 1);
     assert.equal(new URL(page.url()).pathname, '/register');
     for (const route of ['/#/forgot','/#/home','/login','/register','/?mode=verifyEmail&oobCode=abc','/auth-action?mode=verifyEmail&oobCode=abc']) {
@@ -92,14 +101,14 @@ const { chromium } = require('playwright');
       await page.waitForFunction(() => window.testBootstrapCount === 1);
     }
     await page.goto(origin);
-    await page.getByRole('link', {name:/Book a visit/}).click();
+    await page.getByRole('link', {name:'Find a doctor', exact:true}).click();
     await page.waitForFunction(() => window.testBootstrapCount === 1);
-    assert.equal(new URL(page.url()).pathname, '/appointment');
-    await page.goto(origin + '/#features');
+    assert.equal(new URL(page.url()).pathname, '/find');
+    await page.goto(origin + '/#platform');
     assert.equal(await page.locator('#marketing').isVisible(), true);
     assert.equal(await page.evaluate(() => window.testBootstrapCount || 0), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS: responsive widths, simple feature layout, FAQ, login/register, back navigation and direct app links.');
+    console.log('PASS: responsive widths, feature layout, FAQ data, login/register, back navigation and direct app links.');
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));

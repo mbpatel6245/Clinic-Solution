@@ -13,6 +13,8 @@ import '../../ui/widgets/app_design.dart';
 import '../../ui/widgets/review_flow.dart';
 import '../clinical/presentation/clinical_components.dart';
 import 'ai_access.dart';
+import 'ai_report_button.dart';
+import 'ai_sharing_consent.dart';
 
 /// A picked report: its name and bytes.
 typedef PickedReport = ({String name, Uint8List bytes});
@@ -127,6 +129,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
   }
 
   Future<void> _upload() async {
+    if (!await ensureAiSharingConsent(context)) return;
     final picked = await widget.pick();
     if (picked == null || !mounted) return;
     final ext = picked.name.split('.').last.toLowerCase();
@@ -710,6 +713,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
             runSpacing: AppSpacing.sm,
             alignment: WrapAlignment.end,
             children: [
+              if (_scanned) const AiReportButton(task: 'lab_document'),
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(_t('discard')),

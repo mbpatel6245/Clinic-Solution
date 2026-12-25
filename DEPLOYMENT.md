@@ -73,22 +73,31 @@ as a private GitHub Actions artifact for 14 days.
 
 ## Cross-platform verification
 
-Pull requests build Linux, Windows, macOS, and unsigned iOS release targets.
-Web and Android release builds are validated by their deployment workflows on
-`main`. This keeps production deployments focused while still detecting
-platform-specific failures before a merge.
+Pull requests run the Flutter tests, the access-rule and server tests, and the
+web, Android, Windows and Linux builds (`cross-platform-ci.yml`). macOS and iOS
+build each night, on changes to the Apple projects or packages, and by hand
+(`apple-build.yml`), because GitHub is often short of Macs.
 
-The official Firebase Flutter plugins currently support Android, iOS, macOS,
-web, and Windows, but not native Linux. The Linux build therefore starts with a
-clear compatibility screen instead of crashing. Use the web build on Linux for
-the complete connected experience, or add a separate REST/backend adapter if
-native Linux Firebase access becomes a requirement.
+Linux has no Firebase plugins, so the app talks to Firestore and Auth over REST
+there. It is a complete app, with an encrypted offline copy.
 
-Firestore's offline cache is enabled for Android, iOS, macOS, and web. It
-automatically queues local writes and synchronizes them when connectivity
-returns. The official Windows and Linux implementations do not provide the
-same persistent Firestore cache, so the application does not promise offline
-data synchronization on those two native platforms.
+Firestore's offline cache is on for Android, iOS, macOS and web. Windows has no
+saved Firestore data and needs a connection.
+
+## Desktop downloads, stores and the server
+
+- **Desktop apps** on the homepage come from **Publish app downloads**
+  (`publish-apps.yml`). See `WEB_HOMEPAGE.md`.
+- **Google Play** bundle: run **Android store bundle**
+  (`store-release-android.yml`). See `docs/store/README.md`.
+- **Cloud Functions, Firestore rules and indexes** are not deployed by GitHub.
+  Run the commands in `docs/release/deploy-checklist.md`.
+
+## If the website deploy fails
+
+HostGator does not answer some GitHub machines. `upload-web.yml` tries up to
+four; if it still fails, press **Re-run failed jobs**.
+`https://uvilo.in/deployment.txt` shows the commit that is live.
 
 ## Rollback
 

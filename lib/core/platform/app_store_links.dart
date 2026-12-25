@@ -22,7 +22,18 @@ String storeUrlFor(
 };
 
 /// The stores that already list the app, for printed material.
+///
+/// Inside the iPhone and iPad app only the App Store is named: App Review
+/// (guideline 2.3.10) rejects apps that name other mobile platforms.
 List<String> liveStoreNames({
   String play = playStoreUrl,
   String apple = appStoreUrl,
-}) => [if (play.isNotEmpty) 'Google Play', if (apple.isNotEmpty) 'App Store'];
+  bool? appleApp,
+}) {
+  final onApple =
+      appleApp ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
+  return [
+    if (play.isNotEmpty && !onApple) 'Google Play',
+    if (apple.isNotEmpty) 'App Store',
+  ];
+}

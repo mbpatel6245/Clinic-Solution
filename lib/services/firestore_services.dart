@@ -94,7 +94,11 @@ class FirebaseFireStore with ChangeNotifier {
     final document = id.isEmpty
         ? _collection(path).doc()
         : _collection(path).doc(id);
-    await _queueWrite(document.set(data, SetOptions(merge: true)));
+    await _writeWithAudit(
+      '$path.imported',
+      document,
+      (batch) => batch.set(document, data, SetOptions(merge: true)),
+    );
   }
 
   bool get isLoading => _isLoading;
@@ -116,6 +120,43 @@ class FirebaseFireStore with ChangeNotifier {
       );
     }
   }
+
+  /// Saves a clinical record and its change-log entry together, so a change
+  /// cannot be stored without its entry, online or offline.
+  Future<void> _writeWithAudit(
+    String action,
+    DocumentReference<Map<String, dynamic>> record,
+    void Function(WriteBatch batch) write, {
+    String patientId = '',
+    String? clinicId,
+  }) {
+    final batch = _db.batch();
+    write(batch);
+    batch.set(
+      _auditDocument(clinicId),
+      _auditEntry(action, record.id, patientId: patientId),
+    );
+    return _queueWrite(batch.commit());
+  }
+
+  DocumentReference<Map<String, dynamic>> _auditDocument([String? clinicId]) =>
+      _db
+          .collection('clinics')
+          .doc(clinicId ?? _activeClinicId)
+          .collection(pathAuditLogs)
+          .doc();
+
+  Map<String, dynamic> _auditEntry(
+    String action,
+    String recordId, {
+    String patientId = '',
+  }) => {
+    'action': action,
+    'record_id': recordId,
+    if (patientId.isNotEmpty) 'patient_id': patientId,
+    'actor_id': _authService.currentUser?.uid ?? '',
+    'created_at': FieldValue.serverTimestamp(),
+  };
 
   Future<void> registerUserData(
     String email,
@@ -377,12 +418,17 @@ class FirebaseFireStore with ChangeNotifier {
         (s) =>
             s.docs.map((d) => TreatmentPlan.fromMap(d.data(), d.id)).toList(),
       );
-  Future<void> saveTreatmentPlan(TreatmentPlan value) => _queueWrite(
-    (value.id.isEmpty
-            ? _collection('treatment_plans').doc()
-            : _collection('treatment_plans').doc(value.id))
-        .set(value.toMap()),
-  );
+  Future<void> saveTreatmentPlan(TreatmentPlan value) {
+    final document = value.id.isEmpty
+        ? _collection('treatment_plans').doc()
+        : _collection('treatment_plans').doc(value.id);
+    return _writeWithAudit(
+      'treatment_plan.saved',
+      document,
+      (batch) => batch.set(document, value.toMap()),
+      patientId: value.patientId,
+    );
+  }
 
   Future<PrescriptionPrintSettings> getPrescriptionPrintSettings() async =>
       PrescriptionPrintSettings.fromMap(
@@ -451,6 +497,14 @@ class FirebaseFireStore with ChangeNotifier {
         'author_id': uid,
         'recorded_at': FieldValue.serverTimestamp(),
       });
+      tx.set(
+        _auditDocument(),
+        _auditEntry(
+          'treatment_sitting.saved',
+          planId,
+          patientId: plan.patientId,
+        ),
+      );
     });
   }
 
@@ -466,6 +520,10 @@ class FirebaseFireStore with ChangeNotifier {
         'status': status.name,
         'updated_at': FieldValue.serverTimestamp(),
       });
+      tx.set(
+        _auditDocument(),
+        _auditEntry('treatment_plan.${status.name}', planId),
+      );
     });
   }
 
@@ -481,12 +539,19 @@ class FirebaseFireStore with ChangeNotifier {
                     .toList()
                   ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt)),
           );
-  Future<void> saveLabObservation(LabObservation value) => _queueWrite(
-    (value.id.isEmpty
-            ? _collection('laboratory').doc()
-            : _collection('laboratory').doc(value.id))
-        .set({...value.toMap(), 'record_type': 'observation'}),
-  );
+  Future<void> saveLabObservation(LabObservation value) {
+    final document = value.id.isEmpty
+        ? _collection('laboratory').doc()
+        : _collection('laboratory').doc(value.id);
+    return _writeWithAudit(
+      'lab_result.saved',
+      document,
+      (batch) =>
+          batch.set(document, {...value.toMap(), 'record_type': 'observation'}),
+      patientId: value.patientId,
+    );
+  }
+
   Stream<List<StaffMessage>> streamStaffMessages() =>
       _collection('staff_messages')
           .orderBy('sent_at', descending: true)
@@ -507,12 +572,17 @@ class FirebaseFireStore with ChangeNotifier {
   );
 
   /// Register a profile without creating a visit, invoice or queue entry.
-  Future<void> savePatientProfile(PatientModel patient) => _queueWrite(
-    (patient.id.isEmpty
-            ? _collection(pathPatients).doc()
-            : _collection(pathPatients).doc(patient.id))
-        .set(patient.toMap(), SetOptions(merge: true)),
-  );
+  Future<void> savePatientProfile(PatientModel patient) {
+    final document = patient.id.isEmpty
+        ? _collection(pathPatients).doc()
+        : _collection(pathPatients).doc(patient.id);
+    return _writeWithAudit(
+      'patient.saved',
+      document,
+      (batch) => batch.set(document, patient.toMap(), SetOptions(merge: true)),
+      patientId: document.id,
+    );
+  }
 
   String createPatientId() => _collection(pathPatients).doc().id;
   Stream<PatientModel?> streamPatientProfile(String id) =>
@@ -695,6 +765,14 @@ class FirebaseFireStore with ChangeNotifier {
               'status': 'confirmed',
               'updated_at': FieldValue.serverTimestamp(),
             });
+            tx.set(
+              _auditDocument(clinicId),
+              _auditEntry(
+                'appointment.status_changed',
+                visitId,
+                patientId: patient.id,
+              ),
+            );
           }
           return PatientEntryResult(
             patient,
@@ -718,6 +796,10 @@ class FirebaseFireStore with ChangeNotifier {
               'recorded_at': FieldValue.serverTimestamp(),
             },
         });
+        tx.set(
+          _auditDocument(clinicId),
+          _auditEntry('patient.saved', patient.id, patientId: patient.id),
+        );
       }
       if (visitRef == null) return PatientEntryResult(patient, entry.action);
       final appointment = AppointmentModel(
@@ -737,6 +819,10 @@ class FirebaseFireStore with ChangeNotifier {
         createdBy: _authService.currentUser?.uid ?? '',
       );
       tx.set(visitRef, appointment.toMap());
+      tx.set(
+        _auditDocument(clinicId),
+        _auditEntry('appointment.saved', visitId, patientId: patient.id),
+      );
       return PatientEntryResult(
         patient,
         entry.action,
@@ -794,6 +880,22 @@ class FirebaseFireStore with ChangeNotifier {
       prescription.toMap(patientReference.id),
       SetOptions(merge: true),
     );
+    batch.set(
+      _auditDocument(),
+      _auditEntry(
+        'patient.saved',
+        patientReference.id,
+        patientId: patientReference.id,
+      ),
+    );
+    batch.set(
+      _auditDocument(),
+      _auditEntry(
+        'prescription.saved',
+        prescriptionReference.id,
+        patientId: patientReference.id,
+      ),
+    );
     if (privateNotes != null) {
       batch.set(_collection('clinical_notes').doc(prescriptionReference.id), {
         'patient_id': patientReference.id,
@@ -801,6 +903,14 @@ class FirebaseFireStore with ChangeNotifier {
         'author_id': ClinicAuth.instance.currentUser?.uid ?? '',
         'updated_at': FieldValue.serverTimestamp(),
       });
+      batch.set(
+        _auditDocument(),
+        _auditEntry(
+          'clinical_note.saved',
+          prescriptionReference.id,
+          patientId: patientReference.id,
+        ),
+      );
     }
     if (completeQueueVisit && prescription.appointmentId.isNotEmpty) {
       batch.update(
@@ -811,6 +921,14 @@ class FirebaseFireStore with ChangeNotifier {
           'prescription_id': prescriptionReference.id,
           'updated_at': FieldValue.serverTimestamp(),
         },
+      );
+      batch.set(
+        _auditDocument(),
+        _auditEntry(
+          'appointment.completed',
+          prescription.appointmentId,
+          patientId: patientReference.id,
+        ),
       );
     }
     await _queueWrite(batch.commit());
@@ -826,16 +944,25 @@ class FirebaseFireStore with ChangeNotifier {
   String createPrescriptionId() => _collection(pathPrescriptions).doc().id;
 
   Future<void> updatePrescriptionStatus(String id, String status) async {
-    await _queueWrite(
-      _collection(pathPrescriptions).doc(id).update({
+    final document = _collection(pathPrescriptions).doc(id);
+    await _writeWithAudit(
+      'prescription.status_changed',
+      document,
+      (batch) => batch.update(document, {
         'status': status,
         'updated_at': FieldValue.serverTimestamp(),
       }),
     );
   }
 
-  Future<void> removePrescription(String id) =>
-      _queueWrite(_collection(pathPrescriptions).doc(id).delete());
+  Future<void> removePrescription(String id) {
+    final document = _collection(pathPrescriptions).doc(id);
+    return _writeWithAudit(
+      'prescription.deleted',
+      document,
+      (batch) => batch.delete(document),
+    );
+  }
 
   Stream<List<AppointmentModel>> streamAppointments() {
     return _collection(pathAppointments).snapshots().map((snapshot) {
@@ -973,19 +1100,34 @@ class FirebaseFireStore with ChangeNotifier {
             ..['patient'] = embedded,
           SetOptions(merge: true),
         );
+        batch.set(
+          _auditDocument(),
+          _auditEntry(
+            'patient.saved',
+            currentUser.uid,
+            patientId: currentUser.uid,
+          ),
+        );
+        batch.set(
+          _auditDocument(),
+          _auditEntry(
+            'appointment.saved',
+            appointmentReference.id,
+            patientId: currentUser.uid,
+          ),
+        );
         await _queueWrite(batch.commit());
         return;
       }
     }
-    if (appointment.id.isEmpty) {
-      final document = _collection(pathAppointments).doc();
-      await _queueWrite(document.set(data));
-      return;
-    }
-    await _queueWrite(
-      _collection(
-        pathAppointments,
-      ).doc(appointment.id).set(data, SetOptions(merge: true)),
+    final document = appointment.id.isEmpty
+        ? _collection(pathAppointments).doc()
+        : _collection(pathAppointments).doc(appointment.id);
+    await _writeWithAudit(
+      'appointment.saved',
+      document,
+      (batch) => batch.set(document, data, SetOptions(merge: true)),
+      patientId: appointment.patientId,
     );
   }
 
@@ -1009,6 +1151,22 @@ class FirebaseFireStore with ChangeNotifier {
     final batch = _db.batch();
     batch.set(patientReference, savedPatient.toMap(), SetOptions(merge: true));
     batch.set(appointmentReference, appointmentData, SetOptions(merge: true));
+    batch.set(
+      _auditDocument(),
+      _auditEntry(
+        'patient.saved',
+        patientReference.id,
+        patientId: patientReference.id,
+      ),
+    );
+    batch.set(
+      _auditDocument(),
+      _auditEntry(
+        'appointment.saved',
+        appointmentReference.id,
+        patientId: patientReference.id,
+      ),
+    );
     final lines = <InvoiceLine>[
       if (appointment.doctorFee > 0)
         InvoiceLine(
@@ -1053,8 +1211,11 @@ class FirebaseFireStore with ChangeNotifier {
   }
 
   Future<void> updateAppointmentStatus(String id, String status) async {
-    await _queueWrite(
-      _collection(pathAppointments).doc(id).update({
+    final document = _collection(pathAppointments).doc(id);
+    await _writeWithAudit(
+      'appointment.status_changed',
+      document,
+      (batch) => batch.update(document, {
         'status': status,
         'updated_at': FieldValue.serverTimestamp(),
       }),
@@ -1120,23 +1281,31 @@ class FirebaseFireStore with ChangeNotifier {
       throw const PatientEntryException('clinicChanged');
     }
     final reference = _collection('referrals').doc();
-    await _queueWrite(
-      reference.set({
+    await _writeWithAudit(
+      'referral.issued',
+      reference,
+      (batch) => batch.set(reference, {
         ...letter.toCreateMap(),
         'created_at': FieldValue.serverTimestamp(),
       }),
+      patientId: letter.patient.id,
     );
     return reference.id;
   }
 
   /// Withdraws a letter the signed-in doctor wrote. Letters are kept, not
   /// deleted, so the clinic can still see what was sent.
-  Future<void> withdrawReferral(String id) => _queueWrite(
-    _collection('referrals').doc(id).update({
-      'status': 'withdrawn',
-      'withdrawn_at': FieldValue.serverTimestamp(),
-    }),
-  );
+  Future<void> withdrawReferral(String id) {
+    final document = _collection('referrals').doc(id);
+    return _writeWithAudit(
+      'referral.withdrawn',
+      document,
+      (batch) => batch.update(document, {
+        'status': 'withdrawn',
+        'withdrawn_at': FieldValue.serverTimestamp(),
+      }),
+    );
+  }
 
   /// Calls a checked-in patient's token on the waiting-room screen. Only the
   /// call time and caller change; rules refuse anything else.
@@ -1187,8 +1356,14 @@ class FirebaseFireStore with ChangeNotifier {
     });
   }
 
-  Future<void> removeAppointment(String id) =>
-      _queueWrite(_collection(pathAppointments).doc(id).delete());
+  Future<void> removeAppointment(String id) {
+    final document = _collection(pathAppointments).doc(id);
+    return _writeWithAudit(
+      'appointment.deleted',
+      document,
+      (batch) => batch.delete(document),
+    );
+  }
 
   Stream<List<FinanceEntry>> streamFinanceEntries() {
     return _collection(pathFinance).snapshots().map((snapshot) {
@@ -1316,14 +1491,20 @@ class FirebaseFireStore with ChangeNotifier {
   Future<void> deletePlatformModuleRecord(
     ClinicModule module,
     PlatformModuleRecord record,
-  ) => _queueWrite(
-    _db
+  ) {
+    final path = moduleCollectionPath(module);
+    final document = _db
         .collection('clinics')
         .doc(record.clinicId)
-        .collection(moduleCollectionPath(module))
-        .doc(record.id)
-        .delete(),
-  );
+        .collection(path)
+        .doc(record.id);
+    return _writeWithAudit(
+      '$path.deleted',
+      document,
+      (batch) => batch.delete(document),
+      clinicId: record.clinicId,
+    );
+  }
 
   /// Without [clinicId] every clinic in [onlyClinics] is cleared. Deleted
   /// clinics stay as they are, so they can still be restored.
@@ -1345,10 +1526,15 @@ class FirebaseFireStore with ChangeNotifier {
                   onlyClinics.contains(doc.reference.parent.parent?.id)),
         )
         .toList();
-    for (var offset = 0; offset < records.length; offset += 400) {
+    // Two writes for each record, under the limit of 500 in one batch.
+    for (var offset = 0; offset < records.length; offset += 200) {
       final batch = _db.batch();
-      for (final doc in records.skip(offset).take(400)) {
+      for (final doc in records.skip(offset).take(200)) {
         batch.delete(doc.reference);
+        batch.set(
+          _auditDocument(doc.reference.parent.parent?.id),
+          _auditEntry('$path.deleted', doc.id),
+        );
       }
       await batch.commit();
     }
@@ -1742,8 +1928,12 @@ class FirebaseFireStore with ChangeNotifier {
     final document = record.id.isEmpty
         ? _collection(pathVaccinations).doc()
         : _collection(pathVaccinations).doc(record.id);
-    await _queueWrite(document.set(record.toMap(), SetOptions(merge: true)));
-    await logAudit('vaccination.saved', document.id);
+    await _writeWithAudit(
+      'vaccination.saved',
+      document,
+      (batch) => batch.set(document, record.toMap(), SetOptions(merge: true)),
+      patientId: record.patientId,
+    );
   }
 
   Stream<List<ClinicReminder>> streamReminders() =>
@@ -1772,18 +1962,8 @@ class FirebaseFireStore with ChangeNotifier {
     String action,
     String recordId,
   ) async {
-    final document = _db
-        .collection('clinics')
-        .doc(clinicId)
-        .collection(pathAuditLogs)
-        .doc();
     await _queueWrite(
-      document.set({
-        'action': action,
-        'record_id': recordId,
-        'actor_id': ClinicAuth.instance.currentUser?.uid ?? '',
-        'created_at': FieldValue.serverTimestamp(),
-      }),
+      _auditDocument(clinicId).set(_auditEntry(action, recordId)),
     );
   }
 
@@ -1997,14 +2177,6 @@ class FirebaseFireStore with ChangeNotifier {
     required Map<String, dynamic> data,
   }) async {
     await _collection(path).doc(docId).set(data);
-  }
-
-  // Add a new document
-  Future<void> addDocument({
-    required String path,
-    required Map<String, dynamic> data,
-  }) async {
-    await _collection(path).add(data);
   }
 
   // Update a document by ID

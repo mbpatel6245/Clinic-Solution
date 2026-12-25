@@ -1,20 +1,20 @@
-> Current release: authentication emails use Firebase; clinic notifications use MSG91 with delivery disabled until setup. See [MESSAGING_CONFIGURATION.md](MESSAGING_CONFIGURATION.md) for current activation instructions. Older multi-provider and custom password-reset instructions below are historical.
+> Background and provider reference. The current state is in [MESSAGING_CONFIGURATION.md](MESSAGING_CONFIGURATION.md): MSG91 is the only provider in use, automatic fallback is off, and Uvilo sends the password reset and verification emails itself.
 
 # Editable SMS and email templates
 
-Product Owners (the existing **Platform Owner** role) open **Clinic setup → SMS & email templates → Manage message templates**. Select English, Hindi or Gujarati, then edit the SMS or email for an event. The editor provides placeholder insertion, sample previews, channel enable/disable controls, provider mappings and a default-text reset. Saving writes a revision and immutable history entry. Concurrent edits are rejected rather than silently overwriting another owner's work.
+Product Owners (the existing **Platform Owner** role) open **All clinics → Platform settings → SMS & email templates → Manage message templates**. Select English, Hindi or Gujarati, then edit the SMS or email for an event. The editor provides placeholder insertion, sample previews, channel enable/disable controls, provider mappings and a default-text reset. Saving writes a revision and immutable history entry. Concurrent edits are rejected rather than silently overwriting another owner's work.
 
 ## Included events
 
 | Area | Events | Delivery trigger |
 | --- | --- | --- |
-| Accounts | Password reset, account created, approval pending, approved | Reset request; user profile creation or approval |
-| Team | Invitation, invitation approved | Invite creation/resend; approval |
+| Accounts | Password reset and email verification (fixed text, not in the editor), account created, approval pending, approved | Request by the person; user profile creation or approval |
+| Team | Invitation, access opened | Invite creation/resend; acceptance |
 | Appointments | Booked, confirmed, rescheduled, cancelled, completed | Appointment creation or relevant change, with notification consent |
 | Reminders | Appointment, vaccination, follow-up, general | Existing scheduled reminder dispatcher |
 | Billing | Invoice created, payment received | Invoice creation/payment increase, for a linked patient with clinic notification consent |
 
-There are 17 event definitions and 34 English defaults in `functions/src/template_catalog.json`. Flutter loads the same catalog as an asset, avoiding differences between editor defaults and delivery. Hindi/Gujarati variants can be saved in the editor; until then, delivery uses the saved English version or the bundled English default. This feature does not automatically translate content. The app's selected language is stored with new accounts, invitations and appointments.
+There are 18 event definitions, each with an English email and SMS default, in `functions/src/template_catalog.json`. Flutter loads the same catalog as an asset, avoiding differences between editor defaults and delivery. Hindi/Gujarati variants can be saved in the editor; until then, delivery uses the saved English version or the bundled English default. This feature does not automatically translate content. The app's selected language is stored with new accounts, invitations and appointments.
 
 Appointment booking has an optional email and a separate appointment-update consent checkbox. Reception registration captures optional email and consent for appointment and billing updates. Old records do not receive new automatic appointment/billing notifications until consent is recorded. Billing also needs a linked patient ID. Empty contact channels are skipped. Existing scheduled reminders retain their existing consent requirement; use type `appointment`, `vaccination`, `follow_up`, or another type for the general reminder template.
 
@@ -22,7 +22,7 @@ Invitations email a Firebase password setup/reset link. Resending no longer chan
 
 ## Provider setup
 
-Existing global provider configuration and Secret Manager credentials are reused. Configure primary and fallback providers in **Clinic setup → Global notifications**.
+Existing global provider configuration and Secret Manager credentials are reused. Configure primary and fallback providers in **Platform settings → Global notifications**.
 
 - **Twilio SMS:** blank event Content SID sends the rendered message as `Body`. A supplied Content SID uses variables `1` (name), `2` (clinic), and `3` (rendered message).
 - **SendGrid email:** blank event template ID sends the edited subject and plain-text body directly, even when a global legacy template ID is configured. A supplied dynamic template ID must render `subject` and `message` variables. Keep a verified sender and API key configured.

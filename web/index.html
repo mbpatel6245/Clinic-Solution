@@ -114,7 +114,10 @@
           "Treatment plans and vaccination tracking",
           "Patient portal and public clinic listing",
           "AI-assisted clinical review, reviewed by the clinician",
-          "Clinic analytics and billing"
+          "Video visits and paid video consults",
+          "Referral letters and waiting-room token screen",
+          "Clinic analytics and billing",
+          "Full clinic data export"
         ],
         "publisher": { "@id": "https://uvilo.in/#organization" },
         "offers": [
@@ -129,6 +132,8 @@
         "@type": "FAQPage",
         "@id": "https://uvilo.in/#faq",
         "mainEntity": [
+          { "@type": "Question", "name": "How soon can my clinic start?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Send your clinic's details from Create your clinic. Uvilo checks every new clinic and emails you when yours is ready to open. Patient accounts are ready straight away, and staff you invite get in as soon as they accept." } },
           { "@type": "Question", "name": "What is the difference between Free, Solo, Clinic and Network?",
             "acceptedAnswer": { "@type": "Answer", "text": "Every plan has every feature. Free covers 1 doctor, 2 staff accounts, 100 clinical records and 20 AI credits a month. Solo has unlimited records, 5 staff and 200 AI credits a month. Clinic covers 5 doctors, 10 staff and 2 locations with 600 AI credits a month. Network is a custom plan for larger groups." } },
           { "@type": "Question", "name": "Can patients use Uvilo too?",
@@ -136,11 +141,13 @@
           { "@type": "Question", "name": "Can reception and doctors have different access?",
             "acceptedAnswer": { "@type": "Answer", "text": "Yes. Clinic settings separate administrative and clinical permissions so you can configure access by role for doctors, reception and other staff." } },
           { "@type": "Question", "name": "What does AI-assisted clinical review mean?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Clinical Decision Support and AI lab scanning surface relevant suggestions to the clinician. The clinician reviews and acts on any result. Nothing is automatic or diagnostic." } },
+            "acceptedAnswer": { "@type": "Answer", "text": "Uvilo can read a lab report into a draft result and point out things to check in a patient's record. A clinician reviews every draft before anything is saved. Nothing is automatic and nothing is a diagnosis. AI stays off until your clinic turns it on." } },
           { "@type": "Question", "name": "What are AI credits?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Each AI draft uses a few credits: 1 for a translation or decision support, 2 for a visit summary or lab results from text, and 5 for a scanned lab report. Every month, Free gives 20 credits, Solo 200 and Clinic 600. Top-up credits do not expire." } },
+            "acceptedAnswer": { "@type": "Answer", "text": "Each AI draft uses a few credits: 1 for decision support, 2 for lab results from text, and 5 for a scanned lab report. Every month, Free gives 20 credits, Solo 200 and Clinic 600. Top-up credits do not expire." } },
+          { "@type": "Question", "name": "Does Uvilo work without internet?",
+            "acceptedAnswer": { "@type": "Answer", "text": "On the web, Android, iPhone and Mac, records you have already opened stay available and many entries wait on the device until the connection returns. Linux keeps an encrypted copy. On Windows you need a connection. AI, video visits and payments always need one." } },
           { "@type": "Question", "name": "Can I bring existing patient records?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Discuss your current formats during onboarding. Import requirements and any assisted migration scope should be confirmed before signup." } }
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes, for patient lists. A clinic admin can paste a CSV list with names, phone numbers, addresses, gender and age under Import & export, and medicines the same way. For visit notes or another system's files, write to us first and we will tell you what is possible." } }
         ]
       }
     ]
@@ -222,11 +229,32 @@
       <div class="wrap">
         <h2 class="eyebrow" id="journey-title">ONE CLINIC. ONE CONTINUOUS CARE JOURNEY.</h2>
         <ol class="journey-steps">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><div><h3>Book &amp; arrive</h3><p>Online or walk-in. QR poster for self-check-in. A shared schedule and a clear queue.</p></div></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><div><h3>Book &amp; arrive</h3><p>Online or walk-in. QR poster for self-booking. A shared schedule and a clear queue.</p></div></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg><div><h3>Consult &amp; document</h3><p>History, observations, treatment plans and AI-assisted review — all together.</p></div></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-pill"/></svg><div><h3>Prescribe &amp; follow up</h3><p>Legible prescriptions, vaccination tracking and care plan reminders patients can revisit.</p></div></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><div><h3>Understand &amp; improve</h3><p>Patient history, lab scan insights and clinic analytics — see the shape of your clinic day.</p></div></li>
         </ol>
+      </div>
+    </section>
+
+    <section class="section white" id="watch" aria-labelledby="watch-title">
+      <div class="wrap watch-inner">
+        <div class="watch-copy">
+          <p class="eyebrow">WATCH UVILO · 83 SECONDS</p>
+          <h2 id="watch-title">One visit, start to finish.</h2>
+          <p class="lead">Follow Priya, a sample patient, through one clinic visit. The video has music and on-screen text, with no speech.</p>
+          <ol class="watch-steps">
+            <li>Priya books from the clinic’s page, without an account.</li>
+            <li>The front desk checks her in and the queue updates.</li>
+            <li>The doctor sees her history, adds notes and medicines, then signs the prescription.</li>
+            <li>The bill reaches her phone, ready to pay online.</li>
+            <li>The clinic owner sees how the week is going, in English or 11 Indian languages.</li>
+          </ol>
+        </div>
+        <video class="watch-video" controls playsinline preload="none" width="1920" height="1080" poster="images/uvilo-explainer-poster.webp" aria-labelledby="watch-title">
+          <source src="videos/uvilo-explainer.mp4" type="video/mp4">
+          <a href="videos/uvilo-explainer.mp4">Download the Uvilo video</a>
+        </video>
       </div>
     </section>
 
@@ -255,6 +283,21 @@
             <h3>AI-assisted clinical review</h3>
             <p>Clinical Decision Support and AI lab scan analysis — reviewed by your clinician before acting on any result.</p>
             <a class="text-link" href="#faq-ai">Explore feature ↗</a>
+          </article>
+          <article class="panel feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg>
+            <h3>Video visits</h3>
+            <p>See a patient by video at the booked time, and collect the consult fee before the call where online payment is set up. Calls are never recorded.</p>
+          </article>
+          <article class="panel feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg>
+            <h3>A calmer waiting room</h3>
+            <p>Show today’s token numbers on a computer or TV in the waiting room. Patient names stay hidden unless you choose otherwise.</p>
+          </article>
+          <article class="panel feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+            <h3>Letters and records that travel</h3>
+            <p>Print referral letters on your letterhead, and let the clinic admin export every clinic record in one ZIP file.</p>
           </article>
         </div>
       </div>
@@ -331,7 +374,7 @@
           <div class="analytics-copy">
             <p class="eyebrow">PRACTICAL CLINIC INSIGHTS</p>
             <h2 id="operations-title">Know how your clinic is doing.</h2>
-            <p class="lead">Understand completed visits, appointment patterns and collections. Filter by date and practitioner to bring your next decision into focus.</p>
+            <p class="lead">Understand completed visits, appointment patterns and collections. Choose the dates to bring your next decision into focus.</p>
             <span class="status plain">Sample clinic data, not a performance claim</span>
           </div>
           <figure class="chart-card">
@@ -420,7 +463,7 @@
             <a class="button secondary" href="contact">Talk to sales</a>
           </article>
         </div>
-        <p class="plans-note">AI credits pay for AI drafts that the doctor reviews: a translation or decision support uses 1 credit, a visit summary or lab results from text 2, and a scanned lab report 5. Need more? Clinics on any plan can buy top-up credits, which do not expire.</p>
+        <p class="plans-note">AI credits pay for AI drafts that the doctor reviews: decision support uses 1 credit, lab results from text 2, and a scanned lab report 5. Need more? Clinics on any plan can buy top-up credits, which do not expire.</p>
       </div>
     </section>
 
@@ -463,7 +506,7 @@
           <article class="panel app-card" data-platform="ios">
             <div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="#i-tablet"/></svg><span class="status plain" data-app-status>Coming soon</span></div>
             <h3>iPhone &amp; iPad</h3>
-            <p>iPhone and iPad with iOS 15 or later.</p>
+            <p>iPhone and iPad with iOS 16 or later.</p>
             <p class="fine" data-app-meta>Available through Apple’s App Store.</p>
             <a class="button secondary" data-app-link aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Not available yet</span></a>
           </article>
@@ -480,8 +523,8 @@
           <p class="body">Set up the essentials, invite your team and bring your first clinic day into one place.</p>
         </div>
         <ol class="setup-steps">
-          <li><span>01</span><div><h3>Create your practice</h3><p>Add your clinic, practitioner details and clinic hours.</p></div></li>
-          <li><span>02</span><div><h3>Make it your workspace</h3><p>Set roles, appointment types and patient communication preferences.</p></div></li>
+          <li><span>01</span><div><h3>Create your practice</h3><p>Send your clinic’s details. We check every new clinic and email you when yours is ready.</p></div></li>
+          <li><span>02</span><div><h3>Make it your workspace</h3><p>Add your address and clinic hours, and invite your team with the right roles.</p></div></li>
           <li><span>03</span><div><h3>Begin your first clinic day</h3><p>Register patients, schedule visits and document care.</p></div></li>
         </ol>
       </div>
@@ -496,12 +539,14 @@
           <a class="text-link big" href="contact">Talk to our team ↗</a>
         </div>
         <div class="faq-list">
+          <article><h3>How soon can my clinic start?</h3><p>Send your clinic’s details from Create your clinic. Uvilo checks every new clinic and emails you when yours is ready to open. Patient accounts are ready straight away, and staff you invite get in as soon as they accept.</p></article>
           <article><h3>What is the difference between Free, Solo, Clinic and Network?</h3><p>Every plan has every feature. Free covers 1 doctor, 2 staff accounts, 100 clinical records and 20 AI credits a month. Solo has unlimited records, 5 staff and 200 AI credits a month. Clinic covers 5 doctors, 10 staff and 2 locations with 600 AI credits a month. Network is a custom plan for larger groups.</p></article>
           <article><h3>Can patients use Uvilo too?</h3><p>Yes. The patient portal brings appointment booking, prescriptions, lab reports and invoices into one place. Patients can also find doctors and clinics through the public directory.</p></article>
           <article><h3>Can reception and doctors have different access?</h3><p>Yes. Clinic settings separate administrative and clinical permissions so you can configure access by role for doctors, reception and other staff.</p></article>
-          <article id="faq-ai"><h3>What does AI-assisted clinical review mean?</h3><p>Clinical Decision Support and AI lab scanning surface relevant suggestions to the clinician. The clinician reviews and acts on any result — nothing is automatic or diagnostic.</p></article>
-          <article><h3>What are AI credits?</h3><p>Each AI draft uses a few credits: 1 for a translation or decision support, 2 for a visit summary or lab results from text, and 5 for a scanned lab report. Every month, Free gives 20 credits, Solo 200 and Clinic 600. Top-up credits do not expire.</p></article>
-          <article><h3>Can I bring existing patient records?</h3><p>Discuss your current formats during onboarding. Import requirements and any assisted migration scope should be confirmed before signup.</p></article>
+          <article id="faq-ai"><h3>What does AI-assisted clinical review mean?</h3><p>Uvilo can read a lab report into a draft result and point out things to check in a patient’s record. A clinician reviews every draft before anything is saved. Nothing is automatic and nothing is a diagnosis. AI stays off until your clinic turns it on.</p></article>
+          <article><h3>What are AI credits?</h3><p>Each AI draft uses a few credits: 1 for decision support, 2 for lab results from text, and 5 for a scanned lab report. Every month, Free gives 20 credits, Solo 200 and Clinic 600. Top-up credits do not expire.</p></article>
+          <article><h3>Does Uvilo work without internet?</h3><p>On the web, Android, iPhone and Mac, records you have already opened stay available and many entries wait on the device until the connection returns. Linux keeps an encrypted copy. On Windows you need a connection. AI, video visits and payments always need one.</p></article>
+          <article><h3>Can I bring existing patient records?</h3><p>Yes, for patient lists. A clinic admin can paste a CSV list with names, phone numbers, addresses, gender and age under Import &amp; export, and medicines the same way. For visit notes or another system’s files, write to us first and we will tell you what is possible.</p></article>
         </div>
       </div>
     </section>
