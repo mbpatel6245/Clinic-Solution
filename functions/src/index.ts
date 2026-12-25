@@ -41,6 +41,7 @@ import {languageOr} from "./languages.js";
 import {applyPushText, applyTemplate, emailButton, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
+export {reportAiOutput} from "./ai_reports.js";
 export {operationalCommand, operationalPractitioners} from "./operational_scheduling.js";
 export {clinicalCommand} from "./clinical_lifecycle.js";
 export {clinicalArtifactCommand} from "./clinical_artifacts.js";

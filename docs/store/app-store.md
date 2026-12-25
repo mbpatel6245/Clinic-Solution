@@ -6,7 +6,7 @@ Copy these into App Store Connect. Character limits are Apple's.
 
 | Field | Value |
 | --- | --- |
-| Name (30) | Uvilo: Clinic Management |
+| Name (30) | Uvilo: Smart Clinic Manager |
 | Subtitle (30) | Appointments, records, billing |
 | Bundle ID | com.orbyteza.uvilo |
 | SKU | uvilo-ios-1 |
@@ -47,6 +47,8 @@ FOR THE FRONT DESK
 
 FOR PATIENTS
 • Book and follow your appointments
+• Join video consultations with your doctor
+• Get appointment reminders as app notifications
 • See your bills and pay online
 • Message the clinic and ask for changes to your records
 
@@ -100,10 +102,19 @@ number and email.
 >
 > Patient account: shows the patient's appointments, bills and messages.
 >
-> Payments: clinics buy Uvilo subscriptions on our website. The app does not
-> sell or link to subscriptions. Patients can pay their clinic's bills for
-> in-person consultations through Razorpay (guideline 3.1.5(a), physical
-> services).
+> Payments: clinics buy Uvilo subscriptions and AI credits on our website.
+> The app does not sell or link to them. Patients can pay their clinic's
+> bills for in-person consultations (guideline 3.1.5(a)) and the fee for a
+> live one-to-one video consultation with their doctor (3.1.3(d),
+> person-to-person services) through Razorpay.
+>
+> AI: optional drafts that a doctor reviews; it is off unless the clinic
+> turns it on. Before the first draft the app asks each person for
+> permission to send the report or records to Google Vertex AI (5.1.2(i)).
+> The demo clinic has AI turned off.
+>
+> Video consultations: the camera and microphone are requested only when a
+> call starts. Calls are not recorded.
 >
 > Account deletion: My profile > Sign-in and security > Delete my account.
 >
@@ -117,15 +128,17 @@ tracking**, purpose **App Functionality** only:
 
 | Apple category | Data type | Why |
 | --- | --- | --- |
-| Contact Info | Name, Email Address, Phone Number | Accounts, appointment messages |
+| Contact Info | Name, Email Address, Phone Number, Physical Address | Accounts, appointment messages, patient registration |
 | Health & Fitness | Health | Clinical records the clinic writes |
 | Financial Info | — (none: card and UPI details stay with Razorpay) | |
-| Purchases | Purchase History | Bills and plan payments |
-| User Content | Other User Content, Customer Support | Portal messages, support requests |
-| Identifiers | User ID | Sign-in |
+| Purchases | Purchase History | Bills, plan and video consultation payments |
+| User Content | Other User Content, Customer Support | Portal messages, support requests, AI output reports |
+| Identifiers | User ID, Device ID | Sign-in, notification token |
 
 Not collected: location, contacts, browsing, search, diagnostics, usage data,
-advertising data, sensitive info beyond health.
+advertising data. Live video and audio in a consultation and a lab report
+sent for an AI draft are processed in real time and not kept, so Apple does
+not count them as collected. This matches `ios/Runner/PrivacyInfo.xcprivacy`.
 
 ## Age rating questionnaire
 

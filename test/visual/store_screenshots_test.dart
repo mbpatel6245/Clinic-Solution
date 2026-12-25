@@ -44,8 +44,9 @@ const storeDevices = <String, (double, double, double)>{
   'iphone-6.9': (440, 956, 3), // 1320 x 2868
   'ipad-13': (1032, 1376, 2), // 2064 x 2752
   'android-phone': (432, 768, 2.5), // 1080 x 1920
-  'android-tablet-7': (600, 960, 2), // 1200 x 1920
-  'android-tablet-10': (800, 1280, 2), // 1600 x 2560
+  // Play wants 9:16 or 16:9 tablet shots.
+  'android-tablet-7': (612, 1088, 2), // 1224 x 2176, portrait
+  'android-tablet-10': (1280, 720, 2), // 2560 x 1440, landscape
 };
 
 class _Unused implements ClinicStore {
@@ -244,7 +245,9 @@ List<ClinicInvoice> _invoices() => [
     patientName: 'Rajesh Kumar',
     issuedAt: DateTime(2026, 9, 14),
     amountPaid: 800,
-    lines: const [InvoiceLine(type: 'doctor', description: 'Visit', amount: 800)],
+    lines: const [
+      InvoiceLine(type: 'doctor', description: 'Visit', amount: 800),
+    ],
   ),
 ];
 

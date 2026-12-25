@@ -1,7 +1,12 @@
-/// Native applications retain login startup. Web startup honors the URL selected
+/// Native applications start on login, or on the guide the first time a phone
+/// opens the app. Web startup honors the URL selected
 /// before Flutter was loaded by the public marketing page.
-String initialClinicLocation({required bool web, required Uri uri}) {
-  if (!web) return '/login';
+String initialClinicLocation({
+  required bool web,
+  required Uri uri,
+  bool showTour = false,
+}) {
+  if (!web) return showTour ? '/tour' : '/login';
   // Firebase email links (custom action URL) arrive as ?mode=...&oobCode=...
   final code = uri.queryParameters['oobCode'];
   if (uri.queryParameters.containsKey('mode') && code != null) {

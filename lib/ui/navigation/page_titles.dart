@@ -72,6 +72,7 @@ const Map<String, PageMeta> publicPageMeta = {
 const _appTitles = <String, String>{
   '/login': 'Sign in | Uvilo',
   '/staff': 'Staff sign in | Uvilo',
+  '/tour': 'How Uvilo works | Uvilo',
   '/register': 'Create your clinic | Uvilo',
   '/forgot': 'Reset your password | Uvilo',
   '/home': 'Uvilo',

@@ -37,7 +37,7 @@ Most features use a `StatefulWidget` with a repository, not a view model:
 - `lib/ui/navigation/navigation.dart` defines one `GoRouter`. Signed-out users on private routes go to `/login`; signed-in users on `/login` or `/staff` go to `/home`.
 - A signed-out-accessible route must be added to `isPublicRoute`. A private top-level route must be added to `_knownTopLevel`, or the login redirect is skipped.
 - Every page is wrapped by `_page`, which sets the web title through `PageMetaScope`.
-- Web opens the requested address; native apps start at `/login` (`initial_location.dart`).
+- Web opens the requested address; native apps start at `/login`, or at the guide `/tour` the first time a phone or tablet opens the app signed out (`initial_location.dart`, `lib/features/tutorial/`).
 
 ## Inside /home
 

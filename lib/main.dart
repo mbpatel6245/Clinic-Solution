@@ -24,6 +24,7 @@ import 'core/store/store.dart' show ClinicStore;
 import 'core/design/app_theme.dart';
 import 'core/design/clinic_brand.dart';
 import 'core/utils/locale_provider.dart';
+import 'features/tutorial/app_tour.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'firebase_options.dart';
@@ -119,6 +120,7 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     if (kIsWeb) RenewableFirestore.install();
     ClinicAuth.instance = FirebaseClinicAuth();
     await _openStore();
+    await AppTour.load(signedIn: ClinicAuth.instance.currentUser != null);
     if (_listening) return;
     _listening = true;
     ClinicAuth.instance.authStateChanges().listen((user) {

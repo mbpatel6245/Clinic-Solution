@@ -3,6 +3,8 @@ import '../../features/account/presentation/account_security_screen.dart';
 import '../../features/access_requests/presentation/access_request_pages.dart';
 import '../../core/auth/app_role.dart';
 import '../../features/account/presentation/privacy_screen.dart';
+import '../../features/tutorial/app_tour.dart';
+import '../../features/tutorial/tour_screen.dart';
 import '../../services/session_controller.dart';
 import 'package:provider/provider.dart';
 import '../../features/account/presentation/email_action_screen.dart';
@@ -40,11 +42,16 @@ final _knownTopLevel = <String>{
   Constants.navHome,
   Constants.navAppointment,
   'account-security',
+  'tour',
 };
 
 final GoRouter router = GoRouter(
   navigatorKey: navigatorKey,
-  initialLocation: initialClinicLocation(web: kIsWeb, uri: launchUri),
+  initialLocation: initialClinicLocation(
+    web: kIsWeb,
+    uri: launchUri,
+    showTour: AppTour.due,
+  ),
   overridePlatformDefaultLocation: kIsWeb,
   errorPageBuilder: (context, state) => _page(state, const NotFoundScreen()),
   redirect: (context, state) {
@@ -52,6 +59,7 @@ final GoRouter router = GoRouter(
     final isAuthenticationRoute = <String>{
       '/${Constants.navLogin}',
       '/staff',
+      '/tour',
       '/${Constants.navRegister}',
       '/${Constants.navForgot}',
       '/${Constants.navAppointment}',
@@ -81,7 +89,11 @@ final GoRouter router = GoRouter(
     }
 
     if (isLoggedIn &&
-        ['/${Constants.navLogin}', '/staff'].contains(state.matchedLocation)) {
+        [
+          '/${Constants.navLogin}',
+          '/staff',
+          '/tour',
+        ].contains(state.matchedLocation)) {
       return '/${Constants.navHome}';
     }
 
@@ -96,6 +108,10 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/${Constants.navLogin}',
       pageBuilder: (context, state) => _page(state, LoginScreen()),
+    ),
+    GoRoute(
+      path: '/tour',
+      pageBuilder: (context, state) => _page(state, const TourScreen()),
     ),
     GoRoute(
       path: '/${Constants.navRegister}',

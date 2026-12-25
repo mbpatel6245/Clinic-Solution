@@ -6,7 +6,7 @@ Copy these into Play Console. Character limits are Google's.
 
 | Field | Value |
 | --- | --- |
-| App name (30) | Uvilo: Clinic Management |
+| App name (30) | Uvilo: Smart Clinic Manager |
 | Default language | English (India) – en-IN |
 | App or game | App |
 | Free or paid | Free |
@@ -46,8 +46,10 @@ instructions with the demo accounts from [app-store.md](app-store.md)
 
 **Content rating (IARC):** Category "All other app types". Answer No to
 violence, sexuality, language, controlled substances, gambling. Users
-interact: Yes (patients message their clinic; not public). Shares location:
-No. Digital purchases: No.
+interact: Yes (patients message their clinic and join video consultations
+with their doctor; nothing is public). Shares location: No. Digital
+purchases: No (clinic bills and paid video consultations are real-world
+services; plans and AI credits are not sold in the app).
 
 **Target audience:** 18 and over only. Not designed for children.
 
@@ -63,28 +65,48 @@ No. Digital purchases: No.
 - Users can request deletion: Yes, with the link
   `https://uvilo.in/delete-account`.
 
-| Play data type | Collected | Optional | Purpose |
-| --- | --- | --- | --- |
-| Personal info: Name | Yes | Required | App functionality, Account management |
-| Personal info: Email address | Yes | Required | App functionality, Account management |
-| Personal info: Phone number | Yes | Optional | App functionality, Account management |
-| Personal info: User IDs | Yes | Required | App functionality, Account management |
-| Health and fitness: Health info | Yes | Required | App functionality |
-| Financial info: Purchase history | Yes | Optional | App functionality |
-| Messages: Other in-app messages | Yes | Optional | App functionality |
+| Play data type | Collected | Optional | Ephemeral | Purpose |
+| --- | --- | --- | --- | --- |
+| Personal info: Name | Yes | Required | No | App functionality, Account management |
+| Personal info: Email address | Yes | Required | No | App functionality, Account management |
+| Personal info: Phone number | Yes | Optional | No | App functionality, Account management |
+| Personal info: Address | Yes | Optional | No | App functionality |
+| Personal info: User IDs | Yes | Required | No | App functionality, Account management |
+| Personal info: Other info (age, gender, date of birth) | Yes | Optional | No | App functionality |
+| Health and fitness: Health info | Yes | Required | No | App functionality |
+| Financial info: Purchase history | Yes | Optional | No | App functionality |
+| Messages: Other in-app messages | Yes | Optional | No | App functionality |
+| Photos and videos: Photos | Yes | Optional | Yes | App functionality (a lab report photo sent for an AI draft, not kept) |
+| Photos and videos: Videos | Yes | Optional | Yes | App functionality (live video consultation, not recorded) |
+| Audio: Voice or sound recordings | Yes | Optional | Yes | App functionality (live video consultation, not recorded) |
+| Files and docs | Yes | Optional | Yes | App functionality (a lab report PDF sent for an AI draft, not kept) |
+| Device or other IDs | Yes | Optional | No | App functionality (notification token) |
 
-Nothing is "processed ephemerally" only. No location, contacts, photos,
-files, app activity, web browsing, device IDs, crash logs or diagnostics.
+Not collected: location, contacts, calendar, app activity, web browsing,
+crash logs, diagnostics, advertising ID. The app has no ads or analytics
+SDK. The release build's permissions are listed in
+[android-permissions.txt](android-permissions.txt) and checked in CI.
 
 **Account deletion:** In-app path: My profile > Sign-in and security >
 Delete my account. Web link: `https://uvilo.in/delete-account`.
 Deploy the web app before entering the link.
 
-**Health apps declaration:** Pick only the categories that describe clinic
-software: healthcare services and management (appointments, clinic
-operations) and medical records. Leave fitness, disease management,
-mental health and clinical decision support unticked while AI is off. The
-app is not a medical device and does not diagnose or treat.
+**Health apps declaration:** Healthcare services and management
+(appointments, clinic operations, records) and Medication and treatment
+management (prescriptions). Add **Clinical decision support** too: the AI
+decision-support page ships in the app, even though each clinic turns AI on
+itself and a doctor reviews every draft. The app is not a medical device and
+does not diagnose or treat.
+
+**Generative AI:** Yes, optional AI drafts (lab report reading, decision
+support prompts) through Google Vertex AI. In-app reporting: **Report AI
+output** beside every draft. Store listing assets were not made with AI:
+the screenshots are real app screens and the icon and feature graphic are
+drawn by `tool/store/generate_store_icons.py`.
+
+**Foreground service and permissions declarations:** if Play Console asks
+about a foreground service or camera/microphone, the reason is live video
+consultations between a patient and their doctor.
 
 **Financial features:** None of the listed financial products.
 
@@ -106,7 +128,9 @@ app is not a medical device and does not diagnose or treat.
 
 ## Payments note for review
 
-Clinic subscriptions are sold on the website only; Android builds show the
-current plan but offer no purchase (Play Payments policy). Patients can pay
-clinic bills for in-person care via Razorpay, which Play allows for physical
-services.
+Clinic subscriptions and AI credit packs are sold on the website only;
+Android builds show the current plan and credits but offer no purchase (Play
+Payments policy). Patients can pay their clinic's bills for in-person care
+and the fee for a live video consultation with their doctor through
+Razorpay; both are real-world services that Play allows outside Play
+Billing.
