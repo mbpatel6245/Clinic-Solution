@@ -195,9 +195,8 @@ const termsSections = <LegalSection>[
         'accounts. Paid plans (Solo, Clinic and Network) are billed monthly '
         'or yearly in advance through Razorpay. Prices are shown before GST, '
         'which is added at the applicable rate. If a payment fails, we retry '
-        'and remind you; after 15 days the workspace may move to read-only '
-        'until payment is made. We give at least 30 days\' notice of any '
-        'price change.',
+        'and remind you. We give at least 30 days\' notice of any price '
+        'change.',
   ),
   (
     'Acceptable use',
@@ -252,6 +251,12 @@ const refundSections = <LegalSection>[
         'After that, yearly plans are not refunded for the unused period. If '
         'you were charged twice or charged after cancelling, we refund the '
         'extra amount in full.',
+  ),
+  (
+    'AI credit top-ups',
+    'AI credit top-ups are not refunded once bought, used or not. They do '
+        'not expire, so your clinic can use them at any time. If you were '
+        'charged twice for one top-up, we refund the extra amount in full.',
   ),
   (
     'How refunds are paid',
