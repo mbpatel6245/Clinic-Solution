@@ -116,7 +116,9 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                 context.tr('settings', 'intro'),
               ),
               const SizedBox(height: AppSpacing.lg),
-              if (selectedClinic == null) ...[
+              if (!snapshot.hasData && !snapshot.hasError)
+                const Center(child: AppSpinner())
+              else if (selectedClinic == null) ...[
                 const SizedBox(height: AppSpacing.lg),
                 AppSection(
                   child: Text(context.tr('admin', 'selectAClinicToEdit')),
@@ -234,52 +236,7 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                     },
                   ),
                 if (tab == _SettingsTab.features)
-                  AppSection(
-                    title: isOwner
-                        ? context.tr('admin', 'modules')
-                        : context.tr('admin', 'purchasedModules'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!isOwner) ...[
-                          Text(context.tr('admin', 'moduleAskUvilo')),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        ModuleSwitchList(
-                          key: ValueKey('modules-${selectedClinic.id}'),
-                          enabled: {
-                            ...selectedClinic.enabledModules,
-                            ..._coreModules,
-                          }.intersection(session.platformEnabledModules),
-                          locked: (module) =>
-                              !isOwner ||
-                              _coreModules.contains(module) ||
-                              !session.platformEnabledModules.contains(module),
-                          subtitle: (module, _) => context.tr(
-                            'admin',
-                            !session.platformEnabledModules.contains(module)
-                                ? 'disabledPlatformWide'
-                                : _coreModules.contains(module)
-                                ? 'coreClinicalModule'
-                                : isOwner
-                                ? 'optionalEnableWhenThisClinic'
-                                : selectedClinic!.enabledModules.contains(
-                                    module,
-                                  )
-                                ? 'moduleOn'
-                                : 'moduleOff',
-                          ),
-                          onChanged: (module, on) {
-                            final modules = {...selectedClinic!.enabledModules};
-                            on ? modules.add(module) : modules.remove(module);
-                            return service.saveClinic(
-                              selectedClinic.copyWith(enabledModules: modules),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+                  ClinicFeaturesSection(clinic: selectedClinic),
                 if (tab == _SettingsTab.publicPage) ...[
                   ClinicPagePublisherSection(
                     key: ValueKey('public-${selectedClinic.id}'),
@@ -742,6 +699,97 @@ class _PlatformModulesCard extends StatelessWidget {
 }
 
 const _coreModules = {ClinicModule.patients, ClinicModule.clinical};
+
+/// The feature switches of one clinic. Only the platform owner can turn them;
+/// everyone else sees what is on.
+class ClinicFeaturesSection extends StatelessWidget {
+  const ClinicFeaturesSection({super.key, required this.clinic});
+
+  final ClinicProfile clinic;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionController>();
+    final isOwner = session.role == AppRole.platformOwner;
+    final platform = session.platformEnabledModules;
+    return AppSection(
+      title: isOwner
+          ? context.tr('settings', 'tab_features')
+          : context.tr('admin', 'purchasedModules'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isOwner) ...[
+            Text(context.tr('admin', 'moduleAskUvilo')),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          ModuleSwitchList(
+            key: ValueKey('modules-${clinic.id}'),
+            enabled: {
+              ...clinic.enabledModules,
+              ..._coreModules,
+            }.intersection(platform),
+            locked: (module) =>
+                !isOwner ||
+                _coreModules.contains(module) ||
+                !platform.contains(module),
+            subtitle: (module, _) => context.tr(
+              'admin',
+              !platform.contains(module)
+                  ? 'disabledPlatformWide'
+                  : _coreModules.contains(module)
+                  ? 'coreClinicalModule'
+                  : isOwner
+                  ? 'optionalEnableWhenThisClinic'
+                  : clinic.enabledModules.contains(module)
+                  ? 'moduleOn'
+                  : 'moduleOff',
+            ),
+            onChanged: (module, on) {
+              final modules = {...clinic.enabledModules};
+              on ? modules.add(module) : modules.remove(module);
+              return context.read<FirebaseFireStore>().saveClinic(
+                clinic.copyWith(enabledModules: modules),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [ClinicFeaturesSection] for a clinic known only by its id, as on the
+/// owner's clinic page.
+class ClinicFeaturesLoader extends StatefulWidget {
+  const ClinicFeaturesLoader({super.key, required this.clinicId});
+
+  final String clinicId;
+
+  @override
+  State<ClinicFeaturesLoader> createState() => _ClinicFeaturesLoaderState();
+}
+
+class _ClinicFeaturesLoaderState extends State<ClinicFeaturesLoader> {
+  late final _clinics = context.read<FirebaseFireStore>().streamClinics([
+    widget.clinicId,
+  ]);
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<ClinicProfile>>(
+    stream: _clinics,
+    builder: (context, snapshot) {
+      final clinic = snapshot.data?.firstOrNull;
+      if (clinic != null) return ClinicFeaturesSection(clinic: clinic);
+      return AppSection(
+        title: context.tr('settings', 'tab_features'),
+        child: snapshot.hasData || snapshot.hasError
+            ? Text(context.tr('admin', 'featuresNotLoaded'))
+            : const Center(child: AppSpinner()),
+      );
+    },
+  );
+}
 
 /// One switch per module. A tapped switch moves at once and the list waits for
 /// the save, because each save sends the whole set and a second one started

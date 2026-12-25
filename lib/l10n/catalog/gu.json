@@ -360,6 +360,7 @@
   "admin.scheduleReminder": "રિમાઇન્ડર ગોઠવો",
   "admin.searchClinics": "ક્લિનિક શોધો",
   "admin.searchRecords": "રેકોર્ડ શોધો",
+  "admin.featuresNotLoaded": "ફીચરની સ્વિચ લોડ થઈ શકી નહીં. તમારું ઇન્ટરનેટ કનેક્શન તપાસો અને આ પેજ ફરી ખોલો.",
   "admin.selectAClinicToEdit": "પ્રોફાઇલ અને મોડ્યુલ સંપાદિત કરવા ક્લિનિક પસંદ કરો.",
   "admin.selectedClinic": "પસંદ કરેલું ક્લિનિક",
   "admin.sendAfterNumberOfDays": "કેટલા દિવસ પછી મોકલવું",

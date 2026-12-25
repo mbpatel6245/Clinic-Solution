@@ -134,4 +134,35 @@ void main() {
     await tester.pumpWidget(pages(AppFeature.dashboard));
     expect(find.text('Unsaved draft'), findsOneWidget);
   });
+  testWidgets('a page keeps its state when a feature joins the menu', (
+    tester,
+  ) async {
+    Widget pages(List<AppFeature> features) => app(
+      LazyWorkspacePages(
+        features: features,
+        selected: AppFeature.clinicSetup,
+        pages: [
+          for (final f in features)
+            f == AppFeature.clinicSetup ? const TextField() : Text(f.name),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      pages(const [AppFeature.dashboard, AppFeature.clinicSetup]),
+    );
+    await tester.enterText(find.byType(TextField), 'Unsaved draft');
+    await tester.pumpWidget(
+      pages(const [
+        AppFeature.dashboard,
+        AppFeature.inventory,
+        AppFeature.clinicSetup,
+      ]),
+    );
+    expect(find.text('Unsaved draft'), findsOneWidget);
+    // Pages that are not on show stay out of sight and out of reach.
+    await tester.pumpWidget(
+      pages(const [AppFeature.inventory, AppFeature.clinicSetup]),
+    );
+    expect(find.text('Unsaved draft'), findsOneWidget);
+  });
 }

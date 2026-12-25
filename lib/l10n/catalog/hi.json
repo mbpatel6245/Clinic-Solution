@@ -360,6 +360,7 @@
   "admin.scheduleReminder": "रिमाइंडर तय करें",
   "admin.searchClinics": "क्लिनिक खोजें",
   "admin.searchRecords": "रिकॉर्ड खोजें",
+  "admin.featuresNotLoaded": "फ़ीचर के स्विच लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचें और यह पेज फिर से खोलें।",
   "admin.selectAClinicToEdit": "प्रोफ़ाइल और मॉड्यूल संपादित करने के लिए क्लिनिक चुनें।",
   "admin.selectedClinic": "चुना गया क्लिनिक",
   "admin.sendAfterNumberOfDays": "कितने दिन बाद भेजें",

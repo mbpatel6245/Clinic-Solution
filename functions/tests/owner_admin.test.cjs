@@ -136,11 +136,21 @@ test('switching plan limits off lifts every record block',async()=>{
   assert.equal((await get('clinics/c1')).record_quota_blocked_month,undefined);
 });
 
+test('given AI credits are logged with the clinic name',async()=>{
+  await call('grantAiCredits',{clinicId:'c1',credits:5});
+  const entry=(await call('activity')).items.find(i=>i.action==='ai_credits_granted');
+  assert.equal(entry.target_name,'Maruti Clinic');
+});
+
 test('accounts can be found, suspended and restored to what they were',async()=>{
   const all=await call('accounts');
   assert.deepEqual(all.accounts.map(a=>a.uid),['new','admin','owner']);
   assert.deepEqual((await call('accounts',{query:'ASHA'})).accounts.map(a=>a.uid),['admin']);
   assert.deepEqual((await call('accounts',{role:'patient'})).accounts.map(a=>a.uid),['pat']);
+  // Someone who registered a clinic and now works in it as its doctor.
+  await db.doc('users/admin').update({clinic_role_lists:{c1:['doctor']}});
+  const roles=Object.fromEntries((await call('accounts')).accounts.map(a=>[a.uid,a.roles]));
+  assert.deepEqual(roles,{new:['doctor'],admin:['doctor'],owner:['platform_owner']});
   await call('setAccountSuspended',{uid:'new',suspended:true,reason:'Spam'});
   assert.equal((await get('users/new')).status,'suspended');
   assert.deepEqual(authLog,[['disabled','new',true],['revoke','new']]);

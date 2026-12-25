@@ -18,6 +18,7 @@ class OwnerClinicsPage extends StatefulWidget {
     required this.onEnter,
     required this.onCreate,
     required this.onApprove,
+    this.features,
     this.billing,
   });
   final OwnerConsole console;
@@ -35,6 +36,9 @@ class OwnerClinicsPage extends StatefulWidget {
     Map<String, String> clinics,
   )
   onApprove;
+
+  /// The feature switches shown on one clinic's page.
+  final Widget Function(String clinicId)? features;
 
   /// Test seam for the stored plans.
   final Stream<Map<String, dynamic>>? billing;
@@ -325,6 +329,7 @@ class _OwnerClinicsPageState extends State<OwnerClinicsPage> {
             console: widget.console,
             clinicId: widget.console.clinicId,
             onEnter: widget.onEnter,
+            features: widget.features,
             billing: widget.billing,
           ),
   );
@@ -512,11 +517,13 @@ class _ClinicDetail extends StatefulWidget {
     required this.console,
     required this.clinicId,
     required this.onEnter,
+    this.features,
     this.billing,
   });
   final OwnerConsole console;
   final String clinicId;
   final ValueChanged<String> onEnter;
+  final Widget Function(String clinicId)? features;
   final Stream<Map<String, dynamic>>? billing;
   @override
   State<_ClinicDetail> createState() => _ClinicDetailState();
@@ -678,6 +685,7 @@ class _ClinicDetailState extends State<_ClinicDetail> {
           compactMinimumItemWidth: 280,
           children: [
             _plan(d),
+            ?widget.features?.call(widget.clinicId),
             AppSection(
               title: t('privateNote'),
               child: Column(

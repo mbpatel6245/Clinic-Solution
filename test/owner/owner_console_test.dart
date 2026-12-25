@@ -385,6 +385,11 @@ void main() {
       tester,
       OwnerAccountsPage(console: server.console, onApprove: () {}),
     );
+    // The roles held in the clinic, not the one chosen at sign-up.
+    expect(
+      find.text('Doctor, Receptionist · asha@example.com'),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('account-menu-o')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('account-menu-u1')));
     await tester.pumpAndSettle();

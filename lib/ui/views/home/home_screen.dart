@@ -314,6 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
           page: OwnerClinicsPage(
             console: _console,
             onEnter: session.selectClinic,
+            features: (id) => ClinicFeaturesLoader(clinicId: id),
             onCreate: () => createClinicFlow(context),
             onApprove: (request, clinics) => approveClinicRequest(
               context,
