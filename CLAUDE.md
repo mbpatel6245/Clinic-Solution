@@ -39,6 +39,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 | Access rules, indexes | `firestore.rules`, `firestore.indexes.json` |
 | How people use the app, by role | `docs/app-flows/README.md` |
 | How the parts work together | `docs/ai-context/` (start with `architecture.md`, open only the file you need) |
+| Website hosting, redirects, headers | `firebase.hosting.json`, `web/.htaccess`, `docs/release/firebase-hosting.md` |
 | Deploy and setup steps | `docs/release/deploy-checklist.md` (grep `^## `, read one section) |
 
 ## Architecture rules
@@ -57,7 +58,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 - **Styling:** use `AppColors`, `AppSpacing`, `AppRadius`, `AppFontSize` and the theme, with no raw colours, radii or font sizes in screens. Style a control once in `AppTheme`, not per screen.
 - **Accessibility (WCAG 2.2 AA):** titles in `AppHeading`, unlabelled inputs in `LabelledField`, date/time/patient pickers as `AppPickerField`, loading as `AppSpinner` or `AppLoadingBar`, icon buttons with a `tooltip`. Use `labelText`, not only `hintText`. Call `expectAccessible` (`test/support/accessibility.dart`) in new screen tests.
 - **Text:** no hardcoded user-facing strings. Use `context.tr('namespace', 'key')`. Add the key to `lib/l10n/catalog/en.json` (missing translations fall back to English), then run `dart run tool/gen_label_catalog.dart`. Files already using `AppLocalizations` take keys from `lib/l10n/intl_*.arb`, then `flutter gen-l10n`.
-- **New public page:** also update `tool/seo/build_pages.cjs`, `page_titles.dart` and `web/.htaccess`.
+- **New public page:** also update `tool/seo/build_pages.cjs`, `page_titles.dart`, `web/.htaccess` and `firebase.hosting.json`.
 - Run `dart format` only on files you changed.
 
 ## Working rules

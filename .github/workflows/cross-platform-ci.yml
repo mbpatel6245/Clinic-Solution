@@ -80,6 +80,8 @@ jobs:
       - run: flutter build web --release --no-wasm-dry-run
       - run: node tool/ci/version_icon_fonts.cjs build/web
       - run: node tool/seo/build_pages.cjs build/web https://uvilo.in
+      - name: Pages, redirects and browser protections on Firebase Hosting
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only hosting --project demo-uvilo --config firebase.hosting.json "node tool/ci/check_site.cjs"
 
   # macOS and iOS are built by apple-build.yml.
   desktop-and-android:

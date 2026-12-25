@@ -3,6 +3,10 @@
 `https://uvilo.in` is Uvilo's only public address: website, web app, public
 clinic pages, QR posters, email links and email sender.
 
+The website is being moved to Firebase Hosting: see
+[firebase-hosting.md](firebase-hosting.md). Until the DNS is switched, the
+set-up below applies.
+
 ## How it is set up (December 2026)
 
 - **DNS (Hostinger):** `uvilo.in` and `uvilo.fit` have an `A` record for `@`

@@ -211,6 +211,9 @@ Follow `docs/release/domain-uvilo.md`: DNS at Hostinger, the domain in
 HostGator cPanel, Firebase authorized domains, `CLINIC_APP_URL`, Razorpay
 website details, and the uvilo.fit redirect.
 
+Moving the website from HostGator to Firebase Hosting:
+`docs/release/firebase-hosting.md`.
+
 ## 11. Referral letters, waiting-room token screen and clinic data export
 
 1. Deploy the rules and the new function together:
