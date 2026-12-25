@@ -1,4 +1,4 @@
-> Current release: authentication emails use Firebase; clinic notifications use MSG91 with delivery disabled until setup. See [MESSAGING_CONFIGURATION.md](MESSAGING_CONFIGURATION.md) for current activation instructions. Older multi-provider and custom password-reset instructions below are historical.
+> Background and provider reference. The current state is in [MESSAGING_CONFIGURATION.md](MESSAGING_CONFIGURATION.md): MSG91 is the only provider in use, automatic fallback is off, and Uvilo sends the password reset and verification emails itself.
 
 # MSG91 and Twilio notification setup
 
@@ -337,19 +337,14 @@ The email action URL is a Firebase-generated password setup/reset link;
 passwords are never included in the message. Optional invitation SMS uses
 `CLINIC_APP_URL`, which defaults to `https://uvilo.in`.
 
-The invited account remains blocked from clinic data until the Platform Owner
-approves it. Members establish their password through the emailed link, then
-sign in after approval. Existing accounts keep their password when an invitation
-is resent. The existing mandatory-password-change policy remains supported.
-Verify provider template mappings before inviting production users.
+The invited person sets a password from the email, signs in and accepts. They
+get into that clinic at once, with the invited role only, if the plan has a free
+place. The platform owner's approval is not needed. Existing accounts keep their
+password when an invitation is resent.
 
-The **Team & roles → Pending approvals** menu shows the current email state and
-provides **Approve member**, **Resend invitation email**, and **Reject &
-remove** actions. Resend also processes invitations created before the latest
-notification functions were deployed. Both `provisionInvitedMember` and
-`resendInvitedMemberEmail` must be deployed for automatic and manual delivery.
-Deploy `approveInvitedMember` as well so approval can create the account without
-requiring the invited person to register first.
+`provisionInvitedMember`, `resendInvitedMemberEmail`, `invitationCommand` and
+`approveInvitedMember` must be deployed. See section 22 of
+`docs/release/deploy-checklist.md`.
 
 - Use separate MSG91 and Twilio accounts/keys or subaccounts for development and
   production, and rotate keys at least annually or after staff changes.

@@ -1,39 +1,36 @@
 # Current messaging configuration
 
-Authentication uses Firebase Authentication directly: login, password reset, and
-registration email verification. Configure authentication email templates in the
-Firebase console. The Product Owner editor applies to clinic notifications only.
-The legacy password_reset catalog entry is retained for compatibility but hidden
-from the editor and its old callable endpoint is no longer exported.
+This document is the current state. Where `NOTIFICATION_SETUP.md` or
+`NOTIFICATION_TEMPLATES.md` differ, this one wins.
 
-Clinic notifications use MSG91 only, with automatic paid-provider fallback off.
-They are disabled by default. Attempts report a configuration failure instead of
-claiming successful delivery. No Twilio or SendGrid secrets are required.
+| Message | Sent by | State |
+| --- | --- | --- |
+| Password reset, email verification | Uvilo functions (`requestPasswordReset`, `requestEmailVerification`) through MSG91 | On when notifications are on; otherwise the app falls back to Firebase's own email |
+| Account, team, appointment and invoice email | Notification queue through MSG91 | On when notifications are on |
+| Appointment reminders by WhatsApp | MSG91, template `appointment_reminder` | Needs the approved template and MSG91 WhatsApp balance |
+| App notifications | Firebase Cloud Messaging | Android ready; web needs `FCM_VAPID_KEY`; iPhone needs the APNs key |
+| SMS | MSG91 | Off until DLT approval |
 
-To activate:
-1. Verify the email sender/domain in MSG91 and configure email templates.
-2. Configure the approved India SMS sender and template IDs in MSG91.
-3. Set MSG91_AUTH_KEY and NOTIFICATION_WEBHOOK_SECRET in Firebase Secret Manager.
-   The webhook secret must be a newly generated random value, also configured
-   in the MSG91 delivery callback. Do not put secret values in this repository.
-4. Set CLINIC_NOTIFICATIONS_ENABLED=true in functions/.env.clinical-solution-5dc1d
-   and configure the non-secret sender/template settings shown in .env.example
-   or the Product Owner notification settings. Deploy functions again.
-5. Send an explicit test to a designated recipient before enabling clinic sends.
-   Notifications that failed before setup must be explicitly retried; they are
-   not automatically replayed when messaging is activated.
+- The master switch is `CLINIC_NOTIFICATIONS_ENABLED=true` in
+  `functions/.env.clinical-solution-5dc1d`.
+- `MSG91_AUTH_KEY` and `NOTIFICATION_WEBHOOK_SECRET` must exist in Secret
+  Manager. Keep IP security **off** on that MSG91 key: Cloud Functions have no
+  fixed address, and MSG91 refuses them with error 418.
+- Emails come from `no-reply@uvilo.in` with the MSG91 template
+  `uvilo_notification`. They show only Uvilo and `support@uvilo.in`.
+- MSG91 is the only provider in use. Automatic fallback to Twilio is off.
+- The platform owner can switch each channel off for every clinic, and set
+  monthly limits per clinic, under **All clinics**.
+- A failed message is not sent again by itself after setup is fixed.
 
-Provider selection (India, checked 2026-10-12): MSG91 publishes INR 0.25 per SMS
-at 5,000 messages and a free plan including 5,000 emails; larger SMS tiers have
-lower rates. Twilio lists USD 0.0832 per outbound India SMS segment. Charges,
-taxes, Unicode segmentation, registration costs and actual volume affect totals.
-https://msg91.com/in/pricing/sms
-https://msg91.com/in/pricing/email
-https://www.twilio.com/en-us/sms/pricing/in
+Set-up steps: section 2 of `docs/release/deploy-checklist.md` for email,
+`docs/notifications/whatsapp-and-push.md` for WhatsApp and app notifications.
+If an email does not arrive, see section 21 of the checklist.
 
-WhatsApp reminders and free app notifications (Firebase Cloud Messaging):
-see docs/notifications/whatsapp-and-push.md. The platform owner can switch
-each channel off for every clinic in Global notifications.
+## Why MSG91
 
-This document supersedes older instructions requiring all providers or using
-custom provider delivery for password reset.
+Checked 12 October 2026: MSG91 published INR 0.25 per SMS at 5,000 messages and
+a free plan with 5,000 emails; Twilio listed USD 0.0832 per outbound India SMS
+segment. Check again before buying:
+<https://msg91.com/in/pricing/sms>, <https://msg91.com/in/pricing/email>,
+<https://www.twilio.com/en-us/sms/pricing/in>.

@@ -141,7 +141,7 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .chart-summary { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 15px; font-weight: 600; }
 .chart-summary strong { color: var(--teal); font-size: 22px; font-weight: 600; }
 .bars { display: flex; align-items: flex-end; gap: 24px; height: 150px; }
-.bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; }
+.bars > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; }
 .bars span { display: block; width: 40px; height: var(--h); max-width: 100%; border-radius: 4px; background: var(--teal); }
 .chart-values { color: var(--muted); font-size: 11px; line-height: 1.6; }
 .audiences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; padding-top: 56px; }

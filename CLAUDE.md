@@ -2,7 +2,7 @@
 
 Multi-clinic management app. Flutter 3.47.0 client for web, Android, iOS, macOS, Windows and Linux; Firebase backend (Auth, Firestore, Cloud Functions on Node 22 and TypeScript, region `asia-south1`). Main packages: provider, go_router, drift.
 
-This file is the map. Trust it instead of re-exploring the repo, and correct it in the same PR when your change makes a line wrong. If code and a doc disagree, the code wins (`README.md` is out of date on Linux support and languages).
+This file is the map. Trust it instead of re-exploring the repo, and correct it in the same PR when your change makes a line wrong. If code and a doc disagree, the code wins.
 
 ## Find code cheaply
 
@@ -37,6 +37,7 @@ This file is the map. Trust it instead of re-exploring the repo, and correct it 
 | Theme tokens, shared widgets | `lib/core/design/app_theme.dart`, `lib/ui/widgets/app_design.dart`, `lib/ui/widgets/review_flow.dart` |
 | Cloud Functions | `functions/src/<topic>.ts`, exported from `functions/src/index.ts` |
 | Access rules, indexes | `firestore.rules`, `firestore.indexes.json` |
+| How people use the app, by role | `docs/app-flows/README.md` |
 | How the parts work together | `docs/ai-context/` (start with `architecture.md`, open only the file you need) |
 | Deploy and setup steps | `docs/release/deploy-checklist.md` (grep `^## `, read one section) |
 

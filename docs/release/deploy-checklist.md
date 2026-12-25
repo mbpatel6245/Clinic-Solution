@@ -1,8 +1,10 @@
-# Deploy checklist for the security/step1-hardening branch
+# Deploy checklist
 
 Run these from a machine signed in to the `clinical-solution-5dc1d` Firebase
-project, after the pull request is merged. Nothing here was deployed from the
-development environment.
+project, after the pull request is merged. The sections are in the order the
+features were built. One `firebase deploy --only firestore:rules,firestore:indexes`
+and one `firebase deploy --only functions` from an up-to-date `main` cover the
+deploy step of every section.
 
 ## 1. Security rules, indexes and functions
 
@@ -129,8 +131,8 @@ AI only prepares drafts that a clinician checks and signs. Full steps are in
 ## 6. Store listing, privacy and account deletion
 
 1. **Legal pages.** The app has public pages for the privacy policy
-   (`/#/privacy`), terms of service (`/#/terms`) and cancellation and refunds
-   (`/#/refunds`) on `https://uvilo.in`, written for Uvilo by
+   (`/privacy`), terms of service (`/terms`) and cancellation and refunds
+   (`/refunds`) on `https://uvilo.in`, written for Uvilo by
    ORBYTEZA TECH LLP. Have your legal adviser review the text in
    `lib/features/account/presentation/privacy_screen.dart`. The grievance
    contact is `inquiry@orbyteza.com`; build with
@@ -350,7 +352,8 @@ changes until the owner changes it: every service starts on, with no limit.
 Every clinic gets AI credits each month from its plan, and each AI task uses
 a few of them. Defaults: **Free 20, Solo 200, Clinic 600** credits a month.
 Translation and decision support cost 1, a visit summary and lab results from
-text cost 2, a scanned lab report costs 5. Top-up packs (100 for ₹149, 300 for
+text cost 2, a scanned lab report costs 5. (Translation and visit summaries have a price but no
+screen yet, so the website does not mention them.) Top-up packs (100 for ₹149, 300 for
 ₹399, 1,000 for ₹1,199) are bought through a Razorpay payment link and never
 expire. Credits are on as soon as this is deployed.
 

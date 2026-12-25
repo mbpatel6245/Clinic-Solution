@@ -13,17 +13,24 @@ login as their starting URL through web/manifest.json.
 - web/marketing.js: app handoff without starting Firebase on the public page.
 - web/flutter_bootstrap.js: existing Flutter startup, loaded only for app routes.
 
-The page uses a plain headline, direct account actions, three workflow steps and
-six concise feature cards. It makes no customer-count,
-clinical-outcome or compliance claims. The page makes no claim that SMS/email
-delivery is activated or free.
+The page follows the Uvilo Figma design: hero, care journey, six feature cards,
+clinic and patient sections, plans, app downloads, setup steps and questions.
+Rules for its text:
+
+- Describe only what a clinic can do in the app today. Mark sample data as
+  sample. No customer counts, clinical outcomes or compliance claims.
+- Plans, AI credits and prices must match `docs/release/billing-plans.json` and
+  **All clinics > Paid services > AI credits**.
+- Say that Uvilo checks new clinics before they open.
+- Device requirements must match the builds (`minSdk`, the iOS and macOS
+  deployment targets).
 
 Browser verification requires Playwright and Chromium (or an installed Chrome
 selected with CLINIC_BROWSER_CHANNEL=chrome). Run:
 
     node tool/marketing_page_test.cjs
 
-The test checks the public page at five widths, feature layout, FAQ interactions, login and
+The test checks the public page at five widths, feature layout, that the FAQ data for search engines matches the page, login and
 registration handoff, browser Back and direct application links. It stubs the
 Flutter bootstrap to test routing independently of authentication or network.
 Run it against build/web by supplying that directory as the first argument.
@@ -40,11 +47,6 @@ After building, check the real application entry with:
 
 This opens the existing Firebase-backed login screen, checks browser Back, and
 opens registration without creating accounts or sending authentication messages.
-
-The visual direction follows the simple structure of the user-provided reference
-https://mydoc.fit/ while retaining original orByteza branding and product copy.
-There is no doctor search, pricing/free-plan promise, AI capability, testimonial,
-or customer statistic that the current product does not supply.
 
 ## App downloads
 
