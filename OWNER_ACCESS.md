@@ -7,10 +7,12 @@ A trusted Firebase project administrator must locate the intended account in Aut
 
 Sign out and sign back in after restoring the profile. Product Owner opens the All clinics platform workspace: Overview, Clinics, Accounts, Plans & income, Paid services, Activity log and All data. Choose **Open workspace** on a clinic to work inside it, and the back button to return. Every opening is logged. See section 17 of `docs/release/deploy-checklist.md`.
 
-## Approve new clinic users
-Open **Team & roles**. Pending requests display **Access: awaiting owner approval**. Select the check icon (**Approve request**), choose an existing clinic or create the requested clinic, select the approved role, and confirm **Approve & activate**. This sets approved access and clinic membership. The cancel icon rejects/removes the registration; use it only when rejecting the request intentionally.
+## Approve new clinics
+A clinic that registers itself waits on top of **All clinics > Clinics**, under **Waiting for approval**. **Approve** creates the clinic, gives the person access and emails them. **Reject** removes the registration.
+
+Staff invited by a clinic admin need no approval: they get in when they accept the invitation. Patients who register get in straight away.
 
 ## Email verification
 Owner approval and email verification are different. Firebase Authentication owns `emailVerified`; it is completed by the recipient redeeming the valid email link. Do not treat a clinic notification failure or an owner approval as proof that an email is verified. Check the Auth user in Firebase Console when diagnosing verification issues.
 
-Clinic notification failures do not revoke an existing verified email or an approved account. MSG91 is disabled until provider setup is completed; see MESSAGING_CONFIGURATION.md and email-templates/README.md.
+Clinic notification failures do not revoke an existing verified email or an approved account. See MESSAGING_CONFIGURATION.md for how emails are sent and section 21 of the deploy checklist if one does not arrive.

@@ -79,7 +79,9 @@ doctors**. Clinics that never switch it on never send anything to Google.
 
 Plans: AI works for every clinic until `enforce_plans: true` is set in
 `platform_settings/billing`; after that only plans with
-`features.ai_drafts: true` (Solo and Clinic, not Free) can use it.
+`features.ai_drafts: true` can use it. `docs/release/billing-plans.json` sets it
+for every plan, Free included. Each task also uses the clinic's monthly AI
+credits (section 16 of the deploy checklist).
 
 ## Turning it off
 

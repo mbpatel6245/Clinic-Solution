@@ -17,7 +17,7 @@ const privacyContactEmail = String.fromEnvironment(
 );
 
 /// Date shown at the top of each legal page.
-const legalUpdated = '11 December 2026';
+const legalUpdated = '25 December 2026';
 
 typedef LegalSection = (String, String);
 
@@ -196,9 +196,10 @@ const termsSections = <LegalSection>[
   (
     'Availability and support',
     'We aim to keep Uvilo available at all times and plan maintenance '
-        'outside clinic hours where we can. The apps keep working offline '
-        'and sync when the connection returns. Support is by email at '
-        '$privacyContactEmail.',
+        'outside clinic hours where we can. On the web, Android, iOS, macOS '
+        'and Linux, much of the work continues without internet and syncs '
+        'when the connection returns. Windows needs a connection. Support is '
+        'by email at support@uvilo.in.',
   ),
   (
     'Ending the service',
@@ -228,8 +229,8 @@ const termsSections = <LegalSection>[
 const refundSections = <LegalSection>[
   (
     'Subscriptions',
-    'You can cancel a Solo or Clinic plan at any time from Clinic setup. The '
-        'plan stays active until the end of the period already paid for and '
+    'You can cancel a Solo or Clinic plan at any time in Clinic settings, under '
+        'Plan and payments. The plan stays active until the end of the period already paid for and '
         'is not renewed after that.',
   ),
   (

@@ -1,5 +1,9 @@
 # Enterprise clinic migration
 
+> History: this move from top-level collections to `clinics/{clinicId}/...` is
+> done in the code. Read it only if an old top-level collection still needs
+> copying. For the current structure see `docs/ai-context/architecture.md`.
+
 The application now isolates operational data below a clinic document:
 
 ```text
