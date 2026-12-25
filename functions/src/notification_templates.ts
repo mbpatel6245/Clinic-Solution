@@ -1,3 +1,4 @@
+import {LANGUAGES} from "./languages.js";
 import catalogData from "./template_catalog.json";
 import {ProviderError, type NotificationJob} from "./notification_provider.js";
 
@@ -27,7 +28,7 @@ export function defaultTemplate(event: string, channel: TemplateChannel): Messag
 }
 export function validateTemplate(template: MessageTemplate): void {
   const item = definition(template.event);
-  if (!["email", "sms"].includes(template.channel) || !["en", "hi", "gu"].includes(template.locale)) {
+  if (!["email", "sms"].includes(template.channel) || !LANGUAGES.includes(template.locale)) {
     throw new ProviderError("Invalid template channel or language", false);
   }
   if (typeof template.enabled !== "boolean" || typeof template.body !== "string" ||

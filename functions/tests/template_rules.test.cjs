@@ -18,10 +18,12 @@ async function commit(writes, auth = token('owner')) {
   return fetch(`${base}:commit`, {method: 'POST', headers: {'content-type': 'application/json', ...(auth ? {authorization: `Bearer ${auth}`} : {})}, body: JSON.stringify({writes})});
 }
 function templateWrite(event, channel, revision = 1, extras = {}) {
-  return {update: {name: document(`notification_templates/${event}_${channel}_en`), fields: fields({event, channel, locale: 'en', enabled: true, subject: channel === 'email' ? 'Subject' : '', body: 'Hello {{patient_name}} {{action_url}}', msg91_template_id: '', twilio_template_id: '', revision, updated_by: 'owner', ...extras})}, updateTransforms: [{fieldPath: 'updated_at', setToServerValue: 'REQUEST_TIME'}]};
+  return {update: {name: document(`notification_templates/${event}_${channel}_${extras.locale ?? 'en'}`), fields: fields({event, channel, locale: 'en', enabled: true, subject: channel === 'email' ? 'Subject' : '', body: 'Hello {{patient_name}} {{action_url}}', msg91_template_id: '', twilio_template_id: '', revision, updated_by: 'owner', ...extras})}, updateTransforms: [{fieldPath: 'updated_at', setToServerValue: 'REQUEST_TIME'}]};
 }
+// The languages the editor offers, read from the app itself.
+const languages = [...require('node:fs').readFileSync(require('node:path').join(__dirname, '../../lib/l10n/app_languages.dart'), 'utf8').matchAll(/code: '(\w+)'/g)].map((m) => m[1]);
 before(async () => {
-  const templateIds = ['account_created_email_en', 'account_created_sms_en', 'account_pending_sms_en', 'password_reset_email_en', 'account_approved_email_en'];
+  const templateIds = [...languages.map((l) => `appointment_booked_sms_${l}`), 'appointment_booked_sms_fr', 'account_created_email_en', 'account_created_sms_en', 'account_pending_sms_en', 'password_reset_email_en', 'account_approved_email_en'];
   const cleanup = await commit(templateIds.flatMap((id) => [
     {delete: document(`notification_templates/${id}/history/1`)},
     {delete: document(`notification_templates/${id}`)},
@@ -57,4 +59,11 @@ test('outbox and password-reset rate limits are server-only even for the owner',
     const response = await fetch(`${base}/${path}`, {headers: {authorization: `Bearer ${token('owner')}`}});
     assert.equal(response.status, 403);
   }
+});
+test('a template can be saved in every language the editor offers and no other', async () => {
+  assert.ok(languages.length >= 12);
+  for (const locale of languages) {
+    assert.equal((await commit([templateWrite('appointment_booked', 'sms', 1, {locale})])).status, 200, locale);
+  }
+  assert.equal((await commit([templateWrite('appointment_booked', 'sms', 1, {locale: 'fr'})])).status, 403);
 });

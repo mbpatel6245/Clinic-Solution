@@ -513,4 +513,13 @@ section 18 is not deployed yet, one run of each command covers both sections.
    download banner then shows on phones of that kind, and new posters name
    the store. Clinics must print the poster again to get the new text.
 
+## 24. Message templates in all 12 languages
+
+1. `firebase deploy --only firestore:rules,functions`. Until then the editor
+   still refuses to save a template in a language other than English, Hindi or
+   Gujarati, and messages in those languages go out in English.
+2. Check: as platform owner, open **Platform settings > SMS & email templates**,
+   choose Marathi, change a message and save it.
+3. SMS in a language needs its own DLT-approved template in MSG91.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

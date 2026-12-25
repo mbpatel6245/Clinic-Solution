@@ -37,6 +37,7 @@ import {randomBytes, timingSafeEqual} from "node:crypto";
 import {getMessaging} from "firebase-admin/messaging";
 import {sendPush} from "./push.js";
 import {channelSwitches, deliveryState, isWhatsappOptOut, parseMsg91Webhook, recordWhatsappReply} from "./whatsapp_consent.js";
+import {languageOr} from "./languages.js";
 import {applyPushText, applyTemplate, emailButton, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
@@ -224,7 +225,7 @@ async function sendNotification(
   const paid = await checkPaidService(db, job.channel, job.clinicId);
   if (paid !== "ok") return {provider: settings.primary, messageId: "", acceptedStatus: paid};
   if (job.event && job.channel !== "whatsapp") {
-    const locale = ["hi", "gu"].includes(job.templateLanguage ?? "") ? job.templateLanguage! : "en";
+    const locale = languageOr(job.templateLanguage);
     let snapshot = await db.doc(`notification_templates/${job.event}_${job.channel}_${locale}`).get();
     if (!snapshot.exists && locale !== "en") snapshot = await db.doc(`notification_templates/${job.event}_${job.channel}_en`).get();
     const template = snapshot.exists ? snapshot.data() as unknown as MessageTemplate : defaultTemplate(job.event, job.channel);

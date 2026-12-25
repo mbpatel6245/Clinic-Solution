@@ -46,6 +46,8 @@ jobs:
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-public --config firebase.rules-test.json "node --test functions/tests/public_clinics.test.cjs functions/test/public_clinics_rules.test.mjs functions/test/public_booking_rules.test.mjs"
       - name: Invitation response emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-invites --config firebase.rules-test.json "node --test functions/tests/invitations.test.cjs functions/test/account_rules.test.mjs"
+      - name: Message template rules
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-templates --config firebase.rules-test.json "node --test functions/tests/template_rules.test.cjs"
       - name: Uvilo account email emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-auth-emails --config firebase.rules-test.json "node --test functions/tests/auth_emails.test.cjs"
       - name: Razorpay payments, plan limits and branches emulator tests

@@ -2,13 +2,13 @@ import {createHash} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {logger} from "firebase-functions";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {languageOr} from "./languages.js";
 
 /**
  * Legacy single-clinic install. Only older app builds send bookings without a
  * clinic; current builds send patients to clinic search first.
  */
 export const PUBLIC_BOOKING_CLINIC = "default-clinic";
-const LOCALES = new Set(["en", "hi", "gu", "mr", "bn", "ta", "te", "kn", "ml", "pa", "or", "as"]);
 const MAX_DAYS_AHEAD = 90;
 export const PUBLIC_BOOKING_LIMITS = {perIpPerHour: 10, perPhonePerDay: 3, phoneCooldownMs: 60_000};
 
@@ -89,7 +89,7 @@ export function validatePublicBooking(input: unknown, now: number): PublicBookin
     phone,
     email,
     notification_consent: consent,
-    locale: LOCALES.has(locale) ? locale : "en",
+    locale: languageOr(locale),
     scheduled_at_ms: scheduled,
     reason: text(data.reason, "Reason", 300),
     notes: text(data.notes, "Notes", 500),
