@@ -77,8 +77,7 @@ be green and the HostGator jobs skipped.
 
 ### 5. Keep on HostGator
 
-`uvilo.fit`, `clinic.orbyteza.com` and `clinic.mobitab.co.in` still point at
-HostGator, and its last `.htaccess` sends them on to `uvilo.in`. Printed QR
+`uvilo.fit` and `clinic.orbyteza.com` still point at HostGator, and its last `.htaccess` sends them on to `uvilo.in`. Printed QR
 posters use them, so keep the hosting account and the app folder. To close the
 account later, first add these names to `uvilo-web` as redirects.
 
