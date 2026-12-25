@@ -8,6 +8,8 @@ import '../../../l10n/ui_text.dart';
 import '../../../services/clinical_ai_service.dart';
 import '../../../services/session_controller.dart';
 import '../../ai/ai_access.dart';
+import '../../ai/ai_report_button.dart';
+import '../../ai/ai_sharing_consent.dart';
 import '../../../ui/widgets/app_design.dart';
 
 /// Turns pasted report text into a server-verified draft.
@@ -110,6 +112,7 @@ class _LabAiDialogState extends State<_LabAiDialog> {
 
   Future<void> _prepare() async {
     if (_text.text.trim().isEmpty) return;
+    if (!await ensureAiSharingConsent(context) || !mounted) return;
     setState(() {
       _busy = true;
       _message = '';
@@ -190,6 +193,8 @@ class _LabAiDialogState extends State<_LabAiDialog> {
         ),
       ),
       actions: [
+        if (rows != null && rows.isNotEmpty)
+          const AiReportButton(task: 'lab_text'),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(_t('cancel')),

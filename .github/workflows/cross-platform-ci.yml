@@ -58,6 +58,8 @@ jobs:
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-clinic-video --config firebase.rules-test.json "node --test functions/tests/video_consults.test.cjs"
       - name: Video consult fee emulator tests
         run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-video-fees --config firebase.rules-test.json "node --test functions/tests/video_fees.test.cjs"
+      - name: AI output report emulator tests
+        run: npx --yes firebase-tools@14.18.0 emulators:exec --only firestore --project demo-ai-reports --config firebase.rules-test.json "node --test functions/tests/ai_reports.test.cjs functions/test/ai_reports_rules.test.mjs"
 
   flutter-checks:
     name: Flutter tests and web build
@@ -142,3 +144,7 @@ jobs:
       - name: Check that sign-out erases saved records
         if: matrix.target == 'Windows'
         run: flutter test integration_test/saved_data_erase_test.dart -d windows
+
+      - name: Check Android permissions against the store listing
+        if: matrix.target == 'Android'
+        run: tool/store/check_android_permissions.sh build/app/outputs/flutter-apk/app-release.apk

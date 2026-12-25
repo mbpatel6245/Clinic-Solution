@@ -156,6 +156,11 @@ void main() {
   test('stores are named only once the app is listed there', () {
     expect(liveStoreNames(play: '', apple: ''), isEmpty);
     expect(liveStoreNames(play: 'https://p', apple: ''), ['Google Play']);
+    expect(
+      liveStoreNames(play: 'https://p', apple: 'https://a', appleApp: true),
+      ['App Store'],
+      reason: 'the iPhone app never names Google Play (App Review 2.3.10)',
+    );
     expect(storeUrlFor(TargetPlatform.iOS, play: 'p', apple: 'a'), 'a');
     expect(storeUrlFor(TargetPlatform.android, play: 'p', apple: 'a'), 'p');
     expect(storeUrlFor(TargetPlatform.windows, play: 'p', apple: 'a'), '');
