@@ -80,11 +80,21 @@ services; plans and AI credits are not sold in the app).
 | Photos and videos: Videos | Yes | Optional | Yes | App functionality (live video consultation, not recorded) |
 | Audio: Voice or sound recordings | Yes | Optional | Yes | App functionality (live video consultation, not recorded) |
 | Files and docs | Yes | Optional | Yes | App functionality (a lab report PDF sent for an AI draft, not kept) |
-| Device or other IDs | Yes | Optional | No | App functionality (notification token) |
+| Device or other IDs | Yes | Required | No | App functionality (notification token), Analytics (Firebase installation number) |
+| Location: Approximate location | Yes | Required | No | Analytics (the city Google Analytics works out from the internet address; the app never asks for location) |
+| App activity: App interactions | Yes | Required | No | Analytics (names of pages opened) |
+| App info and performance: Crash logs | Yes | Required | No | Analytics (Crashlytics) |
+| App info and performance: Diagnostics | Yes | Required | No | Analytics (device model, system and app version) |
 
-Not collected: location, contacts, calendar, app activity, web browsing,
-crash logs, diagnostics, advertising ID. The app has no ads or analytics
-SDK. The release build's permissions are listed in
+The last four rows, and Analytics under Device or other IDs, apply from the
+first build that has Crashlytics and Google Analytics
+(`lib/core/platform/app_insights.dart`). Update Play Console before that
+build goes to a track.
+
+Not collected: precise location, contacts, calendar, web browsing,
+advertising ID (**Advertising ID** declaration: **No**; the permission is
+removed in `AndroidManifest.xml` and CI fails if it returns). The app has no
+ads. The release build's permissions are listed in
 [android-permissions.txt](android-permissions.txt) and checked in CI.
 
 **Account deletion:** In-app path: My profile > Sign-in and security >
@@ -100,9 +110,9 @@ does not diagnose or treat.
 
 **Generative AI:** Yes, optional AI drafts (lab report reading, decision
 support prompts) through Google Vertex AI. In-app reporting: **Report AI
-output** beside every draft. Store listing assets were not made with AI:
-the screenshots are real app screens and the icon and feature graphic are
-drawn by `tool/store/generate_store_icons.py`.
+output** beside every draft. Store listing: the app icon and
+feature graphic are labelled as made with AI, because Figma's AI created the
+Uvilo logo. The screenshots are real app screens and are not labelled.
 
 **Foreground service and permissions declarations:** if Play Console asks
 about a foreground service or camera/microphone, the reason is live video

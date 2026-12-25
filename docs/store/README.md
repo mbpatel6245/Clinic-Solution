@@ -23,7 +23,7 @@ notifications, AI drafts, AI credits and paid video consults included).
 | Naming other platforms (Apple 2.3.10) | Text inside the app no longer names Android or Google Play. On iPhone and iPad the QR poster names only the App Store. |
 | Permissions explained before use | Camera and microphone: asked only when a video call starts, with `Info.plist` reasons. Notifications: the system prompt appears only after the person taps **Turn on** under App notifications (account page or patient reminders), never at launch. |
 | Android permissions match the listing | CI fails if the release APK asks for a permission not in `docs/store/android-permissions.txt` (`tool/store/check_android_permissions.sh`). |
-| Privacy manifest (Apple) | `ios/Runner/PrivacyInfo.xcprivacy`: no tracking; name, email, phone, address, health records, purchases, user ID, messages, support requests and the notification device ID, all for app functionality only |
+| Privacy manifest (Apple) | `ios/Runner/PrivacyInfo.xcprivacy`: no tracking; name, email, phone, address, health records, purchases, user ID, messages, support requests and the notification device ID for app functionality; crash data, pages opened and coarse location for analytics, not linked to the person |
 | Export compliance (Apple) | `ITSAppUsesNonExemptEncryption = false` in `Info.plist`: HTTPS and on-device data protection only, in an app whose purpose is not security |
 | Target API level (Play: Android 16 / API 36 since 31 August 2026) | Flutter 3.47 targets API 36; min API 24 |
 | SDK (Apple: Xcode 26 / iOS 26 SDK since 28 April 2026) | Build on a Mac with Xcode 26 or later; minimum iOS 16 |

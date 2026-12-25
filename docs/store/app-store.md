@@ -135,8 +135,12 @@ tracking**, purpose **App Functionality** only:
 | User Content | Other User Content, Customer Support | Portal messages, support requests, AI output reports |
 | Identifiers | User ID, Device ID | Sign-in, notification token |
 
-Not collected: location, contacts, browsing, search, diagnostics, usage data,
-advertising data. Live video and audio in a consultation and a lab report
+Also collected, **not linked to the user**, purpose **Analytics**, from
+Firebase Crashlytics and Google Analytics (`lib/core/platform/app_insights.dart`):
+Diagnostics (Crash Data), Usage Data (Product Interaction) and Location
+(Coarse Location, the city worked out from the internet address).
+
+Not collected: precise location, contacts, browsing, search, advertising data. Live video and audio in a consultation and a lab report
 sent for an AI draft are processed in real time and not kept, so Apple does
 not count them as collected. This matches `ios/Runner/PrivacyInfo.xcprivacy`.
 

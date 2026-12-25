@@ -1,6 +1,9 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
+// Usage counts are for the phone apps only: do not load Google Analytics here.
+window.flutterfire_ignore_scripts = ['analytics'];
+
 const loading = document.getElementById('loading');
 
 // Keep the app's own copy of the renderer so it loads offline and without a

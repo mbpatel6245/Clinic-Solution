@@ -553,4 +553,20 @@ section 18 is not deployed yet, one run of each command covers both sections.
 5. Copies in backups or exports made outside the app are not touched. If
    Firestore backups are on, keep them no longer than 90 days in total.
 
+## 27. Crash reports and usage counts (Android and iPhone apps)
+
+Nothing to deploy with the CLI. The website deploy publishes the new privacy
+policy, and should be live before the app update.
+
+1. Firebase console > **Analytics**: if it asks, turn on Google Analytics for
+   this project. Keep **Google signals** and ads links off.
+2. Firebase console > **Crashlytics**: open it once for the Android app
+   `com.orbyteza.uvilo`. It starts listening after the first report.
+3. Google Play Console > App content > **Data safety**: add the new rows from
+   `docs/store/google-play.md` before a build with this change goes to a
+   track. **Advertising ID** stays **No**.
+4. Check: install the release build, open a few pages, and look for the page
+   names under Analytics > Realtime. They must be plain names such as
+   `appointments`, never a person or an address with an id.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
