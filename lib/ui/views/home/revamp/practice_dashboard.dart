@@ -16,6 +16,7 @@ import '../../../../core/design/revamp_labels.dart';
 import '../../../../data/datasources/clinical_models.dart';
 import '../../../../data/datasources/enterprise_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../../l10n/ui_text.dart';
 import '../../../../services/firestore_services.dart';
 import '../../../../services/session_controller.dart';
 import '../../../widgets/app_design.dart';
@@ -570,7 +571,10 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
                       icon: const Icon(Icons.how_to_reg_outlined),
                       label: Text(l.text('queue')),
                     ),
-                  if (can(AppFeature.appointments))
+                  // Nurses see the calendar but cannot book in it.
+                  if (can(AppFeature.appointments) &&
+                      (can(AppFeature.reception) ||
+                          can(AppFeature.createPrescription)))
                     OutlinedButton.icon(
                       onPressed: () => widget.onOpen(AppFeature.appointments),
                       icon: const Icon(Icons.event_outlined),
@@ -581,6 +585,12 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
                       onPressed: () => widget.onOpen(AppFeature.patients),
                       icon: const Icon(Icons.people_outline),
                       label: Text(l.text('patients')),
+                    ),
+                  if (can(AppFeature.vaccination))
+                    OutlinedButton.icon(
+                      onPressed: () => widget.onOpen(AppFeature.vaccination),
+                      icon: const Icon(Icons.vaccines_outlined),
+                      label: Text(context.tr('admin', 'recordDose')),
                     ),
                   if (can(AppFeature.reminders))
                     OutlinedButton.icon(

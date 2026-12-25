@@ -2862,5 +2862,7 @@
   "payments.billFailed": "The bill could not be opened. Check your connection and try again.",
   "payments.paymentsReceived": "Payments received",
   "payments.printBill": "Print or share",
-  "payments.printReceipt": "Print or share receipt"
+  "payments.printReceipt": "Print or share receipt",
+  "admin.givenOn": "Given on",
+  "revamp.upperBelowLower": "The upper limit must not be below the lower limit"
 }

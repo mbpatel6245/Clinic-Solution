@@ -2461,7 +2461,8 @@ class VaccinationScreen extends StatelessWidget {
                       ),
                       title: Text('${record.patientName} — ${record.vaccine}'),
                       subtitle: Text(
-                        '${context.tr('admin', 'doseNumber')} ${record.doseNumber} • ${context.tr('admin', 'batchNumber')} ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}',
+                        '${context.tr('admin', 'doseNumber')} ${record.doseNumber} • ${context.tr('admin', 'batchNumber')} ${record.batchNumber.isEmpty ? '—' : record.batchNumber} • ${DateFormat.yMMMd().format(record.administeredAt)}'
+                        '${record.vaccinator.isEmpty ? '' : ' • ${record.vaccinator}'}',
                       ),
                       trailing: record.nextDoseAt == null
                           ? null
@@ -2486,8 +2487,15 @@ class VaccinationScreen extends StatelessWidget {
     final dose = TextEditingController(text: '1');
     final batch = TextEditingController();
     final manufacturer = TextEditingController();
-    final vaccinator = TextEditingController();
+    final session = context.read<SessionController>();
+    // Whoever gives vaccines usually records their own.
+    final vaccinator = TextEditingController(
+      text: session.roles.contains(AppRole.vaccinator)
+          ? session.displayName
+          : '',
+    );
     var linked = patient;
+    var given = DateUtils.dateOnly(DateTime.now());
     DateTime? nextDose;
     final saved = await _formDialog(
       context,
@@ -2502,6 +2510,27 @@ class VaccinationScreen extends StatelessWidget {
         _field(batch, context.tr('admin', 'batchNumber')),
         _field(manufacturer, context.tr('admin', 'manufacturer')),
         _field(vaccinator, context.tr('admin', 'vaccinator')),
+        StatefulBuilder(
+          builder: (context, setState) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppPickerField(
+              label: context.tr('admin', 'givenOn'),
+              value: DateFormat.yMMMd(
+                Localizations.localeOf(context).toString(),
+              ).format(given),
+              icon: Icons.event_outlined,
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate: given,
+                  firstDate: DateTime(1900),
+                  lastDate: DateUtils.dateOnly(DateTime.now()),
+                );
+                if (date != null) setState(() => given = date);
+              },
+            ),
+          ),
+        ),
         StatefulBuilder(
           builder: (context, setState) => AppPickerField(
             label: context.tr('admin', 'nextDose'),
@@ -2533,6 +2562,7 @@ class VaccinationScreen extends StatelessWidget {
             ? context.tr('admin', 'doseNumberWrong')
             : '';
       },
+      changes: Listenable.merge([patientName, vaccine, dose]),
     );
     if (saved && context.mounted) {
       if (context.read<FirebaseFireStore>().activeClinicId != clinic) {
@@ -2551,7 +2581,9 @@ class VaccinationScreen extends StatelessWidget {
             batchNumber: batch.text,
             manufacturer: manufacturer.text,
             vaccinator: vaccinator.text,
-            administeredAt: DateTime.now(),
+            administeredAt: DateUtils.isSameDay(given, DateTime.now())
+                ? DateTime.now()
+                : given,
           ),
         ),
       );
@@ -2728,7 +2760,8 @@ class RemindersScreen extends StatelessWidget {
     final message = TextEditingController();
     final recipient = TextEditingController();
     final days = TextEditingController(text: '1');
-    var type = 'appointment', channel = 'sms', consent = false;
+    var type = 'appointment', channel = 'sms';
+    final consent = ValueNotifier(false);
     PatientModel? chosen;
     // The chosen patient's own number or address, so nobody retypes it.
     void address() {
@@ -2774,13 +2807,14 @@ class RemindersScreen extends StatelessWidget {
           context.tr('admin', 'sendAfterNumberOfDays'),
           number: true,
         ),
-        StatefulBuilder(
-          builder: (context, setState) => CheckboxListTile(
+        ValueListenableBuilder(
+          valueListenable: consent,
+          builder: (context, agreed, _) => CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(context.tr('admin', 'reminderConsent')),
-            value: consent,
-            onChanged: (value) => setState(() => consent = value == true),
+            value: agreed,
+            onChanged: (value) => consent.value = value == true,
           ),
         ),
       ],
@@ -2798,20 +2832,24 @@ class RemindersScreen extends StatelessWidget {
         if (wait < 0 || wait > 365) {
           return context.tr('admin', 'reminderDaysWrong');
         }
-        return consent ? '' : context.tr('admin', 'reminderConsentNeeded');
+        return consent.value
+            ? ''
+            : context.tr('admin', 'reminderConsentNeeded');
       },
+      changes: Listenable.merge([patient, message, recipient, days, consent]),
     );
     if (saved && context.mounted) {
       await _saveOrTell(
         context,
         (service) => service.saveReminder(
           ClinicReminder(
+            patientId: chosen?.id ?? '',
             patientName: patient.text,
             recipient: recipient.text,
             type: type,
             message: message.text,
             channel: channel,
-            consent: consent,
+            consent: consent.value,
             scheduledAt: DateTime.now().add(
               Duration(days: int.parse(days.text.trim())),
             ),
@@ -3409,13 +3447,15 @@ Widget _field(
 
 /// Asks for [fields]. [problem] names what is still wrong, or '' to accept;
 /// the dialog stays open with everything typed until the form is right.
+/// Once shown, the message follows [changes], so it goes when it is put right.
 Future<bool> _formDialog(
   BuildContext context,
   String title,
   List<Widget> fields, {
   required String Function() problem,
+  required Listenable changes,
 }) async {
-  var shown = '';
+  var tried = false;
   return await showDialog<bool>(
         context: context,
         builder: (context) => StatefulBuilder(
@@ -3428,18 +3468,26 @@ Future<bool> _formDialog(
               ),
             ),
             actions: [
-              if (shown.isNotEmpty) _FormProblem(shown),
+              if (tried)
+                ListenableBuilder(
+                  listenable: changes,
+                  builder: (context, _) {
+                    final wrong = problem();
+                    return wrong.isEmpty
+                        ? const SizedBox.shrink()
+                        : _FormProblem(wrong);
+                  },
+                ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
                 child: Text(context.tr('admin', 'cancel')),
               ),
               FilledButton(
                 onPressed: () {
-                  final found = problem();
-                  if (found.isEmpty) {
+                  if (problem().isEmpty) {
                     Navigator.pop(context, true);
                   } else {
-                    setState(() => shown = found);
+                    setState(() => tried = true);
                   }
                 },
                 child: Text(context.tr('admin', 'save')),

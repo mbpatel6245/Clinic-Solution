@@ -413,7 +413,7 @@ class _LabValueFormState extends State<LabValueForm> {
                             (double.tryParse(v) ?? double.negativeInfinity) <
                                 (double.tryParse(_lower.text) ??
                                     double.infinity)) {
-                          return s.invalidNumber;
+                          return l.text('upperBelowLower');
                         }
                         return null;
                       },

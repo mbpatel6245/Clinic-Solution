@@ -90,6 +90,8 @@ class _PatientPickerDialog extends StatelessWidget {
       width: 460,
       height: 420,
       child: SingleChildScrollView(
+        // Room for the search box's label, which sits on its top edge.
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
         child: PatientSearchList(
           patients: patients,
           autofocus: true,

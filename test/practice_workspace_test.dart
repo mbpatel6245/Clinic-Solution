@@ -61,7 +61,11 @@ void main() {
     await tester.pumpWidget(
       app(
         PracticeDashboardView(
-          available: const {AppFeature.dashboard, AppFeature.appointments},
+          available: const {
+            AppFeature.dashboard,
+            AppFeature.appointments,
+            AppFeature.reception,
+          },
           onOpen: (f) => opened = f,
         ),
       ),
@@ -72,6 +76,24 @@ void main() {
     await tester.ensureVisible(find.text('Book appointment'));
     await tester.tap(find.text('Book appointment'));
     expect(opened, AppFeature.appointments);
+  });
+  testWidgets('a nurse is offered a dose, not a booking they cannot make', (
+    tester,
+  ) async {
+    AppFeature? opened;
+    await tester.pumpWidget(
+      app(
+        PracticeDashboardView(
+          available: AppRole.vaccinator.features,
+          onOpen: (f) => opened = f,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Book appointment'), findsNothing);
+    await tester.ensureVisible(find.text('Record dose'));
+    await tester.tap(find.text('Record dose'));
+    expect(opened, AppFeature.vaccination);
   });
   testWidgets('queue actions operate on selected real record', (tester) async {
     String? action;

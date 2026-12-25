@@ -2862,5 +2862,7 @@
   "payments.billFailed": "બિલ ખૂલ્યું નહીં. તમારું કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.",
   "payments.paymentsReceived": "મળેલી ચુકવણી",
   "payments.printBill": "પ્રિન્ટ અથવા શેર કરો",
-  "payments.printReceipt": "રસીદ પ્રિન્ટ અથવા શેર કરો"
+  "payments.printReceipt": "રસીદ પ્રિન્ટ અથવા શેર કરો",
+  "admin.givenOn": "આપ્યાની તારીખ",
+  "revamp.upperBelowLower": "ઉપલી મર્યાદા નીચલી મર્યાદાથી ઓછી ન હોઈ શકે"
 }

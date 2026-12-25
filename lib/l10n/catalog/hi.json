@@ -2862,5 +2862,7 @@
   "payments.billFailed": "बिल नहीं खुला। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "payments.paymentsReceived": "प्राप्त भुगतान",
   "payments.printBill": "प्रिंट या शेयर करें",
-  "payments.printReceipt": "रसीद प्रिंट या शेयर करें"
+  "payments.printReceipt": "रसीद प्रिंट या शेयर करें",
+  "admin.givenOn": "दिया गया",
+  "revamp.upperBelowLower": "ऊपरी सीमा निचली सीमा से कम नहीं हो सकती"
 }
