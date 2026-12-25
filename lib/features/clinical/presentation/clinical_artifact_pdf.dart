@@ -57,14 +57,14 @@ abstract final class ClinicalArtifactPdf {
       ],
       if (artifact.kind == ClinicalArtifactKind.carePlan) ...[
         (
-          l('instructions'),
+          l('adviceTitle'),
           (r['instructions'] as List).map((v) => '• $v').join('\n'),
         ),
         if (r['follow_up_date'] != null)
           (l('plannedReview'), calendar(r['follow_up_date'])),
         if (r['treatment_plan'] is Map)
           (
-            l('sourcePlan'),
+            l('planTitle'),
             [
               r['treatment_plan']['name'].toString(),
               for (final row in r['treatment_plan']['sittings'] as List)

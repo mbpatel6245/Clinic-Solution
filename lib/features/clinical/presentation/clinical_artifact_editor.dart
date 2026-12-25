@@ -452,6 +452,25 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
           : null;
     },
   );
+
+  /// The visit's date and diagnosis: a record id means nothing to a doctor.
+  String _visitLabel(Map<String, dynamic> encounter, String language) {
+    final record = encounter['record'];
+    final values = record is Map ? record : const {};
+    final date =
+        workflowDate(values['visit_date']) ??
+        workflowDate(encounter['updated_at']);
+    final diagnoses = values['diagnoses'];
+    final diagnosis =
+        (diagnoses is List ? diagnoses.join(', ') : '${diagnoses ?? ''}')
+            .trim();
+    final label = [
+      if (date != null) DateFormat.yMMMd(language).format(date),
+      if (diagnosis.isNotEmpty) diagnosis,
+    ].join(' · ');
+    return label.isEmpty ? encounter['id'].toString() : label;
+  }
+
   Widget _dropdown(
     String label,
     String value,
@@ -712,7 +731,7 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                         in _sources?.encounters ?? <Map<String, dynamic>>[])
                       (
                         encounter['id'].toString(),
-                        '${encounter['id']} · ${encounter['state']}',
+                        _visitLabel(encounter, l.language),
                       ),
                   ],
                   (v) {

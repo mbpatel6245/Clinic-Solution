@@ -192,7 +192,7 @@ class PrescriptionDocument {
     final brandFont = pw.Font.ttf(
       await rootBundle.load('assets/fonts/NotoSansRegular.ttf'),
     );
-    final logo = await _logo();
+    final logo = await rootBundle.loadString('assets/brand/uvilo-mark.svg');
     final pdf = pw.Document(
       title: documentTitle ?? 'Prescription',
       author: clinic.name,
@@ -222,7 +222,7 @@ class PrescriptionDocument {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               if (settings.layout != PrescriptionLayout.minimal) ...[
-                pw.Image(pw.MemoryImage(logo), width: 36, height: 36),
+                pw.SvgImage(svg: logo, width: 36, height: 37),
                 pw.SizedBox(width: 10),
               ],
               pw.Expanded(
@@ -255,18 +255,6 @@ class PrescriptionDocument {
       ),
     );
     return pdf.save();
-  }
-
-  static Future<Uint8List> _logo() async {
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder)..scale(3);
-    const ClinicLogoPainter().paint(canvas, const ui.Size(40, 40));
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(120, 120);
-    picture.dispose();
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return bytes!.buffer.asUint8List();
   }
 
   /// Shaped text as PDF images, so every Indic script prints correctly

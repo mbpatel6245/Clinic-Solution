@@ -125,13 +125,13 @@ class ClinicalArtifactDocument extends StatelessWidget {
           ],
           if (artifact.kind == ClinicalArtifactKind.carePlan) ...[
             section(
-              l('instructions'),
+              l('adviceTitle'),
               (r['instructions'] as List? ?? []).map((v) => '• $v').join('\n'),
             ),
             section(l('plannedReview'), calendar(r['follow_up_date'])),
             if (r['treatment_plan'] is Map) ...[
               section(
-                l('sourcePlan'),
+                l('planTitle'),
                 r['treatment_plan']['name']?.toString() ?? '',
               ),
               for (final raw

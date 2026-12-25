@@ -121,7 +121,7 @@ class _ClinicalArtifactReviewScreenState
         child: AlertDialog(
           title: Text(
             action == 'amend'
-                ? ClinicalLabels.of(context)('amend')
+                ? l('correct')
                 : action == 'revoke'
                 ? ClinicalLabels.of(context)('revoke')
                 : l('cancelOrder'),
@@ -520,7 +520,7 @@ class _ClinicalArtifactReviewScreenState
               if (_artifact.kind != ClinicalArtifactKind.labOrder)
                 OutlinedButton(
                   onPressed: _busy || _error ? null : () => _reason('amend'),
-                  child: Text(c('amend')),
+                  child: Text(l('correct')),
                 ),
             ],
             if (_artifact.kind == ClinicalArtifactKind.labOrder &&
