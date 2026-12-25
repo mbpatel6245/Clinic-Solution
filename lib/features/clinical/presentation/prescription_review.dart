@@ -283,16 +283,6 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             ),
             const SizedBox(height: 8),
           ],
-          if (!widget.signed &&
-              !widget.busy &&
-              _checked.length < (widget.signing ? 4 : 3)) ...[
-            Text(
-              l('tickAll'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-          ],
           if (!widget.signed)
             FilledButton.icon(
               key: const ValueKey('clinical-review-confirm'),
@@ -309,6 +299,16 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: Text(s.cancel),
+            ),
+          // Below the buttons, so that Sign does not move up and leave Cancel
+          // under the finger when the last box is ticked.
+          if (!widget.signed &&
+              !widget.busy &&
+              _checked.length < (widget.signing ? 4 : 3))
+            Text(
+              l('tickAll'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           if (widget.actions != null) widget.actions!,
         ],

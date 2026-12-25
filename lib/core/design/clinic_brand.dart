@@ -100,8 +100,8 @@ class ClinicLogo extends StatelessWidget {
   );
 }
 
-/// The earlier "Clinic Solution" artwork, kept for printed documents that
-/// still draw it.
+/// The earlier "Clinic Solution" artwork, drawn only by
+/// tool/export_brand_test.dart.
 
 class ClinicLogoPainter extends CustomPainter {
   const ClinicLogoPainter({this.inverse = false});
