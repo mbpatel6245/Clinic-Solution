@@ -39,10 +39,9 @@ itself never links to it.
 ## Email
 
 Account and notification emails are sent through MSG91 from
-`no-reply@uvilo.in`. The `uvilo.in` DNS zone holds the MSG91 records (SPF,
-DKIM, CNAMEs, MX `mx1.mailer91.com` 5 / `mx2.mailer91.com` 10) and DMARC.
-On 25 December 2026 a public lookup of `uvilo.in` found DMARC but no MX or SPF
-record: check them in Hostinger and MSG91.
+`no-reply@uvilo.in`. The `uvilo.in` DNS zone holds the MSG91 CNAMEs (bounce,
+`s1` and `s2` DKIM, `links`) and DMARC. Incoming mail for `support@uvilo.in`
+goes to HostGator cPanel through the MX record `mail.uvilo.in`.
 In `functions/.env.clinical-solution-5dc1d`:
 
 ```

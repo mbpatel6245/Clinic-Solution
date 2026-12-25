@@ -37,16 +37,15 @@ Open `https://uvilo-web.web.app` and try the website and a sign-in.
 
 ### 2. Protect email for support@uvilo.in
 
-Looked up on 25 December 2026: `uvilo.in` has **no MX record**. Mail servers
-then deliver to the `A` record, which is HostGator today and would be Firebase
-after the switch, and Firebase takes no mail. So before the switch, find where
-the `support@uvilo.in` mailbox lives and add its MX record in Hostinger:
-
-- **HostGator cPanel:** `sh016.hostgator.in`, priority 0.
-- **Google Workspace or another provider:** the MX record it shows.
+The `support@uvilo.in` mailbox is in HostGator cPanel. `uvilo.in` had no MX
+record, so its mail followed the `A` record, which Firebase would have broken.
+Added in Hostinger on 25 December 2026: `A` for `mail` (`162.241.123.123`) and
+`MX` for `@` (`mail.uvilo.in`, priority 10). Keep both.
 
 Send a mail to `support@uvilo.in` from another account and see it arrive before
-going on.
+going on. After the switch, open webmail at `https://sh016.hostgator.in:2096`,
+not at `uvilo.in/webmail`, and use `sh016.hostgator.in` as the server in mail
+apps.
 
 ### 3. Prepare the domain (no visitor notices)
 

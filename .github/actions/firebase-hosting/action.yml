@@ -22,7 +22,7 @@ runs:
       id: live
       shell: bash
       run: |
-        headers="$(curl --silent --show-error --head --max-time 30 --retry 4 --retry-delay 5 --retry-all-errors https://uvilo.in/ || true)"
+        headers="$(curl --silent --show-error --head --max-time 20 --retry 2 --retry-delay 3 --retry-all-errors https://uvilo.in/ || true)"
         if grep -qi '^x-uvilo-host: *firebase' <<< "$headers"; then live=true; else live=false; fi
         echo "Served by Firebase: $live"
         echo "live=$live" >> "$GITHUB_OUTPUT"
