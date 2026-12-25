@@ -48,8 +48,11 @@ const privacySections = <LegalSection>[
         'lab results, vaccinations, treatment plans and bills. Patient portal '
         'messages, change requests and contact preferences. Subscription and '
         'payment status from Razorpay. Technical data needed for security: '
-        'sign-in times, device type and audit logs of changes. Card, UPI and '
-        'bank details are entered on Razorpay\'s page and never reach Uvilo.',
+        'sign-in times, device type and audit logs of changes. If you allow '
+        'app notifications, a notification token for your device. Card, UPI '
+        'and bank details are entered on Razorpay\'s page and never reach '
+        'Uvilo. The camera and microphone are used only during a video '
+        'consultation you join; calls are not recorded by Uvilo.',
   ),
   (
     'Why we use it',

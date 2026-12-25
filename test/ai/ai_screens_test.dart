@@ -1,3 +1,4 @@
+import 'package:clinic_solution/features/ai/ai_sharing_consent.dart';
 import 'dart:typed_data';
 
 import 'package:clinic_solution/core/auth/app_role.dart';
@@ -64,6 +65,9 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  setUp(
+    () => AiSharingConsent.instance = AiSharingConsent.memory(granted: true),
+  );
   for (final width in [380.0, 1400.0]) {
     testWidgets(
       'AI lab scan needs every check before values go back ($width)',

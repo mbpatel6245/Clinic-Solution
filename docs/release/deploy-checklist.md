@@ -513,4 +513,16 @@ section 18 is not deployed yet, one run of each command covers both sections.
    download banner then shows on phones of that kind, and new posters name
    the store. Clinics must print the poster again to get the new text.
 
+## 24. Report AI output (Google Play AI content policy)
+
+1. Deploy: `firebase deploy --only functions:reportAiOutput`. Until then the
+   "Report AI output" button beside AI drafts says the report could not be
+   sent. No rules or index change: the new collections `ai_output_reports`
+   and `ai_output_report_limits` are server-only, which the existing rules
+   already enforce.
+2. Check: open an AI draft (lab scan, pasted lab text or decision support),
+   choose **Report AI output**, pick a reason and send. A document appears in
+   Firestore under `ai_output_reports` with the task, reason and note only.
+3. Review open reports there every week and set `status` to `reviewed`.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
