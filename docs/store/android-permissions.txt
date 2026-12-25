@@ -21,5 +21,17 @@ com.google.android.c2dm.permission.RECEIVE
 # Saving exports and PDFs on Android 9 and older
 android.permission.WRITE_EXTERNAL_STORAGE
 
+# Added by the native video (100ms) and Google Play services libraries,
+# not by our own manifest or Flutter plugins (first seen in CI, 25 Dec 2026).
+# None is a special-access permission Play asks a declaration for: there is
+# no FOREGROUND_SERVICE_<type> permission, and READ_EXTERNAL_STORAGE does
+# nothing on Android 13+, where files are picked with the system picker.
+android.permission.CHANGE_NETWORK_STATE
+android.permission.FOREGROUND_SERVICE
+android.permission.NFC
+android.permission.READ_BASIC_PHONE_STATE
+android.permission.READ_EXTERNAL_STORAGE
+com.google.android.providers.gsf.permission.READ_GSERVICES
+
 # Added by AndroidX to guard its own broadcast receivers
 com.orbyteza.uvilo.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
