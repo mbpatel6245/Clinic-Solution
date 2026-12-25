@@ -277,9 +277,17 @@ class PrescriptionDocument {
     required double size,
     required String language,
     bool heading = false,
+    bool centered = false,
   }) async {
     await _loadFonts(language);
-    final blocks = await _paragraphs(value, width, size, language, heading);
+    final blocks = await _paragraphs(
+      value,
+      width,
+      size,
+      language,
+      heading,
+      centered: centered,
+    );
     return [
       for (final block in blocks)
         pw.Image(
@@ -296,14 +304,16 @@ class PrescriptionDocument {
     double width,
     double size,
     String language,
-    bool heading,
-  ) async {
+    bool heading, {
+    bool centered = false,
+  }) async {
     final builder =
         ui.ParagraphBuilder(
             ui.ParagraphStyle(
               fontFamily: language == 'en' ? 'Rx Latin' : _family(language),
               fontSize: size,
               height: 1.45,
+              textAlign: centered ? ui.TextAlign.center : ui.TextAlign.start,
               textDirection: ui.TextDirection.ltr,
             ),
           )

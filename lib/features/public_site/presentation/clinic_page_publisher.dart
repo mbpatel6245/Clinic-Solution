@@ -1,4 +1,5 @@
 import 'package:barcode/barcode.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -7,6 +8,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/design/app_theme.dart';
+import '../../../core/design/clinic_brand.dart';
+import '../../../core/platform/app_store_links.dart';
 import '../../../services/prescription_document.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/public_clinic_repository.dart';
@@ -26,70 +29,149 @@ String publishProblemLabel(BuildContext context, String code) =>
       _ => 'problemOther',
     });
 
-/// A printable A4 poster with the clinic's booking QR code.
+/// What the poster says about the Uvilo app. The stores are named as the
+/// place to get it only once the app is there.
+({String title, String body}) posterAppInvite(
+  BuildContext context, {
+  List<String>? stores,
+}) {
+  final live = stores ?? liveStoreNames();
+  return live.isEmpty
+      ? (
+          title: publicText(context, 'posterAppSoonTitle'),
+          body: publicText(context, 'posterAppSoonBody'),
+        )
+      : (
+          title: publicText(context, 'posterAppTitle'),
+          body: publicText(
+            context,
+            'posterAppBody',
+          ).replaceAll('{stores}', live.join(' · ')),
+        );
+}
+
+/// A printable A4 poster with the clinic's booking QR code, the Uvilo brand
+/// and an invitation to the Uvilo app.
 Future<Uint8List> bookingPosterPdf({
   required String clinicName,
   required String url,
   required String headline,
   required String instruction,
+  required String appTitle,
+  required String appBody,
+  required String poweredBy,
   required String language,
 }) async {
-  const width = 440.0;
+  const pageWidth = 460.0, inviteWidth = 370.0;
   Future<List<pw.Widget>> line(
     String text,
     double size, {
     bool heading = false,
+    double width = pageWidth,
+    String? script,
   }) => PrescriptionDocument.shapedText(
     text,
     width: width,
     size: size,
-    language: language,
+    language: script ?? language,
     heading: heading,
+    // Only the full-width lines; the brand and app rows start at the logo.
+    centered: width == pageWidth,
+  );
+  final mark = await rootBundle.loadString('assets/brand/uvilo-mark.svg');
+  final brand = await line(
+    ClinicBrand.name,
+    30,
+    heading: true,
+    width: 110,
+    script: 'en',
   );
   final name = await line(clinicName, 28, heading: true);
   final head = await line(headline, 20);
   final help = await line(instruction, 14);
+  final inviteTitle = await line(
+    appTitle,
+    17,
+    heading: true,
+    width: inviteWidth,
+  );
+  final inviteBody = await line(appBody, 12, width: inviteWidth);
+  final footer = await line(poweredBy, 11);
   final doc = pw.Document(title: clinicName);
+  final teal = PdfColor.fromInt(AppColors.primary.toARGB32());
   doc.addPage(
     pw.Page(
       pageFormat: PdfPageFormat.a4,
-      build: (_) => pw.Center(
-        child: pw.Column(
-          mainAxisSize: pw.MainAxisSize.min,
-          children: [
-            ...name,
-            pw.SizedBox(height: 12),
-            ...head,
-            pw.SizedBox(height: 28),
-            pw.BarcodeWidget(
-              barcode: Barcode.qrCode(),
-              data: url,
-              width: 300,
-              height: 300,
+      margin: const pw.EdgeInsets.symmetric(horizontal: 56, vertical: 40),
+      build: (_) => pw.Column(
+        children: [
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.start,
+            children: [
+              pw.SvgImage(svg: mark, width: 36, height: 37),
+              pw.SizedBox(width: 12),
+              ...brand,
+            ],
+          ),
+          pw.SizedBox(height: 12),
+          pw.Container(height: 3, color: teal),
+          pw.Spacer(),
+          ...name,
+          pw.SizedBox(height: 8),
+          ...head,
+          pw.SizedBox(height: 20),
+          pw.BarcodeWidget(
+            barcode: Barcode.qrCode(),
+            data: url,
+            width: 270,
+            height: 270,
+          ),
+          pw.SizedBox(height: 16),
+          ...help,
+          pw.SizedBox(height: 4),
+          pw.Text(url, style: const pw.TextStyle(fontSize: 12)),
+          pw.Spacer(),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(16),
+            decoration: pw.BoxDecoration(
+              color: PdfColor.fromInt(AppColors.soft.toARGB32()),
+              borderRadius: pw.BorderRadius.circular(12),
             ),
-            pw.SizedBox(height: 20),
-            ...help,
-            pw.SizedBox(height: 6),
-            pw.Text(url, style: const pw.TextStyle(fontSize: 12)),
-          ],
-        ),
+            child: pw.Row(
+              children: [
+                pw.SvgImage(svg: mark, width: 44, height: 45),
+                pw.SizedBox(width: 16),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [...inviteTitle, ...inviteBody],
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 12),
+          ...footer,
+        ],
       ),
     ),
   );
   return doc.save();
 }
 
+bool get _appleApp =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
 /// Clinic setup: review, publish and share the public clinic page.
 class ClinicPagePublisherSection extends StatefulWidget {
   const ClinicPagePublisherSection({
     super.key,
     required this.clinicId,
-    required this.defaultCode,
     this.clinicName,
     this.publisher,
     this.repository,
   });
-  final String clinicId, defaultCode;
+  final String clinicId;
   final String? clinicName;
   final ClinicPagePublisher? publisher;
   final PublicClinicRepository? repository;
@@ -109,12 +191,7 @@ class _ClinicPagePublisherSectionState
       (widget.repository ?? PublicClinicRepository()).forClinic(
         widget.clinicId,
       );
-  late final _code = TextEditingController(
-    text: widget.defaultCode.toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9-]'),
-      '-',
-    ),
-  );
+  final _code = TextEditingController();
   final _city = TextEditingController(),
       _about = TextEditingController(),
       _specialties = TextEditingController();
@@ -128,6 +205,19 @@ class _ClinicPagePublisherSectionState
       c.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _suggestCode();
+  }
+
+  /// A clinic without a page starts with a random address it may change.
+  Future<void> _suggestCode() async {
+    final code = await _publisher.suggestCode();
+    if (!mounted || _loaded || code == null || _code.text.isNotEmpty) return;
+    setState(() => _code.text = code);
   }
 
   void _fill(PublicClinic page) {
@@ -160,6 +250,12 @@ class _ClinicPagePublisherSectionState
       _busy = false;
       _problems = outcome.problems;
       _status = outcome.status;
+      final code = outcome.page?.code ?? '';
+      if (_code.text.trim().isEmpty) {
+        // The server picked the address: show it.
+        if (code.isNotEmpty) _code.text = code;
+        if (action == 'publish') _loaded = false;
+      }
       if (action != 'preview') _live = _listen();
     });
   }
@@ -213,6 +309,14 @@ class _ClinicPagePublisherSectionState
               ),
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            publicText(context, 'pageAddressHint'),
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: AppFontSize.caption,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
@@ -286,6 +390,7 @@ class _ClinicPagePublisherSectionState
           ],
         ],
       );
+      final invite = posterAppInvite(context);
       final poster = Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -315,8 +420,24 @@ class _ClinicPagePublisherSectionState
                 color: Colors.white,
                 child: Column(
                   children: [
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ClinicLogo(size: 28),
+                        SizedBox(width: AppSpacing.sm),
+                        Text(
+                          ClinicBrand.name,
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: AppFontSize.section,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 28),
                     Text(
-                      live?.name ?? widget.clinicName ?? widget.defaultCode,
+                      live?.name ?? widget.clinicName ?? '',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.ink,
@@ -378,6 +499,39 @@ class _ClinicPagePublisherSectionState
                         fontSize: AppFontSize.micro,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.soft,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            invite.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.primaryDark,
+                              fontSize: AppFontSize.label,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          // Apple does not allow its apps to name Google
+                          // Play, so there only the printed page does.
+                          if (!_appleApp)
+                            Text(
+                              invite.body,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: AppColors.inkMuted,
+                                fontSize: AppFontSize.caption,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -402,6 +556,7 @@ class _ClinicPagePublisherSectionState
                         context,
                         'posterInstruction',
                       );
+                      final poweredBy = publicText(context, 'posterPoweredBy');
                       final language = Localizations.localeOf(
                         context,
                       ).languageCode;
@@ -412,6 +567,9 @@ class _ClinicPagePublisherSectionState
                           url: url,
                           headline: headline,
                           instruction: instruction,
+                          appTitle: invite.title,
+                          appBody: invite.body,
+                          poweredBy: poweredBy,
                           language: language,
                         ),
                       );

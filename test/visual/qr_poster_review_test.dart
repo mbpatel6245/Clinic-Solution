@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clinic_solution/features/public_site/data/public_clinic_repository.dart';
 import 'package:clinic_solution/features/public_site/presentation/clinic_page_publisher.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +36,6 @@ void main() {
               padding: const EdgeInsets.all(24),
               child: ClinicPagePublisherSection(
                 clinicId: 'c',
-                defaultCode: 'aarogya',
                 repository: _Pages(),
                 publisher: ClinicPagePublisher(
                   'c',
@@ -47,6 +48,42 @@ void main() {
         width: width,
         height: width > 500 ? 1000 : 2000,
       );
+    }
+  });
+
+  testWidgets('29 printed poster', (tester) async {
+    if (!figmaReview) return;
+    await loadReviewFonts(tester);
+    for (final (name, stores) in [
+      ('today', const <String>[]),
+      ('app-live', const ['Google Play', 'App Store']),
+    ]) {
+      late ({String title, String body}) invite;
+      await tester.pumpWidget(
+        reviewApp(
+          Builder(
+            builder: (context) {
+              invite = posterAppInvite(context, stores: stores);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        final bytes = await bookingPosterPdf(
+          clinicName: 'Aarogya Clinic',
+          url: publicClinicUrl('k7m3pq9x'),
+          headline: 'Book your visit online',
+          instruction: 'Scan with your phone camera',
+          appTitle: invite.title,
+          appBody: invite.body,
+          poweredBy: 'Online booking by Uvilo · uvilo.in',
+          language: 'en',
+        );
+        final file = File('build/figma-review/29-poster-$name.pdf');
+        await file.create(recursive: true);
+        await file.writeAsBytes(bytes);
+      });
     }
   });
 }
