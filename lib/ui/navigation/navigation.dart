@@ -124,7 +124,10 @@ final GoRouter router = GoRouter(
     ),
     GoRoute(
       path: '/${Constants.navHome}',
-      pageBuilder: (context, state) => _page(state, HomeScreen()),
+      pageBuilder: (context, state) => _page(
+        state,
+        HomeScreen(open: state.uri.queryParameters['open'], opened: state.uri),
+      ),
     ),
     GoRoute(
       path: '/auth-action',

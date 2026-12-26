@@ -40,6 +40,7 @@ import {channelSwitches, deliveryState, isWhatsappOptOut, parseMsg91Webhook, rec
 import {languageOr} from "./languages.js";
 import {applyPushText, hasPushText, applyTemplate, emailButton, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
+import {createPushEventTriggers} from "./push_events.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
 export {reportAiOutput} from "./ai_reports.js";
 export {operationalCommand, operationalPractitioners} from "./operational_scheduling.js";
@@ -107,11 +108,16 @@ const REGION = "asia-south1";
 
 export const {
   dispatchEventNotifications, notifyAccountCreated, notifyAccountApproved,
-  notifyMemberApproved, notifyAppointmentChanged, notifyInvoiceChanged, notifyPatientRequest,
+  notifyMemberApproved, notifyAppointmentChanged, notifyInvoiceChanged,
 } = createNotificationHandlers(
   async (job) => sendNotification(job, await providerSelection()),
   configuredSecrets(MSG91_AUTH_KEY),
 );
+
+export const {
+  pushVisitReminders, pushVisitChanged, pushPrescriptionShared, pushDocumentShared, pushPatientMessage, pushTeamMessage,
+  notifyPatientRequest, pushRequestAnswered, pushAccessRequest, pushPaymentLink, pushOnlinePayment, pushStaffReminder, pushClinicSignUp,
+} = createPushEventTriggers();
 
 interface ProviderSelection {
   primary: NotificationProviderName;
