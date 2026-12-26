@@ -30,6 +30,7 @@ import '../../../data/datasources/workflow_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../services/firestore_services.dart';
 import '../../../services/session_controller.dart';
+import '../../widgets/push_prompt_banner.dart';
 import '../../widgets/sign_out.dart';
 import 'appointment/tab_appointments.dart';
 import 'dashboard/clinic_overview.dart';
@@ -891,6 +892,7 @@ class _HomeScreenState extends State<HomeScreen> {
             PlatformAnnouncementBanner(
               patient: session.role == AppRole.patient,
             ),
+            PushPromptBanner(patient: session.role == AppRole.patient),
             Expanded(
               child: Stack(
                 children: [

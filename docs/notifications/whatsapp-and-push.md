@@ -16,6 +16,19 @@ the web app. SMS still waits for DLT approval; email already works.
   Each device's token is stored by the server (`users/{uid}/push_tokens`);
   expired tokens are removed automatically. Signing out stops that device's
   reminders. Windows, macOS and Linux builds show a note instead.
+- **Offer after sign-in.** Where a device can receive notifications and has
+  not been asked, a bar above the workspace offers **Turn on**. Closing it is
+  remembered on that device; the card in Preferences stays.
+- **Send a test.** The App notifications card sends one notification to the
+  device in hand after about 8 seconds, so the app can be closed first (an open
+  app shows a message at the bottom instead of a notification).
+- **Staff alerts.** When a patient books online or asks to cancel or move a
+  visit, the visit's doctor (every doctor if none is chosen), reception and
+  clinic admins get an app notification, if they turned notifications on. The
+  text never names the patient. Code: `functions/src/staff_alerts.ts`.
+- **Patients.** Turning notifications on is the agreement to app
+  notifications about visits. Email and SMS still need the booking's consent,
+  and a "no" under Profile and consent stops app notifications.
 - **WhatsApp.** Template parameters are cleaned the way Meta requires (no new
   lines or long runs of spaces), the namespace is optional (newer templates
   have none) and the template language is a setting (`en` by default).
@@ -79,9 +92,8 @@ clinic turns its reminder rule on. No Firestore rule or index changes.
    web too. Until the variable exists the card says notifications work in the
    phone apps.
 
-To test: sign in on a phone, open Preferences > App notifications > **Turn
-on**, then as the platform owner send a test notification with channel
-`push` (it goes to your own devices).
+To test: sign in, open Preferences > App notifications > **Turn on**, then
+**Send a test** and close the app or switch to another one.
 
 ### 3. WhatsApp through MSG91
 

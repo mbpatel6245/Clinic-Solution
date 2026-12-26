@@ -185,7 +185,27 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
     }
   }
 
+  /// Asks first: an ended visit cannot be joined by video again.
   Future<void> _end() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.tr('video', 'endTitle')),
+        content: Text(context.tr('video', 'endFinalBody')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.tr('video', 'cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('video-end-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.tr('video', 'endForAll')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await _repo.end(widget.visit.id);

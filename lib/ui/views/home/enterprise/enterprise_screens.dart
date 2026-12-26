@@ -39,6 +39,8 @@ import '../../../../core/design/app_theme.dart';
 import '../../../../core/utils/csv.dart';
 import '../../../../core/utils/form_checks.dart';
 import '../../../../features/clinical/presentation/clinical_record_overview.dart';
+import '../../../../features/referrals/presentation/referral_letters_panel.dart';
+import '../../../../features/vaccination/presentation/vaccine_schedule_dialog.dart';
 import '../../../../features/video_consult/data/video_consult_repository.dart';
 import '../../../../features/video_consult/presentation/video_fee_clinic.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -2472,16 +2474,22 @@ class VaccinationScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            _heading(
+              context,
+              context.tr('admin', 'vaccination'),
+              context.tr('admin', 'recordDosesBatchesVaccinatorsAnd'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
-                Expanded(
-                  child: _heading(
-                    context,
-                    context.tr('admin', 'vaccination'),
-                    context.tr('admin', 'recordDosesBatchesVaccinatorsAnd'),
-                  ),
-                ),
                 FilledButton.icon(
+                  onPressed: () => _schedule(context, snapshot.data!),
+                  icon: const Icon(Icons.checklist_outlined),
+                  label: Text(context.tr('vaccineSchedule', 'open')),
+                ),
+                OutlinedButton.icon(
                   onPressed: () => _dialog(context),
                   icon: const Icon(Icons.vaccines_outlined),
                   label: Text(context.tr('admin', 'recordDose')),
@@ -2541,6 +2549,48 @@ class VaccinationScreen extends StatelessWidget {
       );
     },
   );
+
+  /// Chooses from India's schedule, then records the doses or writes a
+  /// referral letter for them.
+  Future<void> _schedule(
+    BuildContext context,
+    List<VaccinationRecord> records,
+  ) async {
+    final service = context.read<FirebaseFireStore>();
+    final session = context.read<SessionController>();
+    final clinic = service.activeClinicId;
+    final choice = await showVaccineSchedule(
+      context,
+      patient: patient,
+      patients: patient == null ? service.streamPatients() : null,
+      records: records,
+      canRefer: session.can(AppFeature.createPrescription),
+      vaccinator:
+          session.roles.contains(AppRole.vaccinator) ||
+              session.roles.contains(AppRole.doctor)
+          ? session.displayName
+          : '',
+    );
+    if (choice == null || !context.mounted) return;
+    if (service.activeClinicId != clinic) {
+      _notice(context, RevampLabels.of(context).text('clinicChanged'));
+      return;
+    }
+    if (choice.referred.isNotEmpty) {
+      await writeReferralLetter(
+        context,
+        patient: choice.patient,
+        reason: context
+            .tr('vaccineSchedule', 'referReason')
+            .replaceAll('{vaccines}', choice.referred.join(', ')),
+      );
+      return;
+    }
+    await _saveOrTell(
+      context,
+      (service) => Future.wait(choice.records.map(service.saveVaccination)),
+    );
+  }
 
   Future<void> _dialog(BuildContext context, [VaccinationRecord? old]) async {
     final patientName = TextEditingController(
