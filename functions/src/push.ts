@@ -3,6 +3,9 @@ import type {BatchResponse, MulticastMessage} from "firebase-admin/messaging";
 import {createHash} from "node:crypto";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {getFirestore} from "firebase-admin/firestore";
+import {getMessaging} from "firebase-admin/messaging";
+import {logger} from "firebase-functions";
+import {channelSwitches} from "./whatsapp_consent.js";
 import {ProviderError, type NotificationJob, type SendResult} from "./notification_provider.js";
 
 /**
@@ -43,6 +46,20 @@ export async function hasPushDevice(db: Firestore, uid: string, now = new Date()
   return (await activePushTokens(db, uid, now)).length > 0;
 }
 
+/** One notification as Android, Apple devices and browsers expect it. */
+function pushMessage(tokens: string[], title: string, body: string, event: string, appUrl: string): MulticastMessage {
+  return {
+    tokens,
+    notification: {title, body: body.slice(0, 500)},
+    data: {kind: "reminder", event, link: "/home"},
+    // The same tag replaces the last notification of that event. Staff alerts
+    // carry none: each one is about another visit.
+    android: {priority: "high", notification: {channelId: "reminders", ...(event.startsWith("staff_") ? {} : {tag: event})}},
+    apns: {payload: {aps: {sound: "default"}}},
+    webpush: {fcmOptions: {link: `${appUrl.replace(/\/$/, "")}/home`}},
+  };
+}
+
 export async function sendPush(
   db: Firestore,
   messenger: PushMessenger,
@@ -52,14 +69,8 @@ export async function sendPush(
   const tokens = await activePushTokens(db, job.recipient);
   if (!tokens.length) throw new ProviderError("The patient has not turned on app notifications on any device", false);
   // Reminder text only: never a diagnosis, prescription or lab value.
-  const response = await messenger.sendEachForMulticast({
-    tokens: tokens.map((t) => t.token),
-    notification: {title: job.subject || job.clinicName, body: job.message.slice(0, 500)},
-    data: {kind: "reminder", event: job.event ?? "appointment_reminder", link: "/home"},
-    android: {priority: "high", notification: {channelId: "reminders", tag: job.event ?? "reminder"}},
-    apns: {payload: {aps: {sound: "default"}}},
-    webpush: {fcmOptions: {link: `${appUrl.replace(/\/$/, "")}/home`}},
-  });
+  const response = await messenger.sendEachForMulticast(pushMessage(
+    tokens.map((t) => t.token), job.subject || job.clinicName, job.message, job.event ?? "appointment_reminder", appUrl));
   const gone = response.responses
     .map((r, i) => (!r.success && GONE.has(r.error?.code ?? "") ? tokens[i].ref : null))
     .filter((ref) => ref !== null);
@@ -73,8 +84,26 @@ export async function sendPush(
   );
 }
 
-/** Registers or removes this device's push token for the signed-in user. */
-export function createPushTokenHandler(db: Firestore, now: () => Date = () => new Date()) {
+/** Time to leave the app: an open app shows a message, not a notification. */
+const TEST_DELAY_MS = 8_000;
+const TEST_GAP_MS = 20_000;
+
+export interface PushTestTools {
+  messenger: () => PushMessenger;
+  wait: (ms: number) => Promise<unknown>;
+  appUrl: () => string;
+}
+const testTools: PushTestTools = {
+  messenger: () => getMessaging(),
+  wait: (ms) => new Promise((done) => setTimeout(done, ms)),
+  appUrl: () => process.env.CLINIC_APP_URL || "https://uvilo.in",
+};
+
+/**
+ * Registers or removes this device's push token for the signed-in user, or
+ * sends one test notification to this device only.
+ */
+export function createPushTokenHandler(db: Firestore, now: () => Date = () => new Date(), tools: PushTestTools = testTools) {
   return async (request: {auth?: {uid: string} | null; data: Record<string, unknown>}) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
     const input = request.data ?? {};
@@ -84,6 +113,26 @@ export function createPushTokenHandler(db: Firestore, now: () => Date = () => ne
     if (input.action === "remove") {
       await ref.delete();
       return {status: "removed"};
+    }
+    if (input.action === "test") {
+      const switches = channelSwitches((await db.doc("platform_settings/notifications").get()).data()?.channels);
+      if (!switches.push) throw new HttpsError("failed-precondition", "App notifications are switched off for Uvilo");
+      await db.runTransaction(async (tx) => {
+        const device = (await tx.get(ref)).data();
+        if (!device) throw new HttpsError("failed-precondition", "Turn on app notifications on this device first");
+        if (now().getTime() - (device.tested_at?.toMillis?.() ?? 0) < TEST_GAP_MS) {
+          throw new HttpsError("resource-exhausted", "A test was just sent. Try again in a moment");
+        }
+        tx.update(ref, {tested_at: now()});
+      });
+      await tools.wait(TEST_DELAY_MS);
+      const sent = (await tools.messenger().sendEachForMulticast(pushMessage(
+        [token], "Uvilo", "Test: app notifications work on this device.", "push_test", tools.appUrl()))).responses[0];
+      if (sent?.success) return {status: "sent"};
+      const code = sent?.error?.code ?? "unknown";
+      logger.warn("Test app notification failed", {platform: String(input.platform ?? ""), code});
+      if (GONE.has(code)) await ref.delete();
+      throw new HttpsError("unavailable", "The test notification could not be sent");
     }
     if (input.action !== "register") throw new HttpsError("invalid-argument", "Unsupported action");
     const platform = String(input.platform ?? "");

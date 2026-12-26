@@ -30,6 +30,8 @@ are from the flow review of 23 December 2026.
 4. **After the visit.** The clinic prints or releases the documents. Reception
    makes the invoice, records payment and prints or shares the receipt, or sends an online payment link.
 5. **Next step.** Follow-up, treatment plan, vaccination or referral letter.
+   Vaccines are chosen from India's schedule by age, then given here or put in
+   a referral letter to another place.
    Reminders go only to patients who agreed to them, and one still waiting
    can be cancelled.
 

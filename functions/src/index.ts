@@ -38,7 +38,7 @@ import {getMessaging} from "firebase-admin/messaging";
 import {sendPush} from "./push.js";
 import {channelSwitches, deliveryState, isWhatsappOptOut, parseMsg91Webhook, recordWhatsappReply} from "./whatsapp_consent.js";
 import {languageOr} from "./languages.js";
-import {applyPushText, applyTemplate, emailButton, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
+import {applyPushText, hasPushText, applyTemplate, emailButton, defaultTemplate, type MessageTemplate} from "./notification_templates.js";
 import {createNotificationHandlers} from "./event_notifications.js";
 export {prepareClinicalAiDraft} from "./clinical_ai_callable.js";
 export {reportAiOutput} from "./ai_reports.js";
@@ -107,7 +107,7 @@ const REGION = "asia-south1";
 
 export const {
   dispatchEventNotifications, notifyAccountCreated, notifyAccountApproved,
-  notifyMemberApproved, notifyAppointmentChanged, notifyInvoiceChanged,
+  notifyMemberApproved, notifyAppointmentChanged, notifyInvoiceChanged, notifyPatientRequest,
 } = createNotificationHandlers(
   async (job) => sendNotification(job, await providerSelection()),
   configuredSecrets(MSG91_AUTH_KEY),
@@ -206,7 +206,7 @@ async function sendNotification(
   if (!settings.channels[job.channel]) {
     return {provider: job.channel === "push" ? "fcm" : settings.primary, messageId: "", acceptedStatus: "channel_off"};
   }
-  if (job.event && job.channel === "push") {
+  if (job.event && job.channel === "push" && hasPushText(job.event)) {
     // Appointment, billing and account events: short text from the template
     // catalogue, with the clinic's name as the title.
     job = applyPushText(job);

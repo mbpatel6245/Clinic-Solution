@@ -30,6 +30,7 @@ Usual page: `AppPage` > `Column` > `AppPageHeading`, then `AppSection`s.
 | `ReviewFlowPage`, `ReviewBanner`, `ReviewCard`, `ReviewField` | `lib/ui/widgets/review_flow.dart` | Review, approve or confirm screens |
 | `AuthLayout`, `AuthTextField`, `AuthButton` | `lib/ui/widgets/auth_layout.dart` | Sign-in, register, recovery |
 | `AppNotificationsControl` | `lib/ui/widgets/app_notifications_control.dart` | Push notification setting |
+| `PushPromptBanner` | `lib/ui/widgets/push_prompt_banner.dart` | Offer to turn on push, above the workspace |
 | `AdaptiveWorkspace`, `AdaptiveContent` | `lib/shared/presentation/adaptive_workspace.dart` | App shell; main content with a side column |
 | `GuardedDialogContent` | `lib/shared/presentation/guarded_dialog_content.dart` | Dialogs that must close off when access changes |
 | `ClinicLogo`, `OrbytezaByline` | `lib/core/design/clinic_brand.dart` | Branding |
