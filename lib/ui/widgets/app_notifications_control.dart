@@ -62,6 +62,26 @@ class _AppNotificationsControlState extends State<AppNotificationsControl> {
     }
   }
 
+  Future<void> _sendTest() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(_t('testSoon'))));
+    try {
+      await _push.sendTest();
+    } catch (_) {
+      if (mounted) {
+        // Not behind "on its way", which is no longer true.
+        messenger
+          ?..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(_t('testFailed'))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -95,13 +115,18 @@ class _AppNotificationsControlState extends State<AppNotificationsControl> {
             ),
             if (state == PushState.blocked)
               Text(_t('blockedText'), style: text.bodySmall)
-            else if (on)
+            else if (on) ...[
               OutlinedButton(
                 key: const ValueKey('push-turn-off'),
                 onPressed: _busy ? null : () => _run(_push.disable),
                 child: Text(_t('turnOff')),
-              )
-            else
+              ),
+              TextButton(
+                key: const ValueKey('push-send-test'),
+                onPressed: _busy ? null : _sendTest,
+                child: Text(_t('sendTest')),
+              ),
+            ] else
               FilledButton.icon(
                 key: const ValueKey('push-turn-on'),
                 onPressed: _busy ? null : () => _run(_push.enable),

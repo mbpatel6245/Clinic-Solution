@@ -8,7 +8,14 @@ class _FakePush implements PushControls {
   _FakePush(this.current, {this.afterEnable = PushState.on});
   PushState current;
   final PushState afterEnable;
-  int enables = 0, disables = 0;
+  int enables = 0, disables = 0, tests = 0;
+  bool testFails = false;
+  @override
+  Future<void> sendTest() async {
+    tests++;
+    if (testFails) throw StateError('no');
+  }
+
   @override
   Future<PushState> state() async => current;
   @override
@@ -51,6 +58,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(push.disables, 1);
     expect(find.byKey(const ValueKey('push-turn-on')), findsOneWidget);
+  });
+
+  testWidgets('a test goes to this device, and a failure is said', (
+    tester,
+  ) async {
+    final push = _FakePush(PushState.on);
+    await _pump(tester, push);
+    await tester.tap(find.byKey(const ValueKey('push-send-test')));
+    await tester.pump();
+    expect(push.tests, 1);
+    expect(find.textContaining('about 10 seconds'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    push.testFails = true;
+    await tester.tap(find.byKey(const ValueKey('push-send-test')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('could not be sent'), findsOneWidget);
   });
 
   testWidgets('a refused prompt explains device settings, with no button', (
