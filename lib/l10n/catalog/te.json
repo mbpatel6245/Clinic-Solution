@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI సహాయం ప్రస్తుతం ఆఫ్‌లో ఉంది. వివరాలు మీరే నమోదు చేయండి.",
   "aiAssist.errorQuota": "ఈ క్లినిక్ నేటి AI పరిమితి అయిపోయింది. రేపు మళ్లీ ప్రయత్నించండి.",
   "aiAssist.errorUnverified": "AI సమాధానాన్ని మూలంతో సరిచూడలేకపోయాం, అందుకే చూపలేదు.",
-  "aiAssist.planBadge": "AI సహాయం · Solo మరియు పైన",
+  "aiAssist.planBadge": "AI సహాయం",
   "aiAssist.reason_incorrect": "తప్పు లేదా కల్పిత సమాచారం",
   "aiAssist.reason_offensive": "అభ్యంతరకరం లేదా అనుచితం",
   "aiAssist.reason_other": "ఇంకేదైనా",

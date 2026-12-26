@@ -409,7 +409,7 @@
   "aiAssist.errorQuota": "Today's AI allowance for this clinic is used up. Try again tomorrow.",
   "aiAssist.errorUnverified": "AI's answer could not be checked against the source, so it was not shown.",
   "aiAssist.numbersOnly": "AI reads only results that are numbers. Enter text results, such as Positive or Not detected, yourself.",
-  "aiAssist.planBadge": "AI assistance · Solo and above",
+  "aiAssist.planBadge": "AI assistance",
   "aiAssist.reason_incorrect": "Wrong or made-up information",
   "aiAssist.reason_offensive": "Offensive or inappropriate",
   "aiAssist.reason_other": "Something else",
