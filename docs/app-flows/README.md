@@ -41,10 +41,12 @@ are from the flow review of 23 December 2026.
 
 ## A video visit
 
-Reception opens a booked visit and presses **Make video visit**. The patient
+Reception opens a booked visit and presses **Make video visit**, which uses
+one of the plan's video visits for the month (or a pack visit). The patient
 agrees to a short consent, pays first if the clinic set a fee, and joins from
-the portal. The room opens 15 minutes before the visit and closes 1 hour after
-it. Calls are not recorded.
+the portal. Without Razorpay Route the fee is paid to the clinic's UPI QR and
+staff press **Fee received** before the patient can join. The room opens 15
+minutes before the visit and closes 1 hour after it. Calls are not recorded.
 
 ## A patient on their own
 
