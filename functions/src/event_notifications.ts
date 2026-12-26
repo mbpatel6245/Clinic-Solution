@@ -9,11 +9,17 @@ import {logger} from "firebase-functions";
 import {ProviderError, skippedStatus, type NotificationJob, type SendResult} from "./notification_provider.js";
 import {appointmentEvent, hasPushText} from "./notification_templates.js";
 import {hasPushDevice} from "./push.js";
-import {appointmentTime, enqueueStaffAlert, isPatient} from "./staff_alerts.js";
+import {appointmentTime, bookedByPatient, pushToTeam, saidNoToPush, visitPatientUid} from "./push_audience.js";
 
 const str = (value: unknown, fallback = "") => typeof value === "string" && value.trim() ? value.trim() : fallback;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 type Send = (job: NotificationJob) => Promise<SendResult>;
+
+/** The page an app notification opens, as an AppFeature name. */
+const OPENS: Record<string, string> = {
+  ...Object.fromEntries(["booked", "confirmed", "rescheduled", "cancelled", "completed"].map((e) => [`appointment_${e}`, "appointments"])),
+  invoice_created: "patientBilling", payment_received: "patientBilling",
+};
 
 /** Deterministic IDs prevent Firestore event redelivery from creating duplicate jobs. */
 export async function enqueueEvent(
@@ -36,7 +42,7 @@ export async function enqueueEvent(
     const recipient = recipients[channel];
     if (!recipient?.trim()) continue;
     const job: NotificationJob = {event, channel, recipient: recipient.trim(), patientName: data.name,
-      clinicName: data.clinic, message: "", templateLanguage: data.locale || "en", templateVariables: data.variables ?? {},
+      clinicName: data.clinic, message: "", ...(channel === "push" && OPENS[event] ? {open: OPENS[event]} : {}), templateLanguage: data.locale || "en", templateVariables: data.variables ?? {},
       ...(data.clinicId ? {clinicId: data.clinicId} : {})};
     try {
       await db.collection("notification_outbox").doc(`${hash(eventId)}_${channel}`).create({
@@ -132,23 +138,16 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     const clinic = (await db.doc(`clinics/${clinicId}`).get()).data();
     const appointmentAt = appointmentTime(after.scheduled_at, clinic?.timezone);
     // Booked by the patient, from the public page or signed in to the portal.
-    const creator = str(after.created_by);
-    const byPatient = !!creator && isPatient((await db.doc(`users/${creator}`).get()).data(), clinicId);
-    if (!before && (after.source === "public_web" || byPatient)) {
-      await enqueueStaffAlert(db, {eventId: event.id, event: "staff_online_booking", clinicId, clinicName: str(clinic?.name, "Clinic"),
-        practitionerId: str(after.practitioner_id), message: `New online booking for ${appointmentAt}. Open Uvilo to see it.`});
+    if (!before && (after.source === "public_web" || await bookedByPatient(db, clinicId, after))) {
+      await pushToTeam(db, {admins: true, reception: true, doctors: str(after.practitioner_id)}, {key: event.id, event: "staff_online_booking",
+        clinicId, clinicName: str(clinic?.name, "Clinic"), message: `New online booking for ${appointmentAt}. Open Uvilo to see it.`, open: "appointments"});
     }
-    let uid = str(after.patient_user_id);
-    if (!uid && str(after.patient_id)) {
-      const patient = (await db.doc(`clinics/${event.params.clinicId}/patients/${str(after.patient_id)}`).get()).data();
-      uid = str(patient?.user_id);
-    }
-    if (!uid && byPatient) uid = creator;
+    let uid = await visitPatientUid(db, clinicId, after);
     // Email and SMS need the consent given with the booking. Turning app
     // notifications on is itself the agreement to them, unless the patient
     // said no to them under Profile and consent.
     const consent = after.notification_consent === true;
-    if (uid && (await db.doc(`clinics/${clinicId}/patient_consents/${uid}`).get()).data()?.push === false) uid = "";
+    if (uid && await saidNoToPush(db, clinicId, uid)) uid = "";
     if (!consent && !uid) return;
     await enqueueEvent(event.id, kind, {email: consent ? str(after.email) : "", phone: consent ? str(after.phone) : "", uid,
       name: str(after.patient_name, "Patient"), clinic: str(clinic?.name, "Clinic"), locale: str(after.locale, "en"),
@@ -162,11 +161,15 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     const paid = Number(after.amount_paid ?? 0) - Number(before?.amount_paid ?? 0);
     if (before && paid <= 0) return;
     const patient = (await db.doc(`clinics/${event.params.clinicId}/patients/${after.patient_id}`).get()).data();
-    if (!patient || patient.notification_consent !== true) return;
+    if (!patient) return;
+    const consent = patient.notification_consent === true;
+    let uid = str(patient.user_id, str(after.patient_id));
+    if (uid && await saidNoToPush(db, event.params.clinicId, uid)) uid = "";
+    if (!consent && !uid) return;
     const clinic = (await db.doc(`clinics/${event.params.clinicId}`).get()).data();
     const amount = (value: unknown) => `${str(clinic?.currency, "INR")} ${Number(value ?? 0).toFixed(2)}`;
-    const recipient = {email: str(patient.email), phone: str(patient.phone), name: str(after.patient_name, "Patient"),
-      clinic: str(clinic?.name, "Clinic"), locale: str(patient.locale, "en"), uid: str(patient.user_id),
+    const recipient = {email: consent ? str(patient.email) : "", phone: consent ? str(patient.phone) : "", name: str(after.patient_name, "Patient"),
+      clinic: str(clinic?.name, "Clinic"), locale: str(patient.locale, "en"), uid,
       clinicId: event.params.clinicId};
     if (!before) await enqueueEvent(`${event.id}_invoice`, "invoice_created", {...recipient,
       variables: {invoice_id: event.params.invoiceId, amount: amount(after.total), balance: amount(after.balance)}});
@@ -174,19 +177,6 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
       variables: {invoice_id: event.params.invoiceId, amount: amount(paid), balance: amount(after.balance)}});
   });
 
-  /** A patient asks to move or cancel a visit: someone has to answer. */
-  const notifyPatientRequest = onDocumentCreated({document: "clinics/{clinicId}/patient_requests/{requestId}", region, retry: true}, async (event) => {
-    const request = event.data?.data();
-    if (!request || !["cancel", "reschedule"].includes(request.kind)) return;
-    const clinicId = event.params.clinicId;
-    const [clinic, visit] = await Promise.all([db.doc(`clinics/${clinicId}`).get(),
-      db.doc(`clinics/${clinicId}/appointments/${str(request.appointment_id, "none")}`).get()]);
-    const at = appointmentTime(request.original_start, clinic.data()?.timezone);
-    await enqueueStaffAlert(db, {eventId: event.id, event: "staff_change_request", clinicId, clinicName: str(clinic.data()?.name, "Clinic"),
-      practitionerId: str(visit.data()?.practitioner_id),
-      message: `A patient asks to ${request.kind === "cancel" ? "cancel" : "move"} the visit on ${at}. Open Uvilo to answer.`});
-  });
-
-  return {dispatchEventNotifications, notifyPatientRequest, notifyAccountCreated, notifyAccountApproved, notifyMemberApproved,
+  return {dispatchEventNotifications, notifyAccountCreated, notifyAccountApproved, notifyMemberApproved,
     notifyAppointmentChanged, notifyInvoiceChanged};
 }

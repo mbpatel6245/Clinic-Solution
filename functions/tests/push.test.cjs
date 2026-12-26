@@ -34,6 +34,10 @@ test('push goes to every device, drops expired tokens and reports a receipt',asy
   assert.deepEqual([...sent.tokens].sort(),['gone','good']);
   assert.equal(sent.notification.title,'Aarogya Clinic');
   assert.equal(sent.android.notification.channelId,'reminders');
+  assert.equal(sent.data.link,'/home');
+  await sendPush(db,messenger,{...job(u),open:'patientInbox'});
+  assert.equal(sent.data.link,'/home?open=patientInbox');
+  assert.equal(sent.webpush.fcmOptions.link,'https://uvilo.in/home?open=patientInbox');
   assert.equal((await db.doc(`users/${u}/push_tokens/${tokenId('gone')}`).get()).exists,false);
 });
 

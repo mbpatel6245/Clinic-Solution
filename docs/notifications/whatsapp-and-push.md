@@ -22,10 +22,35 @@ the web app. SMS still waits for DLT approval; email already works.
 - **Send a test.** The App notifications card sends one notification to the
   device in hand after about 8 seconds, so the app can be closed first (an open
   app shows a message at the bottom instead of a notification).
-- **Staff alerts.** When a patient books online or asks to cancel or move a
-  visit, the visit's doctor (every doctor if none is chosen), reception and
-  clinic admins get an app notification, if they turned notifications on. The
-  text never names the patient. Code: `functions/src/staff_alerts.ts`.
+- **What sends an app notification** (`functions/src/push_events.ts`,
+  `event_notifications.ts`; who gets it: `push_audience.ts`). Only people who
+  turned notifications on get one, and no text names a patient, a diagnosis, a
+  medicine, a result or the words of a message.
+
+  | Event | Goes to |
+  | --- | --- |
+  | Visit in 1 hour (in person or video) | Patient |
+  | Video visit in 15 minutes | Patient and the visit's doctor |
+  | Video visit started 5 to 15 minutes ago, patient not in it | Patient |
+  | Doctor or patient waiting in the video visit | The other side |
+  | Visit marked missed (within 48 hours) | Patient |
+  | Called in from the waiting room; visit became a video visit | Patient |
+  | Booked, confirmed, moved, cancelled, completed | Patient |
+  | Prescription, report, test request or care plan shared | Patient |
+  | New bill, payment link made by staff, payment receipt | Patient |
+  | Vaccination, follow-up or other reminder written by staff | Patient |
+  | Message or answer from the clinic | Patient |
+  | Message from a patient | Doctors (or the assigned one), clinic admins; reception unless it is medical |
+  | Question passed to a clinician | That doctor |
+  | Online booking; request to cancel or move a visit | The visit's doctor, reception, clinic admins |
+  | Records, correction and billing requests | Who may decide them |
+  | Online payment received | Clinic admins, accounts |
+  | Team message | The team, except the sender |
+  | Access request, and its answer | Clinic admins; the person who asked |
+  | New clinic waiting for approval | Platform owner |
+
+  Messages within two minutes make one notification. Tapping one opens the
+  page it is about (`/home?open=<AppFeature name>`).
 - **Patients.** Turning notifications on is the agreement to app
   notifications about visits. Email and SMS still need the booking's consent,
   and a "no" under Profile and consent stops app notifications.
