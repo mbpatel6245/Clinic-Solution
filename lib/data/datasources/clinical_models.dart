@@ -1,4 +1,5 @@
 import 'package:clinic_solution/core/store/store.dart';
+import '../../core/text/doctor_title.dart';
 
 DateTime? _dateTimeFrom(dynamic value) {
   if (value is Timestamp) return value.toDate();
@@ -397,6 +398,9 @@ class AppointmentModel {
   final bool notificationConsent;
   final String locale;
   final String practitionerId, practitionerName;
+
+  /// The doctor's name as shown to people, with "Dr.".
+  String get doctorName => doctorTitle(practitionerName);
   final int durationMinutes;
   final DateTime? arrivalAt;
   final String arrivalBy;

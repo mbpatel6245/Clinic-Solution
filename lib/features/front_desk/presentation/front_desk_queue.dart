@@ -227,9 +227,9 @@ class _FrontDeskQueueState extends State<FrontDeskQueue> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  selected.practitionerName.isEmpty
+                  selected.doctorName.isEmpty
                       ? p('unassigned')
-                      : selected.practitionerName,
+                      : selected.doctorName,
                 ),
                 if (_busy)
                   const AppLoadingBar()

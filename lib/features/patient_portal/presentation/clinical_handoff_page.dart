@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/text/doctor_title.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../ui/widgets/review_flow.dart';
 import '../data/patient_portal_repository.dart';
@@ -148,7 +149,7 @@ class _ClinicalHandoffPageState extends State<ClinicalHandoffPage> {
             ReviewBanner(
               title: _t('handoffRouted'),
               text: _t('handoffRoutedText')
-                  .replaceAll('{doctor}', _clinician ?? '')
+                  .replaceAll('{doctor}', doctorTitle(_clinician ?? ''))
                   .replaceAll(
                     '{date}',
                     _nextVisit == null

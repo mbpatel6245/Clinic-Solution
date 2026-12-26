@@ -230,7 +230,7 @@ class _PublicClinicScreenState extends State<PublicClinicScreen> {
                               leading: const Icon(
                                 Icons.medical_services_outlined,
                               ),
-                              title: Text(d.name),
+                              title: Text(d.title),
                               subtitle:
                                   d.specialty.isEmpty &&
                                       d.qualifications.isEmpty
@@ -365,7 +365,7 @@ PageMeta clinicPageMeta(PublicClinic clinic) {
   final place = clinic.city;
   final doctors = [
     for (final d in clinic.doctors)
-      if (d.name.isNotEmpty) d.name,
+      if (d.name.isNotEmpty) d.title,
   ];
   final specialties = {
     ...clinic.specialties,
@@ -435,7 +435,7 @@ PageMeta clinicPageMeta(PublicClinic clinic) {
             if (d.name.isNotEmpty)
               {
                 '@type': 'Person',
-                'name': d.name,
+                'name': d.title,
                 if (d.specialty.isNotEmpty) 'jobTitle': d.specialty,
               },
         ],

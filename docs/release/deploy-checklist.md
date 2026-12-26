@@ -626,4 +626,16 @@ firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
    roles, and turn off the permission to record. Otherwise the doctor sees
    **Start Recording**, while patients are told that calls are not recorded.
 
+## 32. "Dr." on doctors' messages and in video visits
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:patientPortalCommand,functions:videoConsultCommand
+```
+
+New portal messages from a doctor and the doctor's name in a video visit then
+start with **Dr.** Every other screen shows it from the app itself. Messages
+sent before the deploy keep the name they were sent with.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

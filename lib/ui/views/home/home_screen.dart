@@ -403,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     initialPrescription: _prescriptionToEdit,
                     initialTemplate: _prescriptionTemplate,
                     queueAppointmentId: _queueAppointmentId,
-                    practitionerName: session.displayName,
+                    practitionerName: session.professionalName,
                     onSaved: () {
                       _prescriptionPatient = null;
                       _prescriptionToEdit = null;
@@ -705,7 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    session.displayName,
+                    session.professionalName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
