@@ -1,5 +1,35 @@
 import '../../../data/datasources/clinical_models.dart';
 
+/// Most result rows one lab report keeps; the server checks the same limit.
+const maxLabRows = 100;
+
+final _grouped = RegExp(r'^[-+]?\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$');
+
+/// The number in a typed result, or null when it is words such as "Positive",
+/// "<0.01" or "1:80". Reads thousands commas: "7,250" and "1,50,000".
+double? parseLabNumber(String? text) {
+  final value = (text ?? '').trim();
+  final number = double.tryParse(
+    _grouped.hasMatch(value) ? value.replaceAll(',', '') : value,
+  );
+  return number != null && number.isFinite ? number : null;
+}
+
+/// A number without a needless ".0", or an empty string.
+String labNumberText(num? value) => value == null
+    ? ''
+    : value == value.roundToDouble()
+    ? value.toStringAsFixed(0)
+    : value.toString();
+
+/// "2 – 6", the range in words, or both; empty when the report gave none.
+String labRangeText({num? lower, num? upper, String words = ''}) => [
+  if (lower != null || upper != null)
+    '${lower == null ? '—' : labNumberText(lower)} – '
+        '${upper == null ? '—' : labNumberText(upper)}',
+  if (words.trim().isNotEmpty) words.trim(),
+].join(' · ');
+
 enum ClinicalArtifactKind { labOrder, labResult, carePlan }
 
 class ClinicalArtifact {

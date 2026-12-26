@@ -71,7 +71,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent.single, contains('Urea'));
     expect(find.text('Urea: 30.5 mg/dL'), findsOneWidget);
-    // "Positive" and similar results are never drafted; the doctor is told.
+    // A server from before text results leaves them out; the doctor is told.
     expect(
       find.textContaining('AI reads only results that are numbers.'),
       findsOneWidget,

@@ -103,6 +103,21 @@ test('reviewed results require collection, distinguish text values, and supersed
   assert.equal(all.filter(r=>r.superseded!==true).length,1);
   assert.equal(all.find(r=>r.superseded!==true).unit,'different unit');
 });
+test('worded ranges, sections and remarks reach the patient copy and the lab list',async()=>{
+  const f=await fixture();
+  const record={title:'Synthetic urine report',order_id:'',reported_date:today(),source_reference:'SYNTHETIC',review:'Reviewed',observations:[
+    {key:'ph',analyte:'pH',value:6,unit:'',lower:4.5,upper:8,section:'Urine routine'},
+    {key:'protein',analyte:'Protein',value:null,text_result:'Positive',unit:'',range_text:'Negative',section:'Urine routine',note:'Dipstick'}]};
+  await f.call({artifactId:'result',artifactKind:'labResult',operationId:'save-result',record});
+  await f.issue(1,{artifactId:'result',artifactKind:'labResult'});
+  const copy=(await f.copy('result').get()).data().record.observations;
+  assert.deepEqual([copy[0].unit,copy[1].range_text,copy[1].note],['','Negative','Dipstick']);
+  const rows=(await db.collection(`${f.base}/laboratory`).get()).docs.map(d=>d.data()),protein=rows.find(r=>r.record_type==='text_observation');
+  assert.deepEqual([protein.text_result,protein.range_text,protein.section,protein.notes],['Positive','Negative','Urine routine','Dipstick']);
+  // A draft saved before these fields existed can still be finished.
+  await f.call({artifactId:'old',artifactKind:'labResult',operationId:'save-old',record:{...record,observations:[{key:'a',analyte:'Synthetic',value:1,unit:'u'}]}});
+  await f.issue(1,{artifactId:'old',artifactKind:'labResult'});
+});
 test('stale drafts, other practitioners, disabled migration and disabled laboratory module fail closed',async()=>{
   const f=await fixture();await f.call();
   await assert.rejects(f.call({operationId:'stale'}),e=>e.code==='aborted');

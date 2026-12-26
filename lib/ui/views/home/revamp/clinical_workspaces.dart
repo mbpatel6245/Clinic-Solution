@@ -15,6 +15,7 @@ import 'lab_trend_chart.dart';
 import 'treatment_plan_card.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../features/patients/presentation/patient_picker.dart';
+import '../../../../features/clinical/domain/clinical_artifact.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_workspace.dart';
 
 class TemplateLibraryScreen extends StatelessWidget {
@@ -266,7 +267,9 @@ class LaboratoryScreen extends StatelessWidget {
       title: l.text('laboratory'),
       hint: l.text('labHint'),
       empty: l.text('noLabs'),
-      stream: context.read<FirebaseFireStore>().streamLabObservations(),
+      stream: context.read<FirebaseFireStore>().streamLabObservations(
+        includeText: true,
+      ),
       action: () => showDialog<void>(
         context: context,
         builder: (_) => const LabValueForm(),
@@ -287,8 +290,15 @@ class LaboratoryScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(item.reportedAt)}\n${item.value} ${item.unit}${item.outsideReportedRange ? ' · ${l.text('outsideRange')}' : ''}',
+                '${DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(item.reportedAt)}\n${[if (item.section.isNotEmpty) '${item.section}:', item.isText ? item.textResult : labNumberText(item.value), item.unit].join(' ').trim()}${item.outsideReportedRange ? ' · ${l.text('outsideRange')}' : ''}',
               ),
+              if (labRangeText(
+                    lower: item.lower,
+                    upper: item.upper,
+                    words: item.rangeText,
+                  )
+                  case final range when range.isNotEmpty)
+                Text('${context.tr('artifacts', 'referenceRange')}: $range'),
               if (item.corrections.isNotEmpty)
                 CorrectionHistoryButton(
                   corrections: item.corrections,
@@ -301,6 +311,8 @@ class LaboratoryScreen extends StatelessWidget {
                       'upper',
                     ])
                       key: l.text(key),
+                    'text_result': l.text('value'),
+                    'range_text': context.tr('artifacts', 'rangeText'),
                     'reported_at': context.tr('correct', 'reportDate'),
                   },
                 ),
@@ -316,7 +328,8 @@ class LaboratoryScreen extends StatelessWidget {
                     builder: (_) => LabValueForm(correcting: item),
                   ),
                 ),
-          onTap: () => _showSeries(context, item),
+          // Words have no trend to draw.
+          onTap: item.isText ? null : () => _showSeries(context, item),
         ),
       ),
     );
@@ -327,7 +340,9 @@ class LaboratoryScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text('${item.analyte} (${item.unit})'),
+        title: Text(
+          item.unit.isEmpty ? item.analyte : '${item.analyte} (${item.unit})',
+        ),
         content: SizedBox(
           width: 500,
           child: StreamBuilder<List<LabObservation>>(
@@ -390,6 +405,7 @@ class _LabValueFormState extends State<LabValueForm> {
       _unit = TextEditingController(),
       _lower = TextEditingController(),
       _upper = TextEditingController(),
+      _range = TextEditingController(),
       _reason = TextEditingController();
   PatientModel? _patient;
   late DateTime _date = widget.correcting?.reportedAt ?? DateTime.now();
@@ -406,7 +422,8 @@ class _LabValueFormState extends State<LabValueForm> {
         ? '${v.round()}'
         : '$v';
     _test.text = old.analyte;
-    _value.text = number(old.value);
+    _value.text = old.isText ? old.textResult : number(old.value);
+    _range.text = old.rangeText;
     _unit.text = old.unit;
     _lower.text = number(old.lower);
     _upper.text = number(old.upper);
@@ -414,7 +431,7 @@ class _LabValueFormState extends State<LabValueForm> {
 
   @override
   void dispose() {
-    for (final c in [_test, _value, _unit, _lower, _upper, _reason]) {
+    for (final c in [_test, _value, _unit, _lower, _upper, _range, _reason]) {
       c.dispose();
     }
     super.dispose();
@@ -446,16 +463,21 @@ class _LabValueFormState extends State<LabValueForm> {
                 const SizedBox(height: 16),
                 for (final (controller, key, number, requiredValue) in [
                   (_test, 'analyte', false, true),
-                  (_value, 'value', true, true),
-                  (_unit, 'unit', false, true),
+                  (_value, 'value', false, true),
+                  (_unit, 'unit', false, false),
                   (_lower, 'lower', true, false),
                   (_upper, 'upper', true, false),
+                  (_range, 'rangeText', false, false),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: TextFormField(
                       controller: controller,
-                      decoration: InputDecoration(labelText: l.text(key)),
+                      decoration: InputDecoration(
+                        labelText: key == 'rangeText'
+                            ? context.tr('artifacts', key)
+                            : l.text(key),
+                      ),
                       keyboardType: number
                           ? const TextInputType.numberWithOptions(
                               decimal: true,
@@ -466,13 +488,13 @@ class _LabValueFormState extends State<LabValueForm> {
                         if (v == null || v.trim().isEmpty) {
                           return requiredValue ? s.requiredField : null;
                         }
-                        if (number && (double.tryParse(v)?.isFinite != true)) {
+                        if (number && parseLabNumber(v) == null) {
                           return s.invalidNumber;
                         }
                         if (key == 'upper' &&
                             _lower.text.trim().isNotEmpty &&
-                            (double.tryParse(v) ?? double.negativeInfinity) <
-                                (double.tryParse(_lower.text) ??
+                            (parseLabNumber(v) ?? double.negativeInfinity) <
+                                (parseLabNumber(_lower.text) ??
                                     double.infinity)) {
                           return l.text('upperBelowLower');
                         }
@@ -533,16 +555,20 @@ class _LabValueFormState extends State<LabValueForm> {
     }
     setState(() => _saving = true);
     final service = context.read<FirebaseFireStore>();
+    final number = parseLabNumber(_value.text);
     final entered = LabObservation(
       id: old?.id ?? '',
       patientId: old?.patientId ?? _patient!.id,
       patientName: old?.patientName ?? _patient!.fullName,
       analyte: _test.text,
-      value: double.parse(_value.text),
+      value: number ?? 0,
+      textResult: number == null ? _value.text.trim() : '',
+      rangeText: _range.text,
+      section: old?.section ?? '',
       unit: _unit.text,
       reportedAt: _date,
-      lower: double.tryParse(_lower.text),
-      upper: double.tryParse(_upper.text),
+      lower: parseLabNumber(_lower.text),
+      upper: parseLabNumber(_upper.text),
       notes: old?.notes ?? '',
     );
     try {

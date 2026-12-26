@@ -11,7 +11,9 @@ import '../../l10n/ui_text.dart';
 import '../../services/clinical_ai_service.dart';
 import '../../ui/widgets/app_design.dart';
 import '../../ui/widgets/review_flow.dart';
+import '../clinical/domain/clinical_artifact.dart';
 import '../clinical/presentation/clinical_components.dart';
+import '../clinical/presentation/lab_ai_import.dart' show LabAiObservation;
 import 'ai_access.dart';
 import 'ai_report_button.dart';
 import 'ai_sharing_consent.dart';
@@ -56,20 +58,20 @@ class LabScanRow {
     required this.evidence,
     this.lower,
     this.upper,
+    this.rangeText = '',
+    this.section = '',
     this.uncertain = false,
   }) : analyte = TextEditingController(text: analyte),
        value = TextEditingController(text: value),
        unit = TextEditingController(text: unit);
   final TextEditingController analyte, value, unit;
-  final String evidence;
+  final String evidence, rangeText, section;
   final double? lower, upper;
   final bool uncertain;
   bool included = true, reviewed = false;
 
   bool get valid =>
-      analyte.text.trim().isNotEmpty &&
-      unit.text.trim().isNotEmpty &&
-      double.tryParse(value.text.trim())?.isFinite == true;
+      analyte.text.trim().isNotEmpty && value.text.trim().isNotEmpty;
 
   void dispose() {
     analyte.dispose();
@@ -77,12 +79,6 @@ class LabScanRow {
     unit.dispose();
   }
 }
-
-String _fmt(num? v) => v == null
-    ? ''
-    : v == v.roundToDouble()
-    ? v.toStringAsFixed(0)
-    : v.toString();
 
 /// Figma 25 "AI lab scan review": upload a PDF or photo of a lab report, let
 /// AI read it, then check the patient match and every value before anything
@@ -113,6 +109,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
   final List<LabScanRow> _rows = [];
   Map<String, dynamic> _report = const {};
   int _dropped = 0;
+  bool _textResults = false;
   bool _busy = false, _scanned = false, _matchChecked = false;
   bool _confirmed = false, _duplicateResolved = false;
   String _error = '';
@@ -169,14 +166,16 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
           if (raw is Map &&
               raw['analyte'] is String &&
               raw['unit'] is String &&
-              raw['value'] is num)
+              LabAiObservation.resultOf(raw) != null)
             LabScanRow(
               analyte: raw['analyte'] as String,
-              value: _fmt(raw['value'] as num),
+              value: LabAiObservation.resultOf(raw)!,
               unit: raw['unit'] as String,
               evidence: '${raw['evidence'] ?? ''}',
               lower: (raw['lower'] as num?)?.toDouble(),
               upper: (raw['upper'] as num?)?.toDouble(),
+              rangeText: '${raw['range_text'] ?? ''}',
+              section: '${raw['section'] ?? ''}',
               uncertain: raw['uncertain'] == true,
             ),
       ];
@@ -200,6 +199,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
         _rows.addAll(rows);
         _report = report;
         _dropped = (draft['dropped'] as num?)?.toInt() ?? 0;
+        _textResults = draft['textResults'] == true;
         _duplicate = duplicate;
         _scanned = true;
         if (rows.isEmpty) _error = _t('noResults');
@@ -539,7 +539,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(_t('resultsHint'), style: text.bodySmall),
-              if (_scanned) ...[
+              if (_scanned && !_textResults) ...[
                 const SizedBox(height: AppSpacing.xs),
                 const AiNumbersOnlyNote(),
               ],
@@ -607,9 +607,11 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
   }
 
   Widget _resultRow(int index, LabScanRow row) {
-    final range = row.lower != null || row.upper != null
-        ? '${_fmt(row.lower)}–${_fmt(row.upper)}'
-        : '';
+    final range = labRangeText(
+      lower: row.lower,
+      upper: row.upper,
+      words: row.rangeText,
+    );
     InputDecoration deco(String label) =>
         InputDecoration(labelText: label, isDense: true);
     return Container(
@@ -643,14 +645,10 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
             ),
           ),
           SizedBox(
-            width: 90,
+            width: 140,
             child: TextField(
               controller: row.value,
               enabled: row.included,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
               decoration: deco(_t('value')),
               onChanged: (_) => setState(() {}),
             ),
@@ -665,6 +663,7 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
             ),
           ),
           if (range.isNotEmpty) Text(range),
+          if (row.section.isNotEmpty) AppStatusPill(row.section),
           Tooltip(
             message: row.evidence,
             child: Text(
