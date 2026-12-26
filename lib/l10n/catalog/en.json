@@ -2961,7 +2961,7 @@
   "vaccineSchedule.within15Days": "Within 15 days of birth",
   "vaccineSchedule.pentavalent": "DTP, hepatitis B and Hib",
   "vaccineSchedule.endemicOnly": "Only in districts where Japanese encephalitis is common",
-  "vaccineSchedule.hpvNational": "One dose for girls aged 14, free in the national campaign",
+  "vaccineSchedule.hpvNational": "One dose for girls aged 14, free at government health centres",
   "vaccineSchedule.countsBirthDose": "The birth dose counts as dose 1",
   "vaccineSchedule.rotavirusBrand": "Not needed with a 2-dose brand",
   "vaccineSchedule.influenzaYearly": "2 doses 4 weeks apart, then every year up to age 5",
