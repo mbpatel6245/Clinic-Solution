@@ -153,7 +153,7 @@ class FrontDeskOverview extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    a.practitionerName,
+                    a.doctorName,
                     style: const TextStyle(
                       fontSize: AppFontSize.label,
                       color: UviloTheme.muted,

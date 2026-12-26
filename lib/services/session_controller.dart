@@ -5,6 +5,7 @@ import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/text/doctor_title.dart';
 import '../core/auth/app_role.dart';
 import '../data/datasources/enterprise_models.dart';
 import 'local_clinic_data.dart';
@@ -65,6 +66,11 @@ class SessionController extends ChangeNotifier {
   AppRole get role => _role;
   Set<AppRole> get roles => Set.unmodifiable(_roles);
   String get displayName => _displayName;
+
+  /// [displayName] as shown to other people: doctors get "Dr.".
+  String get professionalName => _roles.contains(AppRole.doctor)
+      ? doctorTitle(_displayName)
+      : _displayName;
 
   /// Who the access rules let delete clinic records, such as an expense or a
   /// stock item.

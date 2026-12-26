@@ -89,6 +89,8 @@ class _Nurse extends ChangeNotifier implements SessionController {
   @override
   String get displayName => 'Tara';
   @override
+  String get professionalName => 'Tara';
+  @override
   bool get clinicalArtifactsV1 => false;
   @override
   bool can(AppFeature feature) => true;

@@ -321,7 +321,7 @@ class _AppointmentCard extends StatelessWidget {
           child: Text(
             [
               '$date, $time',
-              appointment.practitionerName,
+              appointment.doctorName,
               appointment.phone,
               appointment.reason,
             ].where((value) => value.isNotEmpty).join(' • '),
@@ -937,7 +937,9 @@ class _AppointmentFormState extends State<_AppointmentForm> {
                 DropdownMenuItem(
                   value: d.id,
                   child: Text(
-                    d.specialty.isEmpty ? d.name : '${d.name} · ${d.specialty}',
+                    d.specialty.isEmpty
+                        ? d.title
+                        : '${d.title} · ${d.specialty}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1020,12 +1022,12 @@ class _AppointmentFormState extends State<_AppointmentForm> {
 
   String _doctorName() {
     if (_doctorId.isEmpty) {
-      return widget.appointment?.practitionerName.isNotEmpty == true
-          ? widget.appointment!.practitionerName
+      return widget.appointment?.doctorName.isNotEmpty == true
+          ? widget.appointment!.doctorName
           : context.tr('public', 'anyDoctor');
     }
     for (final d in widget.publicDoctors) {
-      if (d.id == _doctorId) return d.name;
+      if (d.id == _doctorId) return d.title;
     }
     return context.tr('public', 'anyDoctor');
   }

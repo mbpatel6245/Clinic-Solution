@@ -52,6 +52,8 @@ class _Session extends ChangeNotifier implements SessionController {
   @override
   String get displayName => 'Tara';
   @override
+  String get professionalName => 'Tara';
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

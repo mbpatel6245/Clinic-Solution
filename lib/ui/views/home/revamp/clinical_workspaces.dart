@@ -553,7 +553,7 @@ class _LabValueFormState extends State<LabValueForm> {
           old,
           entered,
           reason: _reason.text,
-          by: context.read<SessionController>().displayName,
+          by: context.read<SessionController>().professionalName,
         );
       }
       if (mounted) Navigator.pop(context);
@@ -589,7 +589,7 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> {
     try {
       await context.read<FirebaseFireStore>().sendStaffMessage(
         _text.text,
-        context.read<SessionController>().displayName,
+        context.read<SessionController>().professionalName,
       );
       _text.clear();
     } catch (_) {

@@ -1,5 +1,6 @@
 import 'package:clinic_solution/core/store/store.dart';
 
+import '../../../core/text/doctor_title.dart';
 import '../../../core/platform/scoped_clinic_callable.dart';
 
 /// Where public pages live. Override per build with
@@ -21,6 +22,9 @@ class PublicDoctor {
     this.qualifications = '',
   });
   final String id, name, specialty, qualifications;
+
+  /// The name as shown to people, with "Dr.".
+  String get title => doctorTitle(name);
 }
 
 class PublicClinic {

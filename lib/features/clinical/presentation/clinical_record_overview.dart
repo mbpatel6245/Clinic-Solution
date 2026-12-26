@@ -333,8 +333,7 @@ class ClinicalRecordOverview extends StatelessWidget {
                   ? t('followUpAdvised')
                   : [
                       DateFormat.jm(locale).format(next.scheduledAt),
-                      if (next.practitionerName.isNotEmpty)
-                        next.practitionerName,
+                      if (next.doctorName.isNotEmpty) next.doctorName,
                     ].join(' · '),
             ),
         ],

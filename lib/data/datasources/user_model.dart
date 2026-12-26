@@ -1,5 +1,8 @@
 import 'package:clinic_solution/core/store/store.dart';
 
+import '../../core/auth/app_role.dart';
+import '../../core/text/doctor_title.dart';
+
 class UserModel {
   final String id;
   final String name;
@@ -30,6 +33,16 @@ class UserModel {
     this.requestedClinicName = '',
     required this.createdAt,
   });
+
+  /// [name] as shown to people: doctors get "Dr.".
+  String get shownName =>
+      [
+        role,
+        ...clinicRoles.values,
+        for (final roles in clinicRoleLists.values) ...roles,
+      ].any((r) => r.isNotEmpty && AppRole.fromValue(r) == AppRole.doctor)
+      ? doctorTitle(name)
+      : name;
 
   // Convert Firestore document to a User object
   factory UserModel.fromMap(Map<String, dynamic> data, String documentId) {
