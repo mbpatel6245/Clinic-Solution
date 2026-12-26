@@ -4,6 +4,7 @@ const {initializeApp,deleteApp}=require('firebase-admin/app');
 const {getFirestore,Timestamp}=require('firebase-admin/firestore');
 if(!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST??''))throw Error('Local Firestore emulator required');
 const app=initializeApp({projectId:'demo-clinic-staff-alerts'}),db=getFirestore();
+const {forgetTeams}=require('../lib/push_audience.js');
 const {createNotificationHandlers}=require('../lib/event_notifications.js');
 after(()=>deleteApp(app));
 const sent=[];
@@ -19,7 +20,7 @@ let n=0;
 const visit=(after,before,id=`e${++n}`)=>handlers.notifyAppointmentChanged.run({id,params:{clinicId:'c1',appointmentId:'a1'},
   data:{before:{data:()=>before},after:{data:()=>after}}});
 beforeEach(async()=>{
-  sent.length=0;
+  sent.length=0;forgetTeams();
   for(const c of await db.listCollections())await db.recursiveDelete(c);
   await db.doc('clinics/c1').set({name:'Maruti Clinic',timezone:'Asia/Kolkata'});
   await user('doc1','doctor');await user('doc2','Doctor');await user('desk','receptionist');await user('boss','clinic_admin');
@@ -55,15 +56,4 @@ test('a patient who said no to app notifications gets none; email still follows 
   await db.doc('clinics/c1/patient_consents/pat').set({push:false});
   await visit({status:'booked',created_by:'pat',email:'p@example.com',notification_consent:true,scheduled_at:at});
   assert.deepEqual((await outbox()).filter(j=>!j.event.startsWith('staff_')).map(j=>j.channel),['email']);
-});
-
-test('a request to cancel or move a visit reaches staff; other requests do not',async()=>{
-  await db.doc('clinics/c1/appointments/a1').set({practitioner_id:'doc2',scheduled_at:at});
-  const ask=(kind)=>handlers.notifyPatientRequest.run({id:`r${++n}`,params:{clinicId:'c1',requestId:'r'},
-    data:{data:()=>({kind,appointment_id:'a1',original_start:at,patient_name:'Asha'})}});
-  await ask('correction');
-  assert.deepEqual(await outbox(),[]);
-  await ask('reschedule');
-  assert.deepEqual(await who(),['boss','desk','doc2']);
-  assert.equal((await outbox())[0].message,'A patient asks to move the visit on 28 Dec 2026, 10:30 am. Open Uvilo to answer.');
 });

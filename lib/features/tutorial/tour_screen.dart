@@ -14,13 +14,18 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/ui_text.dart';
 import '../../ui/widgets/app_design.dart';
 import '../../ui/widgets/auth_layout.dart';
+import '../video_consult/data/video_consult_repository.dart';
 import 'app_tour.dart';
+import 'tour_scenes.dart';
 import 'tour_steps.dart';
 
 /// Short guide to Uvilo that needs no account: choose clinic or patient, go
 /// through a few steps, then sign in, sign up or book.
 class TourScreen extends StatefulWidget {
-  const TourScreen({super.key});
+  const TourScreen({super.key, this.video = clinicVideoEnabled});
+
+  /// Whether this build has video visits.
+  final bool video;
 
   @override
   State<TourScreen> createState() => _TourScreenState();
@@ -89,7 +94,7 @@ class _TourScreenState extends State<TourScreen> {
                   _TopBar(onSkip: () => _leave('/${Constants.navLogin}')),
                   Expanded(
                     child: audience == null
-                        ? _Welcome(onChoose: _choose)
+                        ? _Welcome(onChoose: _choose, video: widget.video)
                         : _steps(audience),
                   ),
                 ],
@@ -102,7 +107,7 @@ class _TourScreenState extends State<TourScreen> {
   }
 
   Widget _steps(TourAudience audience) {
-    final steps = tourSteps[audience]!;
+    final steps = tourStepsFor(audience, video: widget.video);
     final total = steps.length + 1;
     return Column(
       children: [
@@ -123,11 +128,7 @@ class _TourScreenState extends State<TourScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ExcludeSemantics(
-                child: LinearProgressIndicator(
-                  value: (_page + 1) / total,
-                  backgroundColor: AppColors.softLine,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
+                child: _Progress(page: _page, total: total),
               ),
               const SizedBox(height: AppSpacing.sm),
               Semantics(
@@ -244,24 +245,58 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Fills the height and centres short content; scrolls when text is large.
+/// One short bar for each page; the ones already read are filled.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.page, required this.total});
+  final int page;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (var i = 0; i < total; i++)
+        Expanded(
+          child: Container(
+            height: 5,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(
+              color: i <= page ? AppColors.primary : AppColors.softLine,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// A picture above its text. The picture keeps its
+/// place from page to page; the page scrolls when text is large.
 class _TourPage extends StatelessWidget {
-  const _TourPage({required this.children});
+  const _TourPage({
+    required this.picture,
+    required this.children,
+    this.share = 0.55,
+  });
+
+  /// How much of the height the picture takes.
+  final double share;
+  final Widget picture;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: (constraints.maxHeight - 32).clamp(0, double.infinity),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: (constraints.maxHeight * share).clamp(140, 360),
+            child: TourHero(child: picture),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ...children,
+        ],
       ),
     ),
   );
@@ -306,19 +341,20 @@ class _TourText extends StatelessWidget {
 }
 
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.onChoose});
+  const _Welcome({required this.onChoose, required this.video});
+  final bool video;
   final ValueChanged<TourAudience> onChoose;
 
   @override
   Widget build(BuildContext context) => _TourPage(
+    picture: _WelcomePicture(video: video),
+    share: 0.42,
     children: [
-      const Center(child: ClinicLogo(size: 88)),
-      const SizedBox(height: AppSpacing.lg),
       _TourText(
         title: context.tr('tour', 'welcome'),
         body: [context.tr('tour', 'welcomeBody')],
       ),
-      const SizedBox(height: AppSpacing.xl),
+      const SizedBox(height: AppSpacing.lg),
       for (final (audience, icon, title, hint) in const [
         (
           TourAudience.clinic,
@@ -345,91 +381,59 @@ class _Welcome extends StatelessWidget {
   );
 }
 
+/// The people and tools Uvilo brings together, around its logo.
+class _WelcomePicture extends StatelessWidget {
+  const _WelcomePicture({required this.video});
+  final bool video;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 300,
+    height: 200,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        const CircleAvatar(
+          radius: 62,
+          backgroundColor: AppColors.surface,
+          child: ClinicLogo(size: 84),
+        ),
+        for (final (icon, x, y) in [
+          (Icons.calendar_month_outlined, -0.85, -0.9),
+          (Icons.medication_outlined, -1.0, 0.6),
+          (Icons.auto_awesome, 0.85, -0.9),
+          (
+            video ? Icons.videocam_outlined : Icons.receipt_long_outlined,
+            1.0,
+            0.6,
+          ),
+        ])
+          Align(
+            alignment: Alignment(x, y),
+            child: CircleAvatar(
+              radius: 27,
+              backgroundColor: AppColors.softLine,
+              child: Icon(icon, size: 28, color: AppColors.primaryDark),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class _StepPage extends StatelessWidget {
   const _StepPage(this.step);
   final TourStep step;
 
   @override
   Widget build(BuildContext context) => _TourPage(
+    picture: TourPicture(step.scene),
     children: [
-      // A picture of the screen, not something to use or read out.
-      ExcludeSemantics(child: _ExampleScreen(step)),
-      const SizedBox(height: AppSpacing.lg),
       _TourText(
         title: context.tr(step.title.$1, step.title.$2),
         body: [for (final (space, key) in step.body) context.tr(space, key)],
       ),
     ],
-  );
-}
-
-class _ExampleScreen extends StatelessWidget {
-  const _ExampleScreen(this.step);
-  final TourStep step;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(AppSpacing.lg),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.soft, AppColors.softLine],
-      ),
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: CircleAvatar(
-            radius: 32,
-            backgroundColor: AppColors.primary,
-            child: Icon(step.icon, size: 32, color: AppColors.inverse),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        for (final example in step.examples)
-          Container(
-            margin: const EdgeInsets.only(top: AppSpacing.sm),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Row(
-              children: [
-                Icon(example.icon, size: 20, color: AppColors.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '${context.tr(example.label.$1, example.label.$2)} '
-                            '${example.value}'
-                        .trim(),
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: AppFontSize.bodyLarge,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (example.status case (final space, final key)?) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: AppStatusPill(
-                        context.tr(space, key),
-                        tone: example.tone,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-      ],
-    ),
   );
 }
 
@@ -443,15 +447,13 @@ class _ReadyPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final patient = audience == TourAudience.patient;
     return _TourPage(
+      share: 0.32,
+      picture: const Icon(
+        Icons.check_circle,
+        size: 130,
+        color: AppColors.inverse,
+      ),
       children: [
-        const Center(
-          child: Icon(
-            Icons.check_circle_outline,
-            size: 72,
-            color: AppColors.primary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         _TourText(
           title: context.tr('tour', 'readyTitle'),
           body: [context.tr('tour', patient ? 'readyPatient' : 'readyClinic')],

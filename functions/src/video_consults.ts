@@ -7,6 +7,8 @@ import {upiFeeLink, videoFeeTerms} from "./video_fees.js";
 import {refundVideoVisit, reserveVideoVisit} from "./video_credits.js";
 import {checkPaidService, recordPaidUsage} from "./paid_services.js";
 import {actorFor} from "./patient_portal.js";
+import {createPushEvents} from "./push_events.js";
+import {logger} from "firebase-functions";
 
 /**
  * Video consults on 100ms. Staff turn a booked visit into a video visit;
@@ -116,7 +118,9 @@ export function hmsApi(accessKey: string, secret: string, templateId: string, su
 const isPatientOf = (uid: string, a: DocumentData) =>
   a.created_by === uid || a.patient_id === uid || a.patient_user_id === uid;
 
-export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () => Date = () => new Date()) {
+export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () => Date = () => new Date(),
+  /** Tells the other side that someone is waiting. Never stops a join. */
+  waiting: (clinicId: string, appointmentId: string, visit: DocumentData, who: "doctor" | "patient") => Promise<void> = async () => {}) {
   return async (request: {auth?: {uid: string} | null; data: Record<string, unknown>}) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first");
     const uid = request.auth.uid, input = request.data ?? {};
@@ -218,6 +222,12 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
           video_consent: {given_by: uid, at: Timestamp.fromDate(at)},
           updated_at: FieldValue.serverTimestamp(),
         });
+      } else if (!a.video_host_at) {
+        await appointmentRef.update({video_host_at: Timestamp.fromDate(at), updated_at: FieldValue.serverTimestamp()});
+      }
+      if (role === VIDEO_ROLES.host ? !a.video_consent : !a.video_host_at) {
+        await waiting(clinicId, appointmentId, a, role === VIDEO_ROLES.host ? "doctor" : "patient")
+          .catch((error) => logger.warn("Video waiting notification failed", {error: String(error)}));
       }
       await audit("video_visit_joined", {role});
       const video = api();
@@ -290,7 +300,7 @@ const liveVideoApi = () => {
 };
 
 export const videoConsultCommand = onCall({region: "asia-south1", secrets: [HMS_ACCESS_KEY, HMS_SECRET]}, (request) =>
-  createVideoHandler(getFirestore(), liveVideoApi)({auth: request.auth, data: request.data}));
+  createVideoHandler(getFirestore(), liveVideoApi, () => new Date(), createPushEvents(getFirestore()).videoWaiting)({auth: request.auth, data: request.data}));
 
 export const closeVideoRoom = onDocumentUpdated(
   {document: "clinics/{clinicId}/appointments/{appointmentId}", region: "asia-south1", secrets: [HMS_ACCESS_KEY, HMS_SECRET]},

@@ -52,7 +52,7 @@ void main() {
     await _pump(tester, push);
     expect(banner, findsOneWidget);
     expect(push.enables, 0);
-    expect(find.textContaining('books online'), findsOneWidget);
+    expect(find.textContaining('new bookings'), findsOneWidget);
     await expectAccessible(tester);
     await tester.tap(find.text('Turn on'));
     await tester.pumpAndSettle();
@@ -63,7 +63,7 @@ void main() {
   testWidgets('stays closed once closed', (tester) async {
     final push = _FakePush(PushState.notAsked);
     await _pump(tester, push, patient: true);
-    expect(find.textContaining('appointment reminders'), findsOneWidget);
+    expect(find.textContaining('visit reminders'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     await _pump(tester, push, patient: true);

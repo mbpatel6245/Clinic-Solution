@@ -2,6 +2,7 @@ import 'package:clinic_solution/core/design/app_theme.dart';
 import 'package:clinic_solution/core/utils/locale_provider.dart';
 import 'package:clinic_solution/features/tutorial/app_tour.dart';
 import 'package:clinic_solution/features/tutorial/tour_screen.dart';
+import 'package:clinic_solution/features/tutorial/tour_scenes.dart';
 import 'package:clinic_solution/features/tutorial/tour_steps.dart';
 import 'package:clinic_solution/l10n/app_languages.dart';
 import 'package:clinic_solution/l10n/catalog/label_catalog.g.dart';
@@ -18,6 +19,7 @@ Future<GoRouter> _open(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   double textScale = 1,
+  bool video = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -26,7 +28,10 @@ Future<GoRouter> _open(
   final router = GoRouter(
     initialLocation: '/tour',
     routes: [
-      GoRoute(path: '/tour', builder: (_, _) => const TourScreen()),
+      GoRoute(
+        path: '/tour',
+        builder: (_, _) => TourScreen(video: video),
+      ),
       for (final path in ['/login', '/find', '/invite'])
         GoRoute(path: path, builder: (_, _) => page(path)),
       GoRoute(
@@ -109,9 +114,10 @@ void main() {
     await expectAccessible(tester);
     await _tap(tester, 'I work at a clinic');
     for (final title in [
-      'Set up your clinic',
       'Run the front desk',
       'Write prescriptions',
+      'Save typing with AI',
+      'See patients by video',
       'Keep bills clear',
       'Keep working offline',
     ]) {
@@ -119,7 +125,7 @@ void main() {
       await expectAccessible(tester);
       await _tap(tester, 'Continue');
     }
-    expect(find.text('Step 6 of 6'), findsOneWidget);
+    expect(find.text('Step 7 of 7'), findsOneWidget);
     expect(find.text('Continue'), findsNothing);
     await expectAccessible(tester);
     await _tap(tester, 'Register your clinic');
@@ -134,13 +140,27 @@ void main() {
     await _open(tester);
     await _tap(tester, 'I am a patient');
     expect(find.text('Find a clinic and book'), findsOneWidget);
-    for (var step = 2; step <= 5; step++) {
+    for (var step = 2; step <= 6; step++) {
       await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(find.text('Step $step of 5'), findsOneWidget);
+      expect(find.text('Step $step of 6'), findsOneWidget);
     }
     await _tap(tester, 'Find a clinic and book a visit');
     expect(find.text('page /find'), findsOneWidget);
+  });
+
+  testWidgets('a build without video visits does not teach them', (
+    tester,
+  ) async {
+    await _open(tester, video: false);
+    await _tap(tester, 'I work at a clinic');
+    expect(find.text('Step 1 of 6'), findsOneWidget);
+    for (final audience in TourAudience.values) {
+      expect(
+        tourStepsFor(audience, video: false).map((step) => step.scene),
+        isNot(contains(TourScene.video)),
+      );
+    }
   });
 
   testWidgets('skip opens sign-in', (tester) async {
@@ -153,10 +173,10 @@ void main() {
     await _open(tester);
     await _tap(tester, 'I am a patient');
     await _tap(tester, 'Continue');
-    expect(find.text('Step 2 of 5'), findsOneWidget);
+    expect(find.text('Step 2 of 6'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 5'), findsOneWidget);
+    expect(find.text('Step 1 of 6'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Welcome to Uvilo'), findsOneWidget);
@@ -176,8 +196,8 @@ void main() {
   testWidgets('fits a small phone with double text size', (tester) async {
     await _open(tester, size: const Size(320, 568), textScale: 2);
     for (final (audience, steps) in [
-      ('I work at a clinic', 6),
-      ('I am a patient', 5),
+      ('I work at a clinic', 7),
+      ('I am a patient', 6),
     ]) {
       await _tap(tester, audience);
       for (var step = 1; step < steps; step++) {
@@ -190,6 +210,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('pictures stand still when motion is turned off', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Center(child: TourPicture(TourScene.queue)),
+        ),
+      ),
+    );
+    await tester.pump();
+    final parts = tester.widgetList<FadeTransition>(
+      find.descendant(
+        of: find.byType(TourPicture),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(parts, isNotEmpty);
+    expect(parts.every((part) => part.opacity.value == 1), isTrue);
+  });
+
+  testWidgets('every picture fits in every language', (tester) async {
+    for (final language in AppLanguages.all) {
+      for (final scene in TourScene.values) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('${language.code}-$scene'),
+            locale: Locale(language.code),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Center(child: TourPicture(scene)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$language $scene');
+      }
+    }
+  });
+
   test('every text of the guide exists in every language', () {
     final keys = {
       ...labelCatalog['en']!.keys.where((key) => key.startsWith('tour.')),
@@ -198,10 +258,7 @@ void main() {
           for (final (space, key) in [
             step.title,
             ...step.body,
-            for (final example in step.examples) ...[
-              example.label,
-              ?example.status,
-            ],
+            ...tourSceneLabels[step.scene]!,
           ])
             '$space.$key',
       'signin.createPatient',

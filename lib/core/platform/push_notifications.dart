@@ -246,6 +246,18 @@ class PushNotifications implements PushControls {
   void _open(RemoteMessage message) {
     final link = '${message.data['link'] ?? ''}';
     // Only in-app paths: a notification can never send the app elsewhere.
-    if (link.startsWith('/') && !link.startsWith('//')) onOpenLink?.call(link);
+    if (!link.startsWith('/') || link.startsWith('//')) return;
+    // The time makes a second tap on the same kind of notification count.
+    final uri = Uri.parse(link);
+    onOpenLink?.call(
+      uri
+          .replace(
+            queryParameters: {
+              ...uri.queryParameters,
+              'at': '${DateTime.now().millisecondsSinceEpoch}',
+            },
+          )
+          .toString(),
+    );
   }
 }

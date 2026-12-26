@@ -55,7 +55,14 @@ import '../../widgets/app_design.dart';
 import '../../navigation/menu_order.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.open, this.opened});
+
+  /// The page a tapped notification asks for, as an [AppFeature] name. Pages
+  /// this person may not see, and unknown names, are ignored.
+  final String? open;
+
+  /// The address that carried [open]: a new one opens the page again.
+  final Uri? opened;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -78,6 +85,15 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _lastClinicId;
   late final _console = OwnerConsole();
   bool _passwordDialogShown = false;
+  late AppFeature? _toOpen = AppFeature.values.asNameMap()[widget.open];
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.opened != widget.opened) {
+      _toOpen = AppFeature.values.asNameMap()[widget.open];
+    }
+  }
 
   @override
   void dispose() {
@@ -678,6 +694,13 @@ class _HomeScreenState extends State<HomeScreen> {
         uid: ClinicAuth.instance.currentUser?.uid ?? '',
         onSignOut: () => _logOut(context),
       );
+    }
+    final toOpen = _toOpen;
+    if (toOpen != null) {
+      _toOpen = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _selectFeature(destinations, toOpen);
+      });
     }
     final selectedIndex = destinations
         .indexWhere((d) => d.feature == _selected)

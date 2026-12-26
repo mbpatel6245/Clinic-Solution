@@ -133,6 +133,11 @@
       {"order": "ASCENDING", "queryScope": "COLLECTION"},
       {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
     ]},
+    {"collectionGroup": "appointments", "fieldPath": "scheduled_at", "indexes": [
+      {"order": "ASCENDING", "queryScope": "COLLECTION"},
+      {"order": "DESCENDING", "queryScope": "COLLECTION"},
+      {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
+    ]},
     {"collectionGroup": "reminder_rules", "fieldPath": "status", "indexes": [
       {"order": "ASCENDING", "queryScope": "COLLECTION"},
       {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
