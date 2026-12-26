@@ -11,8 +11,8 @@ void main() {
     if (!figmaReview) return;
     await loadReviewFonts(tester);
     for (final (audience, title, steps) in [
-      ('clinic', 'I work at a clinic', 6),
-      ('patient', 'I am a patient', 5),
+      ('clinic', 'I work at a clinic', 7),
+      ('patient', 'I am a patient', 6),
     ]) {
       for (var step = 0; step <= steps; step++) {
         await captureScreen(
@@ -21,7 +21,7 @@ void main() {
           ChangeNotifierProvider(
             key: ValueKey('$audience-$step'),
             create: (_) => LocaleProvider(restore: false),
-            child: reviewApp(const TourScreen()),
+            child: reviewApp(const TourScreen(video: true)),
           ),
           width: 390,
           height: 844,
