@@ -115,7 +115,7 @@ const header = (address, name, value) => check(`${address} sends ${name}`, async
   // The local emulator does not serve parts of a file; iPhones need them.
   if (!local) {
     await check('the video can be played in parts', async () => {
-      const response = await get('/videos/uvilo-explainer.mp4', { headers: { Range: 'bytes=0-99' } });
+      const response = await get('/videos/uvilo-explainer-v2.mp4', { headers: { Range: 'bytes=0-99' } });
       assert.equal(response.status, 206);
       assert.equal((await response.arrayBuffer()).byteLength, 100);
     });
