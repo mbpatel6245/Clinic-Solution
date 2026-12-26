@@ -167,6 +167,17 @@ void main() {
                 practitionerName: 'Dr. Ananya Mehta',
                 durationMinutes: 20,
               ),
+              for (final (id, arrived) in [('m1', false), ('m2', true)])
+                AppointmentModel(
+                  id: id,
+                  patientName: 'Rajesh Kumar',
+                  phone: '',
+                  scheduledAt: DateTime(now.year - 1, 11, arrived ? 3 : 9, 11),
+                  reason: 'Blood pressure review',
+                  status: arrived ? 'confirmed' : 'booked',
+                  arrivalAt: arrived ? DateTime(now.year - 1, 11, 3, 11) : null,
+                  practitionerName: 'Dr. Ananya Mehta',
+                ),
               AppointmentModel(
                 id: 'a0',
                 patientName: 'Rajesh Kumar',

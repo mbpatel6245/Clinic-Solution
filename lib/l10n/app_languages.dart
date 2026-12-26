@@ -19,7 +19,7 @@ class AppLanguage {
   final String fontFamily;
 
   /// Asset loaded on first use. Null when the family is declared in pubspec
-  /// (Latin, Devanagari and Gujarati ship in every build).
+  /// (only Inter, so the first page does not wait for the other fonts).
   final String? fontAsset;
 }
 
@@ -39,18 +39,21 @@ abstract final class AppLanguages {
       nativeName: 'हिन्दी',
       englishName: 'Hindi',
       fontFamily: 'Noto Sans Devanagari',
+      fontAsset: 'assets/fonts/NotoSansDevanagari.ttf',
     ),
     AppLanguage(
       code: 'gu',
       nativeName: 'ગુજરાતી',
       englishName: 'Gujarati',
       fontFamily: 'Noto Sans Gujarati',
+      fontAsset: 'assets/fonts/NotoSansGujarati.ttf',
     ),
     AppLanguage(
       code: 'mr',
       nativeName: 'मराठी',
       englishName: 'Marathi',
       fontFamily: 'Noto Sans Devanagari',
+      fontAsset: 'assets/fonts/NotoSansDevanagari.ttf',
     ),
     AppLanguage(
       code: 'bn',
@@ -133,25 +136,50 @@ abstract final class AppLanguages {
   /// Font file for a language's script, for documents that load fonts
   /// themselves (prescription PDFs).
   static String scriptAsset(String code) =>
-      of(code).fontAsset ??
-      switch (of(code).fontFamily) {
-        'Noto Sans Devanagari' => 'assets/fonts/NotoSansDevanagari.ttf',
-        'Noto Sans Gujarati' => 'assets/fonts/NotoSansGujarati.ttf',
-        _ => 'assets/fonts/NotoSansRegular.ttf',
-      };
+      of(code).fontAsset ?? 'assets/fonts/NotoSansRegular.ttf';
 
   static final _loaded = <String, Future<void>>{};
 
-  /// Loads a language's script font the first time it is needed. Fonts for
-  /// the bundled families are already available, so this returns at once.
-  static Future<void> ensureFont(String code, {AssetBundle? bundle}) {
+  /// Loads a language's script font the first time it is needed, with the
+  /// Latin letters that go with it. English needs neither.
+  static Future<void> ensureFont(String code, {AssetBundle? bundle}) async {
     final language = of(code);
     final asset = language.fontAsset;
-    if (asset == null) return Future.value();
-    return _loaded[language.fontFamily] ??= () async {
-      final loader = FontLoader(language.fontFamily)
-        ..addFont((bundle ?? rootBundle).load(asset));
-      await loader.load();
-    }();
+    if (asset == null) return;
+    await Future.wait([
+      _loadFamily(language.fontFamily, [asset], bundle),
+      _loadLatin(bundle),
+    ]);
   }
+
+  /// Fonts for names and notes written in another script than the chosen
+  /// language. Call after the first page is shown.
+  static Future<void> loadCommonFonts() async {
+    await ensureFont('hi');
+    await ensureFont('gu');
+  }
+
+  static Future<void> _loadLatin(AssetBundle? bundle) =>
+      _loadFamily('Noto Sans', const [
+        'assets/fonts/NotoSansRegular.ttf',
+        'assets/fonts/NotoSansSemiBold.ttf',
+        'assets/fonts/NotoSansBold.ttf',
+      ], bundle);
+
+  static Future<void> _loadFamily(
+    String family,
+    List<String> assets,
+    AssetBundle? bundle,
+  ) => _loaded[family] ??= () async {
+    try {
+      final loader = FontLoader(family);
+      for (final asset in assets) {
+        loader.addFont((bundle ?? rootBundle).load(asset));
+      }
+      await loader.load();
+    } catch (_) {
+      _loaded.remove(family); // Try again next time.
+      rethrow;
+    }
+  }();
 }

@@ -29,6 +29,7 @@ import 'features/tutorial/app_tour.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'firebase_options.dart';
+import 'l10n/app_languages.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'ui/navigation/initial_location.dart';
 import 'ui/navigation/navigation.dart';
@@ -129,6 +130,7 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
       if (user != null) unawaited(LocalClinicData.cancelErase());
     });
     _startPushNotifications();
+    _loadCommonFonts();
     // The route pattern ('/c/:code'), never the address with its values.
     router.routerDelegate.addListener(() {
       AppInsights.pageOpened(
@@ -161,6 +163,15 @@ class _ClinicBootstrapState extends State<ClinicBootstrap> {
     }
     await _eraseIfDue(firestore);
     eraseSavedClinicData = _eraseAndRestart;
+  }
+
+  /// Other scripts' fonts, once the first page has been drawn.
+  void _loadCommonFonts() {
+    Timer(const Duration(seconds: 2), () {
+      AppLanguages.loadCommonFonts().catchError((Object error) {
+        debugPrint('Fonts could not load: $error');
+      });
+    });
   }
 
   /// App notifications: handlers now, and a quiet re-registration after each

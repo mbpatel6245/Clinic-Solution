@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:barcode/barcode.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:flutter/foundation.dart';
@@ -14,7 +16,9 @@ import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/payments_repository.dart';
 import '../../../core/platform/store_policy.dart';
+import '../domain/upi.dart';
 import 'bill_document.dart';
+import 'upi_payment.dart';
 import 'razorpay_checkout.dart';
 import '../../ai_credits/data/ai_credits_repository.dart';
 import '../../ai_credits/presentation/ai_credits_card.dart';
@@ -1231,8 +1235,12 @@ class PortalInvoicesSection extends StatefulWidget {
     this.invoices,
     this.opener,
     this.onAskAboutBill,
+    this.clinic,
   });
   final String clinicId, patientId;
+
+  /// For tests; defaults to the clinic in the store.
+  final Future<ClinicProfile> Function()? clinic;
   final PaymentsRepository? repository;
 
   /// Figma 66: lets the patient ask the clinic about a bill.
@@ -1265,6 +1273,28 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
           });
   String? _busyId;
   String _message = '';
+
+  /// The clinic, for its UPI ID. Null until loaded, or when it cannot be.
+  ClinicProfile? _clinic;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadClinic());
+  }
+
+  Future<void> _loadClinic() async {
+    try {
+      final clinic =
+          await (widget.clinic ?? () => loadBillClinic(widget.clinicId))();
+      if (mounted) setState(() => _clinic = clinic);
+    } catch (_) {
+      // The bills and the other ways to pay still work.
+    }
+  }
+
+  bool _hasQr(ClinicInvoice invoice) =>
+      _clinic != null && upiLink(_clinic!, invoice) != null;
 
   Future<void> _pay(ClinicInvoice invoice) async {
     setState(() {
@@ -1333,12 +1363,14 @@ class _PortalInvoicesSectionState extends State<PortalInvoicesSection> {
           money: money,
           onSelect: (i) => setState(() => _selectedId = i.id),
           onPay: _pay,
+          payOnline: (i) => !_hasQr(i),
         );
         final detail = selected == null
             ? null
             : _BillDetail(
                 invoice: selected,
                 money: money,
+                clinic: _hasQr(selected) ? _clinic : null,
                 onAsk: widget.onAskAboutBill,
                 onPrint: (invoice) => showBill(
                   context,
@@ -1470,11 +1502,15 @@ class _BillHistory extends StatelessWidget {
     required this.money,
     required this.onSelect,
     required this.onPay,
+    required this.payOnline,
   });
   final List<ClinicInvoice> invoices;
   final String? selectedId, busyId;
   final String Function(double) money;
   final ValueChanged<ClinicInvoice> onSelect, onPay;
+
+  /// False when the bill shows the clinic's own UPI QR instead.
+  final bool Function(ClinicInvoice) payOnline;
 
   @override
   Widget build(BuildContext context) {
@@ -1483,7 +1519,8 @@ class _BillHistory extends StatelessWidget {
     final locale = Localizations.localeOf(context).toString();
     final muted = text.labelSmall?.copyWith(color: AppColors.inkMuted);
     final compact = AdaptiveTheme.isCompact(context);
-    Widget action(ClinicInvoice invoice) => invoice.balance >= 1
+    Widget action(ClinicInvoice invoice) =>
+        invoice.balance >= 1 && payOnline(invoice)
         ? OutlinedButton(
             onPressed: busyId == null ? () => onPay(invoice) : null,
             child: Text(t('payNow')),
@@ -1617,17 +1654,7 @@ class _BillHistory extends StatelessWidget {
                         width: 110,
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: invoice.balance >= 1
-                              ? OutlinedButton(
-                                  onPressed: busyId == null
-                                      ? () => onPay(invoice)
-                                      : null,
-                                  child: Text(t('payNow')),
-                                )
-                              : TextButton(
-                                  onPressed: () => onSelect(invoice),
-                                  child: Text(t('viewBill')),
-                                ),
+                          child: action(invoice),
                         ),
                       ),
                     ],
@@ -1667,7 +1694,11 @@ class _BillDetail extends StatelessWidget {
     required this.money,
     required this.onPrint,
     this.onAsk,
+    this.clinic,
   });
+
+  /// Set when the bill can be paid by the clinic's own UPI QR.
+  final ClinicProfile? clinic;
   final void Function(ClinicInvoice invoice) onPrint;
   final ClinicInvoice invoice;
   final String Function(double) money;
@@ -1757,6 +1788,16 @@ class _BillDetail extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          if (clinic != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            UpiQr(clinic: clinic!, invoice: invoice),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              t('upiPatientNote'),
+              textAlign: TextAlign.center,
+              style: text.bodySmall,
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             key: const ValueKey('print-bill'),
@@ -1789,6 +1830,7 @@ Future<void> showRecordPaymentDialog(
   required Future<void> Function(ClinicInvoice updated) save,
   String recordedBy = '',
   void Function(ClinicInvoice updated)? onPrint,
+  String method = 'cash',
 }) => showDialog<void>(
   context: context,
   builder: (_) => _RecordPaymentDialog(
@@ -1796,6 +1838,7 @@ Future<void> showRecordPaymentDialog(
     save: save,
     recordedBy: recordedBy,
     onPrint: onPrint,
+    method: method,
   ),
 );
 
@@ -1805,7 +1848,9 @@ class _RecordPaymentDialog extends StatefulWidget {
     required this.save,
     required this.recordedBy,
     this.onPrint,
+    this.method = 'cash',
   });
+  final String method;
   final ClinicInvoice invoice;
   final Future<void> Function(ClinicInvoice updated) save;
   final String recordedBy;
@@ -1830,7 +1875,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
   );
   final _reference = TextEditingController();
   final _form = GlobalKey<FormState>();
-  String _method = 'cash';
+  late String _method = widget.method;
   final _errorKey = GlobalKey();
   bool _checkedReceipt = false;
   bool _checkedNoDuplicate = false;

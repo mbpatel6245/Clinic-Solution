@@ -3,6 +3,8 @@ import 'package:clinic_solution/core/store/rest/rest_store.dart';
 import 'package:clinic_solution/core/store/rest/rest_transport.dart';
 import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/features/patient_portal/data/patient_portal_repository.dart';
+import 'package:clinic_solution/data/datasources/clinical_models.dart';
+import 'package:clinic_solution/features/patient_portal/presentation/patient_portal_pages.dart';
 import 'package:clinic_solution/features/patient_portal/presentation/portal_chat.dart';
 import 'package:clinic_solution/features/patient_portal/presentation/patient_inbox_screen.dart';
 import 'package:clinic_solution/core/auth/app_role.dart';
@@ -54,6 +56,49 @@ void main() {
     await ref.set(data);
     await store.waitForPendingWrites();
   }
+
+  test('an open visit reads as missed or not seen once its day is over', () {
+    final day = DateTime(2026, 12, 20, 11);
+    String status(String stored, DateTime now, {DateTime? arrived}) =>
+        patientVisitStatus(
+          AppointmentModel(
+            id: 'a',
+            patientName: 'Asha',
+            phone: '',
+            scheduledAt: day,
+            status: stored,
+            arrivalAt: arrived,
+          ),
+          now,
+        );
+    final sameDay = DateTime(2026, 12, 20, 23, 59);
+    final nextDay = DateTime(2026, 12, 21);
+    expect(status('booked', sameDay), 'booked');
+    expect(status('booked', nextDay), 'no_show');
+    expect(status('confirmed', sameDay, arrived: day), 'confirmed');
+    expect(status('confirmed', nextDay, arrived: day), 'not_seen');
+    for (final closed in ['completed', 'cancelled', 'no_show']) {
+      expect(status(closed, nextDay), closed);
+    }
+  });
+
+  test('a time counts as taken only when the server says so', () async {
+    final start = DateTime.utc(2026, 12, 20, 5, 30);
+    expect(
+      await repo((input) async {
+        commands.add(input);
+        return {'status': 'taken'};
+      }).timeTaken(start),
+      isTrue,
+    );
+    expect(commands.single['start'], '2026-12-20T05:30:00.000Z');
+    expect(await repo((_) async => {'status': 'free'}).timeTaken(start), false);
+    // Offline, or a server that does not know the question yet.
+    expect(
+      await repo((_) async => throw StateError('offline')).timeTaken(start),
+      false,
+    );
+  });
 
   test(
     'messages come oldest first and reception reads logistics only',

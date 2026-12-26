@@ -131,32 +131,49 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
   Future<void> _importFromReport() async {
     final picked = await showLabAiImport(context, prepare: widget.labAiDraft!);
     if (picked == null || picked.isEmpty || !mounted) return;
-    String n(double? v) => v == null
-        ? ''
-        : v == v.roundToDouble()
-        ? v.toStringAsFixed(0)
-        : v.toString();
+    _addRows([
+      for (final o in picked)
+        _newRow()
+          ..analyte.text = o.analyte
+          ..value.text = o.result
+          ..unit.text = o.unit
+          ..lower.text = labNumberText(o.lower)
+          ..upper.text = labNumberText(o.upper)
+          ..rangeText.text = o.rangeText
+          ..section.text = o.section,
+    ]);
+  }
+
+  _ResultFields _newRow() => _ResultFields(
+    'row-${_rowSequence++}-${DateTime.now().microsecondsSinceEpoch}',
+  );
+
+  /// Adds drafted rows in place of empty ones. Rows past the limit are left
+  /// out, and the doctor is told how many.
+  void _addRows(List<_ResultFields> added) {
     setState(() {
       _rows.removeWhere((row) {
-        final empty = row
-            .capture()
-            .entries
-            .where((e) => e.key != 'key')
-            .every((e) => e.value.trim().isEmpty);
-        if (empty) row.dispose();
-        return empty;
+        if (!row.empty) return false;
+        row.dispose();
+        return true;
       });
-      for (final o in picked) {
-        if (_rows.length >= 50) break;
-        final row = _ResultFields(
-          'row-${_rowSequence++}-${DateTime.now().microsecondsSinceEpoch}',
+      final room = maxLabRows - _rows.length;
+      _rows.addAll(added.take(room));
+      final left = added.skip(room).toList();
+      for (final row in left) {
+        row.dispose();
+      }
+      if (left.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context
+                  .tr('artifacts', 'rowsLeftOut')
+                  .replaceAll('{max}', '$maxLabRows')
+                  .replaceAll('{count}', '${left.length}'),
+            ),
+          ),
         );
-        row.analyte.text = o.analyte;
-        row.value.text = n(o.value);
-        row.unit.text = o.unit;
-        row.lower.text = n(o.lower);
-        row.upper.text = n(o.upper);
-        _rows.add(row);
       }
     });
   }
@@ -188,33 +205,18 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
       ),
     );
     if (result == null || result.rows.isEmpty || !mounted) return;
+    _addRows([
+      for (final o in result.rows)
+        _newRow()
+          ..analyte.text = o.analyte.text.trim()
+          ..value.text = o.value.text.trim()
+          ..unit.text = o.unit.text.trim()
+          ..lower.text = labNumberText(o.lower)
+          ..upper.text = labNumberText(o.upper)
+          ..rangeText.text = o.rangeText
+          ..section.text = o.section,
+    ]);
     setState(() {
-      _rows.removeWhere((row) {
-        final empty = row
-            .capture()
-            .entries
-            .where((e) => e.key != 'key')
-            .every((e) => e.value.trim().isEmpty);
-        if (empty) row.dispose();
-        return empty;
-      });
-      String n(double? v) => v == null
-          ? ''
-          : v == v.roundToDouble()
-          ? v.toStringAsFixed(0)
-          : v.toString();
-      for (final o in result.rows) {
-        if (_rows.length >= 50) break;
-        final row = _ResultFields(
-          'row-${_rowSequence++}-${DateTime.now().microsecondsSinceEpoch}',
-        );
-        row.analyte.text = o.analyte.text.trim();
-        row.value.text = o.value.text.trim();
-        row.unit.text = o.unit.text.trim();
-        row.lower.text = n(o.lower);
-        row.upper.text = n(o.upper);
-        _rows.add(row);
-      }
       final collected = result.collectedOn;
       if (collected != null &&
           _reported.text.isEmpty &&
@@ -278,7 +280,7 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
             )
             .toList();
     final revision = (value['revision'] as num).toInt();
-    if (revision < 0 || rows.length > 50) {
+    if (revision < 0 || rows.length > maxLabRows) {
       throw StateError('Unsupported recovery');
     }
     setState(() {
@@ -599,30 +601,27 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                               children: [
                                 TextFormField(
                                   controller: row.value,
+                                  minLines: 1,
+                                  maxLines: 6,
+                                  maxLength: 4000,
+                                  buildCounter: _noCounter,
                                   decoration: InputDecoration(
                                     labelText: l('value'),
                                   ),
                                   onChanged: (_) => setState(() {}),
                                   validator: (v) {
-                                    if (v?.trim().isNotEmpty != true) {
-                                      return s.requiredField;
-                                    }
-                                    final number = double.tryParse(v!);
-                                    return number != null && !number.isFinite
-                                        ? s.invalidNumber
+                                    return v?.trim().isNotEmpty != true
+                                        ? s.requiredField
                                         : null;
                                   },
                                 ),
                                 TextFormField(
                                   controller: row.unit,
+                                  maxLength: 100,
+                                  buildCounter: _noCounter,
                                   decoration: InputDecoration(
                                     labelText: l('unit'),
                                   ),
-                                  validator: (v) =>
-                                      row.numeric &&
-                                          v?.trim().isNotEmpty != true
-                                      ? s.requiredField
-                                      : null,
                                 ),
                                 for (final bound in [
                                   (row.lower, 'lower'),
@@ -642,29 +641,60 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                                       if (v?.trim().isEmpty != false) {
                                         return null;
                                       }
-                                      if (!row.numeric ||
-                                          double.tryParse(v!)?.isFinite !=
-                                              true) {
-                                        return s.invalidNumber;
-                                      }
-                                      if (bound.$2 == 'upper' &&
-                                          double.tryParse(row.lower.text) !=
-                                              null &&
-                                          double.parse(v) <
-                                              double.parse(row.lower.text)) {
-                                        return s.invalidNumber;
-                                      }
-                                      return null;
+                                      final number = parseLabNumber(v),
+                                          lower = parseLabNumber(
+                                            row.lower.text,
+                                          );
+                                      return number == null ||
+                                              (bound.$2 == 'upper' &&
+                                                  lower != null &&
+                                                  number < lower)
+                                          ? s.invalidNumber
+                                          : null;
                                     },
                                   ),
                               ],
                             ),
+                            if (!row.showMore)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () =>
+                                            setState(() => row.moreOpen = true),
+                                  icon: const Icon(Icons.add),
+                                  label: Text(l('moreDetails')),
+                                ),
+                              )
+                            else ...[
+                              const SizedBox(height: 12),
+                              ArtifactFieldGrid(
+                                children: [
+                                  for (final (field, key, max) in [
+                                    (row.rangeText, 'rangeText', 500),
+                                    (row.section, 'section', 200),
+                                    (row.note, 'rowNote', 1000),
+                                  ])
+                                    TextFormField(
+                                      controller: field,
+                                      minLines: 1,
+                                      maxLines: 4,
+                                      maxLength: max,
+                                      buildCounter: _noCounter,
+                                      decoration: InputDecoration(
+                                        labelText: l(key),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
-                if (widget.labAiDraft != null && _rows.length < 50)
+                if (widget.labAiDraft != null && _rows.length < maxLabRows)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton.icon(
@@ -673,7 +703,7 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                       label: Text(context.tr('aiDraft', 'fillFromReport')),
                     ),
                   ),
-                if (widget.labAiScan != null && _rows.length < 50)
+                if (widget.labAiScan != null && _rows.length < maxLabRows)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton.icon(
@@ -683,17 +713,15 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
                       label: Text(context.tr('aiScan', 'openScan')),
                     ),
                   ),
-                if (_rows.length < 50)
+                if (_rows.length < maxLabRows)
                   OutlinedButton.icon(
                     onPressed: _busy
                         ? null
-                        : () => setState(
-                            () => _rows.add(
-                              _ResultFields(
-                                'row-${_rowSequence++}-${DateTime.now().microsecondsSinceEpoch}',
-                              ),
-                            ),
-                          ),
+                        : () => setState(() {
+                            // The next row is most often in the same section.
+                            final section = _rows.lastOrNull?.section.text;
+                            _rows.add(_newRow()..section.text = section ?? '');
+                          }),
                     icon: const Icon(Icons.add),
                     label: Text(l('addRow')),
                   ),
@@ -888,6 +916,13 @@ class _ClinicalArtifactEditorState extends State<ClinicalArtifactEditor> {
   );
 }
 
+Widget? _noCounter(
+  BuildContext context, {
+  required int currentLength,
+  required bool isFocused,
+  required int? maxLength,
+}) => null;
+
 class _ResultFields {
   _ResultFields(this.key);
   final String key;
@@ -895,16 +930,36 @@ class _ResultFields {
       value = TextEditingController(),
       unit = TextEditingController(),
       lower = TextEditingController(),
-      upper = TextEditingController();
-  bool get numeric => double.tryParse(value.text)?.isFinite == true;
+      upper = TextEditingController(),
+      rangeText = TextEditingController(),
+      section = TextEditingController(),
+      note = TextEditingController();
+  bool moreOpen = false;
+
+  /// Stays open once used, so clearing a field does not hide it.
+  bool get showMore => moreOpen =
+      moreOpen || [rangeText, section, note].any((c) => c.text.isNotEmpty);
+  bool get empty => [
+    analyte,
+    value,
+    unit,
+    lower,
+    upper,
+    rangeText,
+    note,
+  ].every((c) => c.text.trim().isEmpty);
   Map<String, Object?> input() => {
     'key': key,
     'analyte': analyte.text,
-    'value': numeric ? double.parse(value.text) : null,
-    'text_result': numeric ? '' : value.text,
+    'value': parseLabNumber(value.text),
+    'text_result': parseLabNumber(value.text) == null ? value.text : '',
     'unit': unit.text,
-    'lower': lower.text.isEmpty ? null : double.tryParse(lower.text),
-    'upper': upper.text.isEmpty ? null : double.tryParse(upper.text),
+    'lower': parseLabNumber(lower.text),
+    'upper': parseLabNumber(upper.text),
+    // Sent only when used: a server from before these fields refuses them.
+    if (rangeText.text.trim().isNotEmpty) 'range_text': rangeText.text,
+    if (section.text.trim().isNotEmpty) 'section': section.text,
+    if (note.text.trim().isNotEmpty) 'note': note.text,
   };
   Map<String, String> capture() => {
     'key': key,
@@ -913,6 +968,9 @@ class _ResultFields {
     'unit': unit.text,
     'lower': lower.text,
     'upper': upper.text,
+    'range_text': rangeText.text,
+    'section': section.text,
+    'note': note.text,
   };
   factory _ResultFields.fromRecovery(Map<String, dynamic> value) {
     final row = _ResultFields(value['key'] as String);
@@ -921,6 +979,10 @@ class _ResultFields {
     row.unit.text = value['unit'] as String;
     row.lower.text = value['lower'] as String;
     row.upper.text = value['upper'] as String;
+    // Missing in drafts kept from before these fields.
+    row.rangeText.text = value['range_text']?.toString() ?? '';
+    row.section.text = value['section']?.toString() ?? '';
+    row.note.text = value['note']?.toString() ?? '';
     return row;
   }
   factory _ResultFields.fromInput(Map<String, dynamic> value) =>
@@ -934,9 +996,21 @@ class _ResultFields {
         'unit': value['unit'] ?? '',
         'lower': value['lower']?.toString() ?? '',
         'upper': value['upper']?.toString() ?? '',
+        'range_text': value['range_text'],
+        'section': value['section'],
+        'note': value['note'],
       });
   void dispose() {
-    for (final field in [analyte, value, unit, lower, upper]) {
+    for (final field in [
+      analyte,
+      value,
+      unit,
+      lower,
+      upper,
+      rangeText,
+      section,
+      note,
+    ]) {
       field.dispose();
     }
   }

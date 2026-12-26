@@ -117,3 +117,44 @@ test('only changes that a page shows refresh it',()=>{
   assert.equal(clinicFactsChanged({name:'A',theme:1},{name:'A',theme:2}),false);
   assert.equal(clinicFactsChanged({working_days:[1]},{working_days:[1,2]}),true);
 });
+
+const {storePublicBooking,validatePublicBooking}=require('../lib/public_booking.js');
+const {createPatientPortalHandler}=require('../lib/patient_portal.js');
+test('online booking refuses a time that is taken',async()=>{
+  const f=await setup(),now=Date.now(),doctorId=`doctor-${n}`,run2=`${now}`.slice(-6);
+  await run({auth:f.admin,data:{clinicId:f.id,action:'publish',code:`page-${n}`,acceptingBookings:true}});
+  const at=(minutes)=>new Date(now+2*86400000+minutes*60000).toISOString();
+  let p=0;
+  const book=(minutes,extra={})=>storePublicBooking(db,validatePublicBooking({patientName:'Asha',phone:`+9190${run2}${String(++p).padStart(2,'0')}`,clinicId:f.id,scheduledAt:at(minutes),...extra},now),`ip-${f.id}-${p}`,now,false);
+  const visits=()=>db.collection(`clinics/${f.id}/appointments`).get().then(s=>s.size);
+  assert.equal((await book(0)).outcome,'booked');
+  assert.equal((await book(0)).outcome,'taken');
+  assert.equal((await book(10)).outcome,'taken','an overlapping time is taken too');
+  assert.equal((await book(15)).outcome,'booked','the next time is free');
+  assert.equal(await visits(),2,'a refused request stores nothing');
+  // Two people sending the same time at once.
+  const race=await Promise.all([book(60),book(60)]);
+  assert.deepEqual(race.map(r=>r.outcome).sort(),['booked','taken']);
+
+  // A second doctor makes room for one more, but not with a busy doctor.
+  await db.doc(`users/second-${f.id}`).set({status:'approved',role:'doctor',display_name:'Dr Two',clinic_ids:[f.id]});
+  assert.equal((await book(120,{doctorId})).outcome,'booked');
+  assert.equal((await book(120,{doctorId})).outcome,'taken');
+  assert.equal((await book(120)).outcome,'booked');
+  assert.equal((await book(120)).outcome,'taken');
+
+  // Cancelled visits free their time.
+  const all=await db.collection(`clinics/${f.id}/appointments`).get();
+  await Promise.all(all.docs.map(d=>d.ref.update({status:'cancelled'})));
+  assert.equal((await book(0)).outcome,'booked');
+
+  // A signed-in patient asks before sending. Nothing is written.
+  const uid=`patient-${f.id}`,portal=createPatientPortalHandler(db);
+  await db.doc(`users/${uid}`).set({status:'approved',role:'patient',clinic_ids:[f.id]});
+  const ask=(minutes)=>portal({auth:{uid},data:{clinicId:f.id,operationId:'op',kind:'checkTime',start:at(minutes)}});
+  assert.deepEqual(await ask(30),{status:'free'});
+  assert.deepEqual(await ask(0),{status:'free'},'the second doctor is free');
+  assert.equal((await book(0)).outcome,'booked');
+  assert.deepEqual(await ask(0),{status:'taken'});
+  assert.equal((await db.collection(`clinics/${f.id}/portal_receipts`).get()).size,0);
+});

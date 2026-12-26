@@ -72,6 +72,22 @@ void main() {
     }
   });
 
+  test('an unpaid bill prints with the UPI QR of the clinic', () async {
+    Future<int> size(String upiId) async => (await BillDocument.build(
+      invoice: invoice(paid: 0),
+      clinic: clinic.copyWith(upiId: upiId),
+    )).length;
+    final bytes = await BillDocument.build(
+      invoice: invoice(paid: 0),
+      clinic: clinic.copyWith(upiId: 'demo@okaxis'),
+    );
+    final folder = Platform.environment['BILL_PREVIEW'];
+    if (folder != null) {
+      File('$folder/bill-upi.pdf').writeAsBytesSync(bytes);
+    }
+    expect(await size('demo@okaxis'), greaterThan(await size('')));
+  });
+
   testWidgets('a bill that cannot load says so and can be tried again', (
     tester,
   ) async {

@@ -1,8 +1,9 @@
 import {createHash} from "node:crypto";
-import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
+import {FieldValue, Timestamp, getFirestore, type Firestore} from "firebase-admin/firestore";
 import {logger} from "firebase-functions";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {languageOr} from "./languages.js";
+import {onlineTimeTaken} from "./online_times.js";
 
 /**
  * Legacy single-clinic install. Only older app builds send bookings without a
@@ -100,6 +101,59 @@ export function validatePublicBooking(input: unknown, now: number): PublicBookin
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
+/** Checks the limits and the time, then stores the request, all in one transaction. */
+export async function storePublicBooking(
+  db: Firestore, booking: PublicBookingRequest, ip: string, now: number, appCheckVerified: boolean,
+): Promise<{outcome: "booked" | "taken" | "throttled"; appointmentId: string}> {
+  const hour = Math.floor(now / 3_600_000);
+  const day = Math.floor(now / 86_400_000);
+  const limits = db.collection("public_booking_limits");
+  const ipRef = limits.doc(hash(`ip:${ip}:${hour}`));
+  const phoneRef = limits.doc(hash(`phone:${booking.phone}:${day}`));
+  const targetClinic = booking.clinic_id || PUBLIC_BOOKING_CLINIC;
+  const publicPage = booking.clinic_id ? db.doc(`public_clinics/${booking.clinic_id}`) : null;
+  const appointment = db.collection(`clinics/${targetClinic}/appointments`).doc();
+
+  const outcome = await db.runTransaction(async (transaction) => {
+    const [ipDoc, phone, page] = await Promise.all([transaction.get(ipRef), transaction.get(phoneRef),
+      publicPage ? transaction.get(publicPage) : Promise.resolve(null)]);
+    // Only clinics that published a page and accept bookings take requests.
+    if (page && (page.data()?.published !== true || page.data()?.accepting_bookings !== true)) {
+      throw new HttpsError("failed-precondition", "This clinic is not taking online bookings");
+    }
+    const ipCount = Number(ipDoc.data()?.count ?? 0);
+    const phoneCount = Number(phone.data()?.count ?? 0);
+    if (
+      ipCount >= PUBLIC_BOOKING_LIMITS.perIpPerHour ||
+      phoneCount >= PUBLIC_BOOKING_LIMITS.perPhonePerDay ||
+      now - Number(phone.data()?.last_at ?? 0) < PUBLIC_BOOKING_LIMITS.phoneCooldownMs
+    ) return "throttled";
+    const expires = Timestamp.fromMillis(now + 2 * 86_400_000);
+    const doctor = page ? publicDoctor(page.data(), booking.doctor_id) : null;
+    const taken = await onlineTimeTaken(transaction, db, targetClinic, booking.scheduled_at_ms, doctor?.id);
+    transaction.set(ipRef, {count: ipCount + 1, last_at: now, expires_at: expires});
+    // The phone limit is untouched, so the patient can pick another time at once.
+    if (taken) return "taken";
+    transaction.set(phoneRef, {count: phoneCount + 1, last_at: now, expires_at: expires});
+    const {scheduled_at_ms: scheduledAt, clinic_id: _clinic, doctor_id: _doctor, ...fields} = booking;
+    transaction.create(appointment, {
+      ...fields,
+      ...(doctor ? {practitioner_id: doctor.id, practitioner_name: doctor.name, preferred_by_patient: true} : {}),
+      patient_id: "",
+      patient_name_search: fields.patient_name.toLowerCase(),
+      scheduled_at: Timestamp.fromMillis(scheduledAt),
+      status: "booked",
+      created_by: "",
+      source: "public_web",
+      app_check_verified: appCheckVerified,
+      created_at: FieldValue.serverTimestamp(),
+      updated_at: FieldValue.serverTimestamp(),
+    });
+    return "booked";
+  });
+  return {outcome, appointmentId: appointment.id};
+}
+
 /**
  * Anonymous appointment requests. Replaces the direct Firestore write that the
  * security rules used to allow for signed-out visitors, so every request is
@@ -121,53 +175,13 @@ export const submitPublicBooking = onCall(
     if (disabled.includes("appointments") && disabled.includes("reception")) {
       throw new HttpsError("failed-precondition", "Online booking is not available");
     }
-    const hour = Math.floor(now / 3_600_000);
-    const day = Math.floor(now / 86_400_000);
-    const limits = db.collection("public_booking_limits");
-    const ipRef = limits.doc(hash(`ip:${request.rawRequest.ip ?? "unknown"}:${hour}`));
-    const phoneRef = limits.doc(hash(`phone:${booking.phone}:${day}`));
-    const targetClinic = booking.clinic_id || PUBLIC_BOOKING_CLINIC;
-    const publicPage = booking.clinic_id ? db.doc(`public_clinics/${booking.clinic_id}`) : null;
-    const appointment = db.collection(`clinics/${targetClinic}/appointments`).doc();
-
-    const accepted = await db.runTransaction(async (transaction) => {
-      const [ip, phone, page] = await Promise.all([transaction.get(ipRef), transaction.get(phoneRef),
-        publicPage ? transaction.get(publicPage) : Promise.resolve(null)]);
-      // Only clinics that published a page and accept bookings take requests.
-      if (page && (page.data()?.published !== true || page.data()?.accepting_bookings !== true)) {
-        throw new HttpsError("failed-precondition", "This clinic is not taking online bookings");
-      }
-      const ipCount = Number(ip.data()?.count ?? 0);
-      const phoneCount = Number(phone.data()?.count ?? 0);
-      if (
-        ipCount >= PUBLIC_BOOKING_LIMITS.perIpPerHour ||
-        phoneCount >= PUBLIC_BOOKING_LIMITS.perPhonePerDay ||
-        now - Number(phone.data()?.last_at ?? 0) < PUBLIC_BOOKING_LIMITS.phoneCooldownMs
-      ) return false;
-      const expires = Timestamp.fromMillis(now + 2 * 86_400_000);
-      transaction.set(ipRef, {count: ipCount + 1, last_at: now, expires_at: expires});
-      transaction.set(phoneRef, {count: phoneCount + 1, last_at: now, expires_at: expires});
-      const doctor = page ? publicDoctor(page.data(), booking.doctor_id) : null;
-      const {scheduled_at_ms: scheduledAt, clinic_id: _clinic, doctor_id: _doctor, ...fields} = booking;
-      transaction.create(appointment, {
-        ...fields,
-        ...(doctor ? {practitioner_id: doctor.id, practitioner_name: doctor.name, preferred_by_patient: true} : {}),
-        patient_id: "",
-        patient_name_search: fields.patient_name.toLowerCase(),
-        scheduled_at: Timestamp.fromMillis(scheduledAt),
-        status: "booked",
-        created_by: "",
-        source: "public_web",
-        app_check_verified: request.app !== undefined,
-        created_at: FieldValue.serverTimestamp(),
-        updated_at: FieldValue.serverTimestamp(),
-      });
-      return true;
-    });
-    if (!accepted) {
+    const {outcome, appointmentId} = await storePublicBooking(
+      db, booking, request.rawRequest.ip ?? "unknown", now, request.app !== undefined);
+    if (outcome === "throttled") {
       logger.warn("Public booking throttled");
       throw new HttpsError("resource-exhausted", "Too many booking requests. Please try again later.");
     }
-    return {ok: true, appointmentId: appointment.id};
+    if (outcome === "taken") throw new HttpsError("already-exists", "That time is already booked");
+    return {ok: true, appointmentId};
   },
 );

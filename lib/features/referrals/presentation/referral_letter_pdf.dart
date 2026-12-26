@@ -54,7 +54,8 @@ abstract final class ReferralLetterPdf {
     ReferralLetter letter,
     ClinicProfile clinic,
     String language,
-  ) {
+  ) async {
+    await LabelCatalog.load(language);
     final date = letter.createdAt == null
         ? null
         : ClinicSchedule.local(clinic, letter.createdAt!);

@@ -48,13 +48,30 @@ String artifactCalendarDate(
         );
 }
 
-String artifactRange(Map<String, dynamic> row) =>
-    [row['lower'] ?? '—', row['upper'] ?? '—'].join(' – ');
+/// The reference range as reported, or empty.
+String artifactRange(Map<String, dynamic> row) => labRangeText(
+  lower: row['lower'] as num?,
+  upper: row['upper'] as num?,
+  words: row['range_text']?.toString() ?? '',
+);
+
+/// "7.4", "95 mg/dL" or "Positive".
+String artifactResult(Map<String, dynamic> row) =>
+    '${row['value'] ?? row['text_result'] ?? ''} ${row['unit'] ?? ''}'.trim();
 bool artifactOutside(Map<String, dynamic> row) {
-  final value = row['value'];
-  return value is num &&
-      ((row['lower'] is num && value < (row['lower'] as num)) ||
-          (row['upper'] is num && value > (row['upper'] as num)));
+  final value = row['value'], lower = row['lower'], upper = row['upper'];
+  if (value is num) {
+    return (lower is num && value < lower) || (upper is num && value > upper);
+  }
+  // "<0.01" is below a range that starts at 0.4; ">1000" is above one to 100.
+  final limit = RegExp(
+    r'^\s*([<>])\s*([\d.,]+)\s*$',
+  ).firstMatch(row['text_result']?.toString() ?? '');
+  final number = parseLabNumber(limit?.group(2));
+  if (number == null) return false;
+  return limit!.group(1) == '<'
+      ? lower is num && number <= lower
+      : upper is num && number >= upper;
 }
 
 /// Only the public record enters this widget. Draft inputs and private source
@@ -227,9 +244,12 @@ class _ResultTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = ArtifactLabels.of(context);
-    String value(Map<String, dynamic> r) => r['value'] == null
-        ? r['text_result'].toString()
-        : '${r['value']} ${r['unit']}';
+    String text(Map<String, dynamic> r, String key) =>
+        r[key]?.toString().trim() ?? '';
+    // Rows keep the report's order; a heading shows where a section starts.
+    bool starts(int i) =>
+        text(rows[i], 'section') !=
+        (i == 0 ? '' : text(rows[i - 1], 'section'));
     Widget flag(Map<String, dynamic> r) => artifactOutside(r)
         ? Align(
             alignment: Alignment.centerLeft,
@@ -271,15 +291,25 @@ class _ResultTable extends StatelessWidget {
                     const SizedBox.shrink(),
                   ],
                 ),
-                for (final row in rows)
+                for (final (i, row) in rows.indexed) ...[
+                  if (starts(i))
+                    TableRow(
+                      children: [
+                        cell(text(row, 'section'), bold: true),
+                        for (var n = 0; n < 3; n++) const SizedBox.shrink(),
+                      ],
+                    ),
                   TableRow(
                     children: [
-                      cell(row['analyte'].toString()),
-                      cell(value(row)),
                       cell(
-                        row['lower'] == null && row['upper'] == null
-                            ? '—'
-                            : artifactRange(row),
+                        [
+                          row['analyte'].toString(),
+                          if (text(row, 'note').isNotEmpty) text(row, 'note'),
+                        ].join('\n'),
+                      ),
+                      cell(artifactResult(row)),
+                      cell(
+                        artifactRange(row).isEmpty ? '—' : artifactRange(row),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(10),
@@ -287,12 +317,21 @@ class _ResultTable extends StatelessWidget {
                       ),
                     ],
                   ),
+                ],
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final row in rows)
+                for (final (i, row) in rows.indexed) ...[
+                  if (starts(i) && text(row, 'section').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        text(row, 'section'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(14),
@@ -307,13 +346,16 @@ class _ResultTable extends StatelessWidget {
                           row['analyte'].toString(),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        Text(value(row)),
-                        if (row['lower'] != null || row['upper'] != null)
+                        Text(artifactResult(row)),
+                        if (artifactRange(row).isNotEmpty)
                           Text('${l('referenceRange')}: ${artifactRange(row)}'),
+                        if (text(row, 'note').isNotEmpty)
+                          Text(text(row, 'note')),
                         flag(row),
                       ],
                     ),
                   ),
+                ],
               ],
             ),
     );

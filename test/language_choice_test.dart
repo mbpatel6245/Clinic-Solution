@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:clinic_solution/core/utils/locale_provider.dart';
 import 'package:clinic_solution/l10n/app_languages.dart';
 import 'package:clinic_solution/l10n/catalog/label_catalog.dart';
 import 'package:clinic_solution/l10n/catalog/label_catalog.g.dart';
+import 'package:clinic_solution/l10n/catalog/label_catalog_web.g.dart'
+    as website;
 import 'package:clinic_solution/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,17 +34,25 @@ void main() {
   });
 
   test(
-    'bundled languages switch at once and the choice is remembered',
+    'a language shows once its font is ready and the choice is remembered',
     () async {
       final provider = LocaleProvider(restore: false);
-      final pending = provider.setLocale(const Locale('hi'));
+      await provider.setLocale(const Locale('hi'));
       expect(provider.locale.languageCode, 'hi');
-      await pending;
       final restored = LocaleProvider();
       await pumpEventQueue();
       expect(restored.locale.languageCode, 'hi');
     },
   );
+
+  test('the website build holds English and names a file per language', () {
+    expect(website.labelCatalog.keys, ['en']);
+    expect(website.labelCatalog['en'], labelCatalog['en']);
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    for (final code in AppLanguages.codes.where((code) => code != 'en')) {
+      expect(pubspec, contains('- path: lib/l10n/catalog/$code.json'));
+    }
+  });
 
   test('every script font asset exists', () async {
     for (final language in AppLanguages.all) {

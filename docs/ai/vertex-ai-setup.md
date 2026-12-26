@@ -11,6 +11,10 @@ What uses it:
 | AI lab scan review (Figma 25) | Lab result form, "Scan report (AI)" — PDF, JPEG, PNG or WebP up to 4 MB | `lab_document` |
 | Clinical decision support (Figma 26) | Patient workspace, "AI decision support" (doctors only) | `decision_support` |
 
+The two lab tasks read numbers and results in words ("Positive", "<0.01"),
+the printed range and the section heading, up to 100 rows. A row whose result
+is not in its own report line is left out and counted on screen.
+
 All three go through the callable `prepareClinicalAiDraft` (region
 `asia-south1`). The server checks, on every call: the AI switch below, the
 clinic's own "AI assistance" switch, the user's role (doctor, clinic admin,

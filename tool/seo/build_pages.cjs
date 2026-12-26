@@ -28,6 +28,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const buildDir = path.resolve(process.argv[2] || 'build/web');
 const site = (process.argv[3] || 'https://uvilo.in').replace(/\/+$/, '');
@@ -183,10 +184,45 @@ function shell(base, { title, description, url, robots, breadcrumb }) {
     : '';
   html = replaceOnce(html, /  <!-- seo:structured-data -->[\s\S]*?<!-- \/seo:structured-data -->\n/, data, 'structured data block');
   html = replaceOnce(html, /  <link rel="preload" href="images\/home-care-photo[^>]*>\n/, '', 'hero image preload');
+  html = replaceOnce(html, /  <link rel="stylesheet" href="marketing.css">\n/, `  <link rel="stylesheet" href="marketing.css">\n${earlyDownloads}`, 'stylesheet');
   html = replaceOnce(html, /<main id="marketing">[\s\S]*?<\/main>\n/, '', 'marketing <main>');
   html = html.replace('<html lang="en">', '<html lang="en" data-experience="app">');
   return html;
 }
+
+// The app's own code is found only after three smaller files have arrived one
+// after another, and the Firebase code only once the app runs. Naming them in
+// the page lets the browser fetch all of it at once.
+const FIREBASE_PARTS = ['app', 'app-check', 'auth', 'firestore-pipelines', 'messaging'];
+function appDownloads() {
+  const tags = ['flutter_bootstrap.js', 'main.dart.js']
+    .map((file) => `  <link rel="preload" href="${file}" as="script">\n`);
+  const version = firebaseSdkVersion();
+  if (version) {
+    for (const part of FIREBASE_PARTS) {
+      tags.push(`  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/${version}/firebase-${part}.js" crossorigin="anonymous">\n`);
+    }
+  } else {
+    console.warn('Firebase SDK version not found: pages open without its early download.');
+  }
+  return tags.join('');
+}
+
+// The version this build's firebase_core_web package asks for.
+function firebaseSdkVersion() {
+  try {
+    const root = path.resolve(__dirname, '../..');
+    const configPath = path.join(root, '.dart_tool/package_config.json');
+    const { packages } = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    const { rootUri } = packages.find((p) => p.name === 'firebase_core_web');
+    const base = new URL(`${rootUri}/`, pathToFileURL(configPath));
+    const source = fs.readFileSync(new URL('lib/src/firebase_sdk_version.dart', base), 'utf8');
+    return source.match(/supportedFirebaseJsSdkVersion = '([\d.]+)'/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+const earlyDownloads = appDownloads();
 
 function main() {
   const indexPath = path.join(buildDir, 'index.html');

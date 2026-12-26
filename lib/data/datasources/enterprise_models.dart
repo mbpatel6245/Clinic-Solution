@@ -32,6 +32,8 @@ class ClinicProfile {
     this.clinicalArtifactsV1 = false,
     this.shareClinicalArtifactsWithPatients = false,
     this.aiEnabled = false,
+    this.upiId = '',
+    this.doctorsCollectPayment = false,
     this.parentClinicId = '',
     this.parentClinicName = '',
   });
@@ -57,6 +59,12 @@ class ClinicProfile {
   /// The clinic's opt-in to AI drafts (lab scan, decision support). The
   /// server still checks its own switch, the plan and the user's role.
   final bool aiEnabled;
+
+  /// The clinic's own UPI ID. Unpaid bills then carry its QR.
+  final String upiId;
+
+  /// Lets this clinic's doctors make bills and collect payment.
+  final bool doctorsCollectPayment;
 
   /// Set on a branch: the main clinic whose plan it shares. Only the server
   /// (branchCommand) writes it.
@@ -112,6 +120,8 @@ class ClinicProfile {
       shareClinicalArtifactsWithPatients:
           data['share_clinical_artifacts_with_patients'] == true,
       aiEnabled: data['ai_enabled'] == true,
+      upiId: data['upi_id']?.toString() ?? '',
+      doctorsCollectPayment: data['doctors_collect_payment'] == true,
       openingTime: data['opening_time']?.toString() ?? '09:00',
       closingTime: data['closing_time']?.toString() ?? '18:00',
       workingDays: (data['working_days'] as Iterable? ?? [1, 2, 3, 4, 5, 6])
@@ -142,6 +152,8 @@ class ClinicProfile {
     'share_clinical_artifacts_with_patients':
         shareClinicalArtifactsWithPatients,
     'ai_enabled': aiEnabled,
+    'upi_id': upiId.trim(),
+    'doctors_collect_payment': doctorsCollectPayment,
     'updated_at': FieldValue.serverTimestamp(),
   };
 
@@ -160,6 +172,8 @@ class ClinicProfile {
     bool? sharePrescriptionsWithPatients,
     bool? shareClinicalArtifactsWithPatients,
     bool? aiEnabled,
+    String? upiId,
+    bool? doctorsCollectPayment,
   }) => ClinicProfile(
     id: id,
     name: name ?? this.name,
@@ -182,6 +196,8 @@ class ClinicProfile {
     sharePrescriptionsWithPatients:
         sharePrescriptionsWithPatients ?? this.sharePrescriptionsWithPatients,
     aiEnabled: aiEnabled ?? this.aiEnabled,
+    upiId: upiId ?? this.upiId,
+    doctorsCollectPayment: doctorsCollectPayment ?? this.doctorsCollectPayment,
     parentClinicId: parentClinicId,
     parentClinicName: parentClinicName,
   );

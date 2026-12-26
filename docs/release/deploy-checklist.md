@@ -612,6 +612,17 @@ firebase deploy --only functions:paymentCommand,functions:razorpayWebhook
    `detail` field shows Razorpay's own reason, with phone numbers and email
    addresses hidden.
 
+## 34. "Open Uvilo" in emails opens the app
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:dispatchEventNotifications,functions:dispatchDueReminders
+```
+
+The button then opens the app (`/home`, or sign-in for someone signed out).
+Until then it opens the public homepage.
+
 ## 31. Video rooms that close with the visit
 
 Functions only. No rules or index changes. Deploy after the merge:
@@ -626,6 +637,21 @@ firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
    roles, and turn off **Start/Stop Room Composite Recording** under
    Permissions (done 26 December 2026). Otherwise the doctor sees
    **Start Recording**, while patients are told that calls are not recorded.
+
+## 31a. Lab reports with any field
+
+Functions only. No rules or index changes. Deploy right after the merge:
+
+```sh
+firebase deploy --only functions:clinicalArtifactCommand,functions:prepareClinicalAiDraft
+```
+
+1. Until `clinicalArtifactCommand` is deployed, a lab report that uses a number
+   without a unit, a range beside "<0.01", a worded range, a section, a remark
+   or more than 50 rows cannot be saved. Other reports save as before.
+2. Until `prepareClinicalAiDraft` is deployed, AI reads numbers only, and the
+   app keeps saying so. Then scan one real report that has a result in words,
+   such as a urine report, and compare every row with the paper.
 
 ## 32. Staff alerts and the test notification
 
@@ -653,6 +679,33 @@ firebase deploy --only functions:patientPortalCommand,functions:videoConsultComm
 New portal messages from a doctor and the doctor's name in a video visit then
 start with **Dr.** Every other screen shows it from the app itself. Messages
 sent before the deploy keep the name they were sent with.
+
+## 35. Online booking refuses a time that is taken
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:submitPublicBooking,functions:patientPortalCommand
+```
+
+Until then the booking page and the patient app accept a taken time, as before.
+To check: book one time twice on a clinic's public page. With one doctor, the
+second try says the time is already booked.
+
+## 36. The clinic's own UPI QR on bills, and doctors who collect payment
+
+Access rules and one function. No index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only firestore:rules,functions:paymentCommand
+```
+
+1. Until then a Clinic Admin cannot save a UPI ID or turn on **Doctors can
+   collect payment**. Everything else in Clinic settings still saves.
+2. Add a UPI ID in **Clinic settings > Edit**, open an unpaid bill and scan the
+   QR with a phone. Check the name and the amount before paying.
+3. A clinic with a UPI ID no longer offers Razorpay for its bills. Clinics
+   without one still do, unless **Services** has online invoice payments off.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.
 

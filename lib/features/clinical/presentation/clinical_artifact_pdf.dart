@@ -12,6 +12,7 @@ import 'clinical_artifact_document.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_components.dart';
 import '../../../l10n/app_languages.dart';
+import '../../../l10n/catalog/label_catalog.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../../l10n/ui_text.dart';
 
@@ -39,17 +40,21 @@ abstract final class ClinicalArtifactPdf {
       if (artifact.kind == ClinicalArtifactKind.labResult) ...[
         (l('source'), r['source_reference'].toString()),
         (l('reportedDate'), calendar(r['reported_date'])),
-        for (final row in r['observations'] as List)
+        for (final row in (r['observations'] as List).map(
+          (v) => Map<String, dynamic>.from(v as Map),
+        ))
           (
-            row['analyte'].toString(),
             [
-              row['value'] == null
-                  ? row['text_result'].toString()
-                  : '${row['value']} ${row['unit']}',
-              if (row['lower'] != null || row['upper'] != null)
-                '${l('referenceRange')}: ${artifactRange(Map<String, dynamic>.from(row as Map))}',
-              if (artifactOutside(Map<String, dynamic>.from(row as Map)))
-                l('outsideRange'),
+              if (row['section']?.toString().isNotEmpty == true) row['section'],
+              row['analyte'],
+            ].join(' · '),
+            [
+              artifactResult(row),
+              if (artifactRange(row).isNotEmpty)
+                '${l('referenceRange')}: ${artifactRange(row)}',
+              if (artifactOutside(row)) l('outsideRange'),
+              if (row['note']?.toString().isNotEmpty == true)
+                row['note'].toString(),
             ].join('\n'),
           ),
         ('', l('rangeHint')),
@@ -89,7 +94,11 @@ abstract final class ClinicalArtifactPdf {
     ];
   }
 
-  static Future<Uint8List> build(ClinicalArtifact source, String language) {
+  static Future<Uint8List> build(
+    ClinicalArtifact source,
+    String language,
+  ) async {
+    await LabelCatalog.load(language);
     if (!source.issued || source.version < 1) {
       throw StateError('Only an issued reviewed document can be printed');
     }

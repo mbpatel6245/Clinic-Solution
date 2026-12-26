@@ -529,18 +529,24 @@ class FirebaseFireStore with ChangeNotifier {
     });
   }
 
-  Stream<List<LabObservation>> streamLabObservations() =>
-      _collection('laboratory')
-          .where('record_type', isEqualTo: 'observation')
-          .snapshots()
-          .map(
-            (s) =>
-                s.docs
-                    .where((d) => d.data()['superseded'] != true)
-                    .map((d) => LabObservation.fromMap(d.data(), d.id))
-                    .toList()
-                  ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt)),
-          );
+  /// Numeric results; [includeText] adds results written as words, which a
+  /// chart cannot show.
+  Stream<List<LabObservation>> streamLabObservations({
+    bool includeText = false,
+  }) => _collection('laboratory')
+      .where(
+        'record_type',
+        whereIn: ['observation', if (includeText) 'text_observation'],
+      )
+      .snapshots()
+      .map(
+        (s) =>
+            s.docs
+                .where((d) => d.data()['superseded'] != true)
+                .map((d) => LabObservation.fromMap(d.data(), d.id))
+                .toList()
+              ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt)),
+      );
   Future<void> saveLabObservation(LabObservation value) {
     final document = value.id.isEmpty
         ? _collection('laboratory').doc()
@@ -548,8 +554,7 @@ class FirebaseFireStore with ChangeNotifier {
     return _writeWithAudit(
       'lab_result.saved',
       document,
-      (batch) =>
-          batch.set(document, {...value.toMap(), 'record_type': 'observation'}),
+      (batch) => batch.set(document, value.toMap()),
       patientId: value.patientId,
     );
   }
@@ -1866,6 +1871,14 @@ class FirebaseFireStore with ChangeNotifier {
     final data = clinic.toMap()
       ..remove('enabled_modules')
       ..remove('active');
+    // Access rules are deployed by hand. Older ones refuse these fields, so
+    // unchanged ones must not block saving the rest of the profile.
+    for (final (field, unset) in [
+      ('upi_id', ''),
+      ('doctors_collect_payment', false),
+    ]) {
+      if (data[field] == (previous[field] ?? unset)) data.remove(field);
+    }
     final oldName = previous['name']?.toString().trim() ?? '';
     if (oldName == clinic.name.trim()) {
       data
