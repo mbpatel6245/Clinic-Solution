@@ -191,7 +191,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final service = _Service();
-    final day = DateTime.now().add(const Duration(days: 1));
+    // A working day: after closing on Saturday the schedule opens on Monday,
+    // so a Sunday visit would be a week behind it.
+    var day = DateTime.now().add(const Duration(days: 1));
+    if (day.weekday == DateTime.sunday) day = day.add(const Duration(days: 1));
     AppointmentModel visit(String id, String status) => AppointmentModel(
       id: id,
       patientId: id,
