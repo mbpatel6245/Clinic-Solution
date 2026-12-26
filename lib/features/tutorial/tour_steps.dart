@@ -16,13 +16,15 @@ class TourStep {
   final List<TourLabel> body;
 }
 
-/// The steps to show. Builds without video visits leave the video step out.
+/// The steps to show. Builds without video visits leave the video steps out.
 List<TourStep> tourStepsFor(
   TourAudience audience, {
   bool video = clinicVideoEnabled,
 }) => [
   for (final step in tourSteps[audience]!)
-    if (video || step.scene != TourScene.video) step,
+    if (video ||
+        (step.scene != TourScene.video && step.scene != TourScene.videoFee))
+      step,
 ];
 
 /// What the guide teaches. Never mention Uvilo plan prices or credit packs
@@ -48,6 +50,11 @@ const tourSteps = <TourAudience, List<TourStep>>{
       TourScene.video,
       title: ('tour', 'videoTitle'),
       body: [('tour', 'videoBody')],
+    ),
+    TourStep(
+      TourScene.videoFee,
+      title: ('tour', 'feeTitle'),
+      body: [('tour', 'feeBody')],
     ),
     TourStep(
       TourScene.bill,

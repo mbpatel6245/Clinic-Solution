@@ -10,6 +10,7 @@ enum TourScene {
   prescription,
   ai,
   video,
+  videoFee,
   bill,
   offline,
   booking,
@@ -42,6 +43,7 @@ const tourSceneLabels = <TourScene, List<(String, String)>>{
     ('aiScan', 'needsReview'),
   ],
   TourScene.video: [('video', 'badge'), ('portal', 'bookDoctor')],
+  TourScene.videoFee: [('videoFee', 'clinicTitle'), ('video', 'feeReceived')],
   TourScene.bill: [
     ('desk', 'invoice'),
     ('revamp', 'consultationTab'),
@@ -184,6 +186,7 @@ class _TourPictureState extends State<TourPicture>
       TourScene.queue => (Icons.groups_outlined, _queue()),
       TourScene.prescription => (Icons.edit_note, _prescription()),
       TourScene.ai => (Icons.auto_awesome, _ai()),
+      TourScene.videoFee => (Icons.videocam_outlined, _videoFee()),
       TourScene.bill => (Icons.receipt_long_outlined, _bill()),
       TourScene.offline => (Icons.cloud_off, _offline()),
       TourScene.booking => (Icons.calendar_month_outlined, _booking()),
@@ -265,6 +268,31 @@ class _TourPictureState extends State<TourPicture>
       text: 'HbA1c  6.4 %',
       trailing: AppStatusPill(_label(3), tone: AppStatusTone.warning),
     ),
+  ];
+
+  List<Widget> _videoFee() => [
+    const Center(
+      child: Text(
+        '₹300',
+        style: TextStyle(
+          color: AppColors.ink,
+          fontSize: AppFontSize.subheading,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    Center(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: const Icon(Icons.qr_code_2, size: 88, color: AppColors.ink),
+      ),
+    ),
+    _Action(Icons.check, _label(1)),
   ];
 
   List<Widget> _bill() => [
