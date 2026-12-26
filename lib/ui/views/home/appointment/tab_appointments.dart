@@ -16,6 +16,7 @@ import '../../../../core/platform/public_booking_client.dart';
 import '../../../../core/platform/tab_storage.dart';
 import '../../../../features/public_site/data/public_clinic_repository.dart';
 import '../../../../l10n/ui_text.dart';
+import '../../../../features/patient_portal/data/patient_portal_repository.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_pages.dart';
 import '../revamp/appointment_booking.dart';
 import '../../../../core/design/app_theme.dart';
@@ -89,6 +90,9 @@ class _TabAppointmentsState extends State<TabAppointments> {
       barrierDismissible: false,
       builder: (_) => _AppointmentForm(
         appointment: appointment,
+        checkTime: widget.patientOnly && appointment == null
+            ? PatientPortalRepository(session.activeClinicId).timeTaken
+            : null,
         hours: clinic == null
             ? null
             : BookingHours(
@@ -484,6 +488,7 @@ class _AppointmentForm extends StatefulWidget {
     this.publicClinicId = '',
     this.publicDoctors = const [],
     this.submit,
+    this.checkTime,
     this.onClose,
     this.hours,
     this.name = '',
@@ -502,6 +507,9 @@ class _AppointmentForm extends StatefulWidget {
 
   /// Tests replace the network or Firestore save with this.
   final Future<void> Function(AppointmentModel appointment)? submit;
+
+  /// Asks whether a signed-in patient's chosen time is already booked.
+  final Future<bool> Function(DateTime start)? checkTime;
   final String publicClinicId;
 
   /// Doctors listed on the clinic's public page. The patient may pick one;
@@ -784,7 +792,11 @@ class _AppointmentFormState extends State<_AppointmentForm> {
           client.close();
         }
       } else {
-        await context.read<FirebaseFireStore>().saveAppointment(appointment);
+        final service = context.read<FirebaseFireStore>();
+        if (widget.checkTime != null && await widget.checkTime!(scheduled)) {
+          throw const PublicBookingFailure('already-exists', '');
+        }
+        await service.saveAppointment(appointment);
       }
       if (!mounted) return;
       if (_isPage) {
@@ -804,6 +816,7 @@ class _AppointmentFormState extends State<_AppointmentForm> {
       setState(() {
         _saving = false;
         _error = _t(switch (error) {
+          PublicBookingFailure(code: 'already-exists') => 'bookTaken',
           PublicBookingFailure(code: 'resource-exhausted') => 'bookTooMany',
           PublicBookingFailure(code: 'failed-precondition') => 'bookClosed',
           PublicBookingFailure(code: 'invalid-argument') => 'bookCheck',

@@ -1034,6 +1034,7 @@ class _PatientAppointmentsPageState extends State<PatientAppointmentsPage>
                     _VisitList(
                       title: portalText(context, 'pastVisits'),
                       visits: past.take(20).toList(),
+                      onBookAgain: widget.onBook,
                       empty: portalText(context, 'noPastVisits'),
                     ),
                   ],
@@ -1077,6 +1078,21 @@ class _PatientAppointmentsPageState extends State<PatientAppointmentsPage>
   }
 }
 
+/// What a patient sees for a visit. Staff may never close one, so once its
+/// day is over an open visit reads as missed, or as not seen when the
+/// patient had checked in. The stored status does not change.
+@visibleForTesting
+String patientVisitStatus(AppointmentModel visit, DateTime now) {
+  if (const {'cancelled', 'no_show', 'completed'}.contains(visit.status)) {
+    return visit.status;
+  }
+  final day = visit.scheduledAt.toLocal();
+  if (now.isBefore(DateTime(day.year, day.month, day.day + 1))) {
+    return visit.status;
+  }
+  return visit.arrivalAt == null ? 'no_show' : 'not_seen';
+}
+
 String _visitStatus(BuildContext context, String status) {
   final strings = AppLocalizations.of(context)!;
   return switch (status) {
@@ -1084,13 +1100,14 @@ String _visitStatus(BuildContext context, String status) {
     'completed' => strings.completed,
     'cancelled' => strings.cancelled,
     'no_show' => portalText(context, 'statusNoShow'),
+    'not_seen' => portalText(context, 'statusNotSeen'),
     _ => strings.booked,
   };
 }
 
 AppStatusTone _visitTone(String status) => switch (status) {
   'confirmed' || 'completed' => AppStatusTone.positive,
-  'cancelled' || 'no_show' => AppStatusTone.neutral,
+  'cancelled' || 'no_show' || 'not_seen' => AppStatusTone.neutral,
   _ => AppStatusTone.info,
 };
 
@@ -1230,7 +1247,11 @@ class _VisitList extends StatelessWidget {
     this.empty,
     this.changeable = false,
     this.clinicId = '',
+    this.onBookAgain,
   });
+
+  /// Offered beside a missed or not seen visit.
+  final VoidCallback? onBookAgain;
   final String title;
   final List<AppointmentModel> visits;
   final String? empty;
@@ -1241,6 +1262,7 @@ class _VisitList extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
     return PortalCard(
       title: title,
       child: visits.isEmpty
@@ -1288,12 +1310,21 @@ class _VisitList extends StatelessWidget {
                                 ),
                               ),
                               if (v.isVideo) const VideoBadge(),
+                              if (onBookAgain != null &&
+                                  const {
+                                    'no_show',
+                                    'not_seen',
+                                  }.contains(patientVisitStatus(v, now)))
+                                TextButton(
+                                  onPressed: onBookAgain,
+                                  child: Text(portalText(context, 'bookAgain')),
+                                ),
                             ],
                           ),
                         ),
                         AppStatusPill(
-                          _visitStatus(context, v.status),
-                          tone: _visitTone(v.status),
+                          _visitStatus(context, patientVisitStatus(v, now)),
+                          tone: _visitTone(patientVisitStatus(v, now)),
                         ),
                         if (changeable && VideoJoinButton.shows(v))
                           VideoJoinButton(

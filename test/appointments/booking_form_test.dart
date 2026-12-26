@@ -1,3 +1,4 @@
+import 'package:clinic_solution/core/platform/public_booking_client.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/data/datasources/clinical_models.dart';
 import 'package:clinic_solution/features/public_site/data/public_clinic_repository.dart';
@@ -67,5 +68,42 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  testWidgets('a taken time asks the patient to choose another', (
+    tester,
+  ) async {
+    ClinicAuth.instance = _NoAuth();
+    addTearDown(ClinicAuth.resetForTesting);
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: bookingFormForTesting(
+            clinicId: 'c1',
+            doctors: const [],
+            submit: (_) async =>
+                throw const PublicBookingFailure('already-exists', ''),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Asha Patel');
+    await tester.enterText(fields.at(1), '9811122233');
+    await tester.tap(find.text('Follow-up'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Confirm booking'));
+    await tester.tap(find.text('Confirm booking'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('That time is already booked. Please choose another time.'),
+      findsOneWidget,
+    );
   });
 }

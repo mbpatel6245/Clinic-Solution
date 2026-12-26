@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type DocumentReference, type Firestore, type Transaction} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {onlineTimeTaken} from "./online_times.js";
 import {localParts, overlaps} from "./operational_scheduling.js";
 
 /**
@@ -18,7 +19,7 @@ export const TOPICS = ["appointment", "billing", "clinical", "general"] as const
 export const CONTACT_FIELDS = ["phone", "email", "address", "first_name", "last_name", "date_of_birth", "gender"] as const;
 export const CONSENTS = ["sms", "whatsapp", "email", "share_records"] as const;
 export const MESSAGE_LIMIT_PER_HOUR = 30;
-const KINDS = ["sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "requestDataCopy", "requestBillingReview", "updateConsent", "routeToClinician"];
+const KINDS = ["checkTime", "sendMessage", "markRead", "requestChange", "withdrawRequest", "reviewRequest", "respondOffer", "requestCorrection", "requestDataCopy", "requestBillingReview", "updateConsent", "routeToClinician"];
 export const BILLING_REVIEW_TYPES = ["refund", "correction", "question"] as const;
 
 type Actor = {uid: string; name: string; patient: boolean; admin: boolean; clinical: boolean; reception: boolean; accounts: boolean};
@@ -127,6 +128,12 @@ export function createPatientPortalHandler(db: Firestore, now: () => Date = () =
       const accountsOnly = !actor.patient && !staff(actor) && actor.accounts;
       if (!actor.patient && !staff(actor) && !(accountsOnly && kind === "reviewRequest")) {
         throw new HttpsError("permission-denied", "Patient portal access is unavailable");
+      }
+      if (kind === "checkTime") {
+        // Asked just before a signed-in patient sends a request. Changes nothing.
+        const start = new Date(String(input.start)).getTime();
+        if (!Number.isFinite(start)) throw new HttpsError("invalid-argument", "Choose a time");
+        return {status: await onlineTimeTaken(tx, db, clinicId, start) ? "taken" : "free"};
       }
       if (receipt.exists) {
         if (receipt.data()?.digest !== digest) throw new HttpsError("already-exists", "Operation ID was used with different details");

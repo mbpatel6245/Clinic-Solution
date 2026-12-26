@@ -51,6 +51,9 @@ class _Service extends FirebaseFireStore {
   @override
   Future<void> updateAppointmentStatus(String id, String status) async =>
       changes.add('$id $status');
+  @override
+  Future<void> recordAppointmentNoShow(String id, String reason) async =>
+      changes.add('$id no_show $reason');
 }
 
 Widget _app(Widget child, {double scale = 1}) => MaterialApp(
@@ -224,5 +227,52 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Cancel appointment'));
     await tester.pumpAndSettle();
     expect(service.changes, ['a cancelled']);
+  });
+
+  testWidgets('staff close a visit left open on an earlier day', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1512, 1244);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = _Service();
+    final day = DateTime.now().subtract(const Duration(days: 3));
+    AppointmentModel visit(String id, {DateTime? arrivedAt}) =>
+        AppointmentModel(
+          id: id,
+          patientId: id,
+          patientName: 'Patient $id',
+          phone: '',
+          practitionerId: 'doctor',
+          scheduledAt: DateTime.utc(day.year, day.month, day.day, 5),
+          status: arrivedAt == null ? 'booked' : 'confirmed',
+          arrivalAt: arrivedAt,
+        );
+    await tester.pumpWidget(
+      ChangeNotifierProvider<FirebaseFireStore>.value(
+        value: service,
+        child: _app(
+          _schedule(_Repository([visit('a'), visit('b', arrivedAt: day)])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final menuA = find.byKey(const ValueKey('close-visit-a'));
+    for (var i = 0; i < 10 && menuA.evaluate().isEmpty; i++) {
+      await tester.tap(find.byTooltip('Previous page'));
+      await tester.pumpAndSettle();
+    }
+    // The calendar's own cancel button is for visits still to come.
+    expect(find.byTooltip('Cancel appointment'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('close-visit-b')));
+    await tester.pumpAndSettle();
+    // This patient did come, so "missed" is not offered.
+    expect(find.text('Mark as missed'), findsNothing);
+    await tester.tap(find.text('Visit finished'));
+    await tester.pumpAndSettle();
+    expect(service.changes, ['b completed']);
+    await tester.tap(menuA);
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as missed'), findsOneWidget);
   });
 }

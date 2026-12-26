@@ -626,4 +626,16 @@ firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
    roles, and turn off the permission to record. Otherwise the doctor sees
    **Start Recording**, while patients are told that calls are not recorded.
 
+## 32. Online booking refuses a time that is taken
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:submitPublicBooking,functions:patientPortalCommand
+```
+
+Until then the booking page and the patient app accept a taken time, as before.
+To check: book one time twice on a clinic's public page. With one doctor, the
+second try says the time is already booked.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
