@@ -107,6 +107,7 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
                 history: snapshot.data == null
                     ? null
                     : visitsOf(widget.patient.id, snapshot.data!),
+                clinicVisits: snapshot.data ?? const [],
               )
             : null,
         treatment: session.can(AppFeature.treatmentPlans)

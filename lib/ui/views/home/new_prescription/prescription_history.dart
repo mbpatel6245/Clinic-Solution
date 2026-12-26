@@ -26,7 +26,14 @@ class PrescriptionHistory extends StatefulWidget {
     required this.builder,
   });
   final String patientId;
-  final Widget Function(BuildContext, List<PrescriptionModel>? history) builder;
+
+  /// [clinicVisits] is every visit of the clinic, newest first.
+  final Widget Function(
+    BuildContext,
+    List<PrescriptionModel>? history,
+    List<PrescriptionModel> clinicVisits,
+  )
+  builder;
 
   @override
   State<PrescriptionHistory> createState() => _PrescriptionHistoryState();
@@ -35,13 +42,18 @@ class PrescriptionHistory extends StatefulWidget {
 class _PrescriptionHistoryState extends State<PrescriptionHistory> {
   late final Stream<List<PrescriptionModel>> _visits = context
       .read<FirebaseFireStore>()
-      .streamPrescriptions()
-      .map((visits) => visitsOf(widget.patientId, visits));
+      .streamPrescriptions();
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<PrescriptionModel>>(
     stream: _visits,
-    builder: (context, snapshot) =>
-        widget.builder(context, snapshot.hasError ? null : snapshot.data),
+    builder: (context, snapshot) {
+      final visits = snapshot.hasError ? null : snapshot.data;
+      return widget.builder(
+        context,
+        visits == null ? null : visitsOf(widget.patientId, visits),
+        visits ?? const [],
+      );
+    },
   );
 }

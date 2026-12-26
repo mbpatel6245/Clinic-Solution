@@ -17,7 +17,11 @@ class PrescriptionTemplate {
     this.investigation = '',
     this.advice = '',
     this.medicines = const [],
+    this.readyMade = false,
   });
+
+  /// Comes with the app and the clinic has not changed it. Never saved.
+  final bool readyMade;
   final String id, name, complaints, investigation, advice;
   final List<String> diagnoses;
   final List<MedicineLine> medicines;
