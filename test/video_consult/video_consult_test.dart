@@ -138,6 +138,37 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  testWidgets('ending for all asks first', (tester) async {
+    final calls = <Map<String, Object?>>[];
+    await tester.pumpWidget(
+      app(
+        VideoJoinButton(
+          visit: visit(),
+          clinicId: 'c1',
+          now: start,
+          repository: VideoConsultRepository((input) async {
+            calls.add(input);
+            return {};
+          }),
+        ),
+      ),
+    );
+    final end = find.byKey(const ValueKey('video-end'));
+    await tester.tap(end);
+    await tester.pumpAndSettle();
+    expect(find.text('End the visit for everyone?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+
+    await tester.tap(end);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('video-end-confirm')));
+    await tester.pumpAndSettle();
+    expect(calls.single, {'action': 'end', 'appointmentId': 'v1'});
+    // Native phones have no such button: the call screen asks there.
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('staff setup asks first, then enables', (tester) async {
     final calls = <Map<String, Object?>>[];
     await tester.pumpWidget(
