@@ -15,7 +15,9 @@ import 'lab_trend_chart.dart';
 import 'treatment_plan_card.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../features/patients/presentation/patient_picker.dart';
+import '../../../../features/clinical/data/starter_templates.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_workspace.dart';
+import '../../../../features/clinical/presentation/template_editor.dart';
 
 class TemplateLibraryScreen extends StatelessWidget {
   const TemplateLibraryScreen({super.key, required this.onUse});
@@ -25,23 +27,39 @@ class TemplateLibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = RevampLabels.of(context);
+    void edit([PrescriptionTemplate? item]) => showDialog<void>(
+      context: context,
+      builder: (_) => TemplateEditor(template: item),
+    );
     return WorkflowList<PrescriptionTemplate>(
       title: l.text('templates'),
-      hint: l.text('templateHint'),
+      hint: context.tr('consult', 'templatesHint'),
       empty: l.text('noTemplates'),
-      stream: context.read<FirebaseFireStore>().streamPrescriptionTemplates(),
+      stream: clinicTemplates(context.read<FirebaseFireStore>()),
+      action: edit,
+      actionLabel: context.tr('consult', 'newTemplate'),
       itemBuilder: (item) => Card(
         child: ListTile(
           title: Text(item.name),
-          subtitle: Text(item.diagnoses.join(', ')),
-          trailing: onUse == null
-              ? null
-              : IconButton(
-                  tooltip: l.text('useTemplate'),
+          subtitle: Text(templateSummary(context, item)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip:
+                    '${context.tr('consult', 'editTemplate')}: ${item.name}',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => edit(item),
+              ),
+              if (onUse != null)
+                IconButton(
+                  tooltip: '${l.text('useTemplate')}: ${item.name}',
                   icon: const Icon(Icons.arrow_forward),
                   onPressed: () => onUse!(item),
                 ),
-          onTap: onUse == null ? null : () => onUse!(item),
+            ],
+          ),
+          onTap: () => onUse == null ? edit(item) : onUse!(item),
         ),
       ),
     );
