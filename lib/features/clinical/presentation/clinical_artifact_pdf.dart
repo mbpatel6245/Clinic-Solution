@@ -12,6 +12,7 @@ import 'clinical_artifact_document.dart';
 import 'clinical_artifact_labels.dart';
 import 'clinical_components.dart';
 import '../../../l10n/app_languages.dart';
+import '../../../l10n/catalog/label_catalog.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../../../l10n/ui_text.dart';
 
@@ -89,7 +90,11 @@ abstract final class ClinicalArtifactPdf {
     ];
   }
 
-  static Future<Uint8List> build(ClinicalArtifact source, String language) {
+  static Future<Uint8List> build(
+    ClinicalArtifact source,
+    String language,
+  ) async {
+    await LabelCatalog.load(language);
     if (!source.issued || source.version < 1) {
       throw StateError('Only an issued reviewed document can be printed');
     }

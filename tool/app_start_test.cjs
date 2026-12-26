@@ -69,6 +69,8 @@ const FIREBASE = 'https://www.gstatic.com/firebasejs/';
     await opened(page);
     assert.equal(requests.includes('/uvilo_sw.js'), false, 'the offline copy must wait for the first page');
     assert.deepEqual([...loadingTexts], ['Opening Uvilo…']);
+    const late = requests.filter((name) => /NotoSans|\/catalog\//.test(name));
+    assert.deepEqual(late, [], 'other languages must wait for the first page');
     console.log('PASS: one loading picture, and the offline copy waits for the first page.');
 
     // Exactly one renderer: the others would be megabytes nobody uses.
@@ -93,6 +95,20 @@ const FIREBASE = 'https://www.gstatic.com/firebasejs/';
     assert.match(await offline.title(), /^Sign in/);
     console.log('PASS: opens without a connection after one visit.');
 
+    const reader = await (await visitor()).newPage();
+    await reader.goto(`${origin}/login`);
+    await opened(reader);
+    await reader.waitForTimeout(1500);
+    const placeholder = reader.locator('flt-semantics-placeholder');
+    if (await placeholder.count()) await placeholder.dispatchEvent('click');
+    requests = [];
+    await reader.getByRole('button', { name: 'Gujarati' }).click({ timeout: 10000 });
+    const gu = JSON.parse(fs.readFileSync(path.join(root, 'assets/lib/l10n/catalog/gu.json'), 'utf8'));
+    await reader.getByText(gu['brand.by'].split('{company}').find((part) => part.trim()).trim()).first().waitFor({ timeout: 15000 });
+    assert.deepEqual(requests.filter((name) => name.includes('/catalog/')), ['/assets/lib/l10n/catalog/gu.json']);
+    console.log('PASS: a chosen language loads its own texts only.');
+
+    if (process.env.SHOT) await reader.screenshot({ path: process.env.SHOT });
     const blocked = await (await visitor({ firebaseBlocked: true })).newPage();
     await blocked.goto(`${origin}/login`);
     await opened(blocked);

@@ -14,9 +14,12 @@ async function keepOfflineCopy() {
   try {
     await navigator.serviceWorker.register('uvilo_sw.js');
     const { active } = await navigator.serviceWorker.ready;
-    active.postMessage({
+    const sendFiles = () => active.postMessage({
       keepOffline: performance.getEntriesByType('resource').map((entry) => entry.name),
     });
+    sendFiles();
+    // Again for the fonts, which load after the first page.
+    setTimeout(sendFiles, 15000);
   } catch (error) {
     console.warn('Offline support unavailable:', error);
   }

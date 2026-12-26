@@ -626,4 +626,15 @@ firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
    roles, and turn off the permission to record. Otherwise the doctor sees
    **Start Recording**, while patients are told that calls are not recorded.
 
+## 34. "Open Uvilo" in emails opens the app
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:dispatchEventNotifications,functions:dispatchDueReminders
+```
+
+The button then opens the app (`/home`, or sign-in for someone signed out).
+Until then it opens the public homepage.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

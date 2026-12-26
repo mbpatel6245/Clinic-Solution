@@ -86,7 +86,7 @@ export function emailButton(event: string | undefined, variables: Record<string,
   if (event === "password_reset" && variables.action_url) return {button_url: variables.action_url, button_label: "Choose a new password"};
   if (event === "member_invitation" && variables.action_url) return {button_url: variables.action_url, button_label: "Set your password"};
   if (event === "account_approved" || event === "member_approved") return {button_url: `${home}/login`, button_label: "Sign in"};
-  return {button_url: `${home}/`, button_label: "Open Uvilo"};
+  return {button_url: `${home}/home`, button_label: "Open Uvilo"};
 }
 
 /** Events that also go out as an app notification. */

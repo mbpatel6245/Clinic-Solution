@@ -80,7 +80,7 @@ test("the email button opens the page the message is about", () => {
   assert.deepEqual(emailButton("email_verification", {action_url: link}, "https://uvilo.in"), {button_url: link, button_label: "Verify email"});
   assert.equal(emailButton("password_reset", {action_url: link}, "https://uvilo.in").button_url, link);
   assert.equal(emailButton("account_approved", {}, "https://uvilo.in/").button_url, "https://uvilo.in/login");
-  assert.deepEqual(emailButton(undefined, {}, "https://uvilo.in"), {button_url: "https://uvilo.in/", button_label: "Open Uvilo"});
+  assert.deepEqual(emailButton(undefined, {}, "https://uvilo.in"), {button_url: "https://uvilo.in/home", button_label: "Open Uvilo"});
 });
 
 test("a template can be sent in every language of the app and no other", () => {

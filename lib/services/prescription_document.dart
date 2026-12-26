@@ -88,7 +88,7 @@ class PrescriptionDocument {
       settings = PrescriptionPrintSettings.fromMap(frozen);
     }
     final locale = AppLanguages.normalize(language);
-    await _loadFonts(locale);
+    await Future.wait([_loadFonts(locale), LabelCatalog.load(locale)]);
     final content = documentSections ?? sections(record, settings, locale);
     // Refuse excessive data; never silently drop a medicine or clinical text.
     final totalCharacters =
