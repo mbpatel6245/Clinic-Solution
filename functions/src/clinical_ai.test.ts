@@ -89,3 +89,28 @@ test("decision support cites supplied facts only and never invents numbers",()=>
     assert.throws(()=>parseAiInput({clinicId:"demo",task:"decision_support",facts:bad}),{code:"invalid-argument"});
   }
 });
+test("results written as words are drafted only when the report says exactly that",()=>{
+  const text="URINE ROUTINE\nProtein\tPositive\tNegative\npH 6.0 4.5-8.0\nHBsAg Non-reactive\nTSH <0.01 uIU/mL 0.4-4.0\nBase excess -2.5 mmol/L";
+  const source={clinicId:"demo",task:"lab_text",text} as const;
+  const run=(row:object)=>validateAiDraft(source,{observations:[{value:null,text_result:null,unit:"",...row},{analyte:"pH",value:6,unit:"",evidence:"pH 6.0 4.5-8.0",lower:4.5,upper:8}]});
+  const protein=run({analyte:"Protein",text_result:"Positive",evidence:"Protein Positive Negative",range_text:"Negative",section:"URINE ROUTINE"});
+  assert.equal(protein.textResults,true);
+  assert.deepEqual([protein.observations?.[0].value,protein.observations?.[0].text_result,protein.observations?.[0].range_text,protein.observations?.[0].section],[null,"Positive","Negative","URINE ROUTINE"]);
+  assert.equal(protein.observations?.[1].unit,"");
+  assert.equal(run({analyte:"TSH",text_result:"<0.01",unit:"uIU/mL",evidence:"TSH <0.01 uIU/mL 0.4-4.0",lower:0.4,upper:4}).dropped,0);
+  assert.equal(run({analyte:"Base excess",value:-2.5,unit:"mmol/L",evidence:"Base excess -2.5 mmol/L"}).dropped,0);
+  for(const bad of [
+    {analyte:"HBsAg",text_result:"reactive",evidence:"HBsAg Non-reactive"},
+    {analyte:"TSH",text_result:"0.01",unit:"uIU/mL",evidence:"TSH <0.01 uIU/mL 0.4-4.0"},
+    {analyte:"TSH",value:0.01,unit:"uIU/mL",evidence:"TSH <0.01 uIU/mL 0.4-4.0"},
+    {analyte:"Protein",text_result:"Trace",evidence:"Protein Positive Negative"},
+    {analyte:"Base excess",value:2.5,unit:"mg",evidence:"Base excess -2.5 mmol/L"},
+    {analyte:"Protein",evidence:"Protein Positive Negative"},
+  ]) assert.equal(run(bad).dropped,1,JSON.stringify(bad));
+  assert.equal(run({analyte:"Protein",text_result:"Positive",evidence:"Protein Positive Negative",range_text:"Nil",section:"SEROLOGY"}).observations?.[0].range_text,"");
+});
+test("a very long report keeps the first 100 rows and counts the rest",()=>{
+  const row={analyte:"HbA1c",value:7.2,unit:"%",evidence:"HbA1c 7.2 %"};
+  const draft=validateAiDraft(parseAiInput(docInput),{observations:Array.from({length:104},()=>row)});
+  assert.equal(draft.observations?.length,100);assert.equal(draft.dropped,4);
+});

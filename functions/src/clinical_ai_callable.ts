@@ -67,11 +67,13 @@ async function generateVertexDraft(input:AiInput):Promise<unknown> {
   const parts = input.task === "lab_document" ?
     [{inlineData:{mimeType:input.document!.mimeType,data:input.document!.data}},{text:"Extract the results from the attached report."}] :
     [{text:input.task === "decision_support" ? JSON.stringify({facts:input.facts}) : input.text}];
+  // A 100-row report needs far more room than a note; a cut-off answer is refused.
+  const maxOutputTokens = input.task === "lab_document" || input.task === "lab_text" ? 32_768 : 8192;
   try {
     const response = await fetch(`https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`,{
       method:"POST",signal:AbortSignal.timeout(100_000),
       headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
-      body:JSON.stringify({systemInstruction:{parts:[{text:aiInstructions(input)}]},contents:[{role:"user",parts}],generationConfig:{temperature:0,maxOutputTokens:8192,responseMimeType:"application/json"}}),
+      body:JSON.stringify({systemInstruction:{parts:[{text:aiInstructions(input)}]},contents:[{role:"user",parts}],generationConfig:{temperature:0,maxOutputTokens,responseMimeType:"application/json"}}),
     });
     if (!response.ok) throw new Error("Provider unavailable");
     const result = await response.json() as {candidates?: {finishReason?:string;content?:{parts?:{text?:string}[]}}[]};

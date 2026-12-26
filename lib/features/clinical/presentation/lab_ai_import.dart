@@ -11,6 +11,7 @@ import '../../ai/ai_access.dart';
 import '../../ai/ai_report_button.dart';
 import '../../ai/ai_sharing_consent.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../domain/clinical_artifact.dart';
 
 /// Turns pasted report text into a server-verified draft.
 typedef LabDraftPreparer = Future<Map<String, dynamic>> Function(String text);
@@ -44,15 +45,29 @@ LabDraftPreparer? defaultLabDraftPreparer(SessionController session) {
 class LabAiObservation {
   const LabAiObservation({
     required this.analyte,
-    required this.value,
+    required this.result,
     required this.unit,
     required this.evidence,
     this.lower,
     this.upper,
+    this.rangeText = '',
+    this.section = '',
   });
-  final String analyte, unit, evidence;
-  final double value;
+
+  /// A number as text, or words such as "Positive".
+  final String result;
+  final String analyte, unit, evidence, rangeText, section;
   final double? lower, upper;
+
+  String get range =>
+      labRangeText(lower: lower, upper: upper, words: rangeText);
+
+  /// The result of a drafted row, or null when it has none.
+  static String? resultOf(Map<Object?, Object?> raw) {
+    if (raw['value'] case final num value) return labNumberText(value);
+    final text = raw['text_result'];
+    return text is String && text.trim().isNotEmpty ? text.trim() : null;
+  }
 
   static double? _num(Object? v) => v is num ? v.toDouble() : null;
 
@@ -63,20 +78,19 @@ class LabAiObservation {
           raw['analyte'] is String &&
           raw['unit'] is String &&
           raw['evidence'] is String &&
-          _num(raw['value']) != null)
+          resultOf(raw) != null)
         LabAiObservation(
           analyte: raw['analyte'] as String,
-          value: _num(raw['value'])!,
+          result: resultOf(raw)!,
           unit: raw['unit'] as String,
           evidence: raw['evidence'] as String,
           lower: _num(raw['lower']),
           upper: _num(raw['upper']),
+          rangeText: '${raw['range_text'] ?? ''}',
+          section: '${raw['section'] ?? ''}',
         ),
   ];
 }
-
-String _fmt(double v) =>
-    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
 /// Paste a lab report, get a draft, tick the rows that match the report.
 /// Only ticked rows are returned; the clinician still reviews and signs.
@@ -99,7 +113,8 @@ class _LabAiDialogState extends State<_LabAiDialog> {
   final _text = TextEditingController();
   List<LabAiObservation>? _rows;
   final _picked = <int>{};
-  bool _busy = false;
+  bool _busy = false, _textResults = false;
+  int _dropped = 0;
   String _message = '';
 
   String _t(String key) => context.tr('aiDraft', key);
@@ -118,10 +133,13 @@ class _LabAiDialogState extends State<_LabAiDialog> {
       _message = '';
     });
     try {
-      final rows = LabAiObservation.fromDraft(await widget.prepare(_text.text));
+      final draft = await widget.prepare(_text.text);
+      final rows = LabAiObservation.fromDraft(draft);
       if (!mounted) return;
       setState(() {
         _rows = rows;
+        _textResults = draft['textResults'] == true;
+        _dropped = (draft['dropped'] as num?)?.toInt() ?? 0;
         _picked
           ..clear()
           ..addAll(List.generate(rows.length, (i) => i));
@@ -166,8 +184,21 @@ class _LabAiDialogState extends State<_LabAiDialog> {
               ),
             ] else ...[
               Text(_t('reviewHint')),
-              const SizedBox(height: AppSpacing.xs),
-              const AiNumbersOnlyNote(),
+              if (!_textResults) ...[
+                const SizedBox(height: AppSpacing.xs),
+                const AiNumbersOnlyNote(),
+              ],
+              if (_dropped > 0) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  context
+                      .tr('aiScan', 'dropped')
+                      .replaceAll('{count}', '$_dropped'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppColors.warning),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               for (var i = 0; i < rows.length; i++)
                 CheckboxListTile(
@@ -176,8 +207,13 @@ class _LabAiDialogState extends State<_LabAiDialog> {
                     () => v == true ? _picked.add(i) : _picked.remove(i),
                   ),
                   title: Text(
-                    '${rows[i].analyte}: ${_fmt(rows[i].value)} ${rows[i].unit}'
-                    '${rows[i].lower != null || rows[i].upper != null ? '  (${rows[i].lower == null ? '' : _fmt(rows[i].lower!)}–${rows[i].upper == null ? '' : _fmt(rows[i].upper!)})' : ''}',
+                    [
+                      if (rows[i].section.isNotEmpty) '${rows[i].section} ·',
+                      '${rows[i].analyte}:',
+                      rows[i].result,
+                      if (rows[i].unit.isNotEmpty) rows[i].unit,
+                      if (rows[i].range.isNotEmpty) '(${rows[i].range})',
+                    ].join(' '),
                   ),
                   subtitle: Text('“${rows[i].evidence}”'),
                   controlAffinity: ListTileControlAffinity.leading,

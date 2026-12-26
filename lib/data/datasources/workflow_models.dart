@@ -177,6 +177,9 @@ class LabObservation {
     this.lower,
     this.upper,
     this.notes = '',
+    this.textResult = '',
+    this.rangeText = '',
+    this.section = '',
     this.fromSignedReport = false,
     this.corrections = const [],
   });
@@ -187,11 +190,21 @@ class LabObservation {
 
   /// Written only by [FirebaseFireStore.correctLabObservation].
   final List<RecordCorrection> corrections;
+
+  /// Zero when the result is words; see [isText].
   final double value;
+
+  /// A result such as "Positive" or "<0.01", empty for a number.
+  final String textResult;
+
+  /// The reference range in words, and the heading the report printed.
+  final String rangeText, section;
   final double? lower, upper;
   final DateTime reportedAt;
+  bool get isText => textResult.isNotEmpty;
   bool get outsideReportedRange =>
-      (lower != null && value < lower!) || (upper != null && value > upper!);
+      !isText &&
+      ((lower != null && value < lower!) || (upper != null && value > upper!));
   // Units are part of the series key: mg/dL is never mixed with mmol/L.
   String get seriesKey =>
       '${patientId.trim()}|${analyte.trim().toLowerCase()}|${unit.trim().toLowerCase()}';
@@ -207,6 +220,9 @@ class LabObservation {
         lower: (data['lower'] as num?)?.toDouble(),
         upper: (data['upper'] as num?)?.toDouble(),
         notes: '${data['notes'] ?? ''}',
+        textResult: '${data['text_result'] ?? ''}'.trim(),
+        rangeText: '${data['range_text'] ?? ''}',
+        section: '${data['section'] ?? ''}',
         fromSignedReport: '${data['clinical_artifact_id'] ?? ''}'.isNotEmpty,
         corrections: RecordCorrection.listFrom(data['corrections']),
       );
@@ -214,7 +230,11 @@ class LabObservation {
     'patient_id': patientId,
     'patient_name': patientName,
     'analyte': analyte.trim(),
-    'value': value,
+    'record_type': isText ? 'text_observation' : 'observation',
+    'value': isText ? null : value,
+    'text_result': textResult.trim(),
+    'range_text': rangeText.trim(),
+    'section': section.trim(),
     'unit': unit.trim(),
     'reported_at': Timestamp.fromDate(reportedAt),
     'lower': lower,

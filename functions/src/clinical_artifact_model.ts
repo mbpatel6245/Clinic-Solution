@@ -34,6 +34,8 @@ function identifiers(value: unknown, max: number): string[] {
   if (new Set(ids).size!==ids.length) return invalid("Repeated source record");
   return ids;
 }
+/** A large health package has 80 to 100 results. */
+export const MAX_LAB_ROWS=100;
 export type ArtifactKind="labOrder"|"labResult"|"carePlan";
 export function artifactKind(value: unknown): ArtifactKind {
   if (!["labOrder","labResult","carePlan"].includes(String(value))) return invalid("Unsupported clinical document");
@@ -49,16 +51,19 @@ export function artifactInput(kind: ArtifactKind, value: unknown): Record<string
   }
   if (kind==="labResult") {
     const v=object(value,["title","order_id","reported_date","source_reference","observations","review"]);
-    if (!Array.isArray(v.observations) || !v.observations.length || v.observations.length>50) return invalid("Enter at least one result");
+    if (!Array.isArray(v.observations) || !v.observations.length || v.observations.length>MAX_LAB_ROWS) return invalid(`Enter between 1 and ${MAX_LAB_ROWS} results`);
     const observations=v.observations.map(raw=>{
-      const row=object(raw,["key","analyte","value","text_result","unit","lower","upper"]);
+      const row=object(raw,["key","analyte","value","text_result","unit","lower","upper","range_text","section","note"]);
       const numeric=typeof row.value==="number" && Number.isFinite(row.value);
       const textual=typeof row.text_result==="string" && row.text_result.trim().length>0;
       if (numeric===textual) return invalid("Enter either a numeric or a text result");
       const bound=(v:unknown):number|null=>v===null||v===undefined?null:typeof v==="number"&&Number.isFinite(v)?v:invalid("Invalid reference range");
       const lower=bound(row.lower),upper=bound(row.upper);
-      if ((!numeric&&(lower!==null||upper!==null)) || (lower!==null&&upper!==null&&lower>upper)) return invalid("Check the reported reference range");
-      return {key:artifactId(row.key),analyte:requiredText(row.analyte,200),value:numeric?row.value:null,text_result:textual?requiredText(row.text_result,1000):"",unit:numeric?requiredText(row.unit,100):cleanText(row.unit??"",100),lower,upper};
+      if (lower!==null&&upper!==null&&lower>upper) return invalid("Check the reported reference range");
+      return {key:artifactId(row.key),analyte:requiredText(row.analyte,200),value:numeric?row.value:null,text_result:textual?requiredText(row.text_result,4000):"",
+        // pH, INR and ratios have no unit; "<0.01" and "Trace" still have a range.
+        unit:cleanText(row.unit??"",100),lower,upper,
+        range_text:cleanText(row.range_text??"",500),section:cleanText(row.section??"",200),note:cleanText(row.note??"",1000)};
     });
     if (new Set(observations.map(r=>r.key)).size!==observations.length) return invalid("Repeated result row");
     return {title:requiredText(v.title,200),order_id:v.order_id?artifactId(v.order_id):"",reported_date:day(v.reported_date),source_reference:requiredText(v.source_reference,1000),observations,review:requiredText(v.review,10000)};

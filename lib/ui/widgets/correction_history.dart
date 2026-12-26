@@ -74,10 +74,12 @@ class CorrectionHistoryButton extends StatelessWidget {
         ),
         Text('${context.tr('correct', 'reason')}: ${item.reason}'),
         for (final entry in item.before.entries)
-          Text(
-            '${labels[entry.key] ?? entry.key} · '
-            '${context.tr('correct', 'was')}: ${shown(entry.value)}',
-          ),
+          // Follows from the value; it says nothing to a person.
+          if (entry.key != 'record_type')
+            Text(
+              '${labels[entry.key] ?? entry.key} · '
+              '${context.tr('correct', 'was')}: ${shown(entry.value)}',
+            ),
       ],
     );
   }

@@ -627,6 +627,21 @@ firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
    Permissions (done 26 December 2026). Otherwise the doctor sees
    **Start Recording**, while patients are told that calls are not recorded.
 
+## 31a. Lab reports with any field
+
+Functions only. No rules or index changes. Deploy right after the merge:
+
+```sh
+firebase deploy --only functions:clinicalArtifactCommand,functions:prepareClinicalAiDraft
+```
+
+1. Until `clinicalArtifactCommand` is deployed, a lab report that uses a number
+   without a unit, a range beside "<0.01", a worded range, a section, a remark
+   or more than 50 rows cannot be saved. Other reports save as before.
+2. Until `prepareClinicalAiDraft` is deployed, AI reads numbers only, and the
+   app keeps saying so. Then scan one real report that has a result in words,
+   such as a urine report, and compare every row with the paper.
+
 ## 32. Staff alerts and the test notification
 
 Functions only. No rules or index changes. Deploy after the merge:

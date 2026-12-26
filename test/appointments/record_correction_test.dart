@@ -51,8 +51,9 @@ class _Clinic extends ChangeNotifier implements FirebaseFireStore {
   @override
   Stream<List<VaccinationRecord>> streamVaccinations() => Stream.value([_dose]);
   @override
-  Stream<List<LabObservation>> streamLabObservations() =>
-      Stream.value([_lab(), _lab(signed: true)]);
+  Stream<List<LabObservation>> streamLabObservations({
+    bool includeText = false,
+  }) => Stream.value([_lab(), _lab(signed: true)]);
   @override
   Future<void> correctVaccination(
     VaccinationRecord before,
@@ -175,6 +176,30 @@ void main() {
     final after = clinic.after! as LabObservation;
     expect(after.value, 105);
     expect(RecordCorrection.changes(_lab().toMap(), after.toMap()), {'value'});
+  });
+
+  testWidgets('a lab value can be corrected to words without a unit', (
+    tester,
+  ) async {
+    final clinic = await open(tester, const LaboratoryScreen());
+    await tester.tap(find.byTooltip('Correct'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, '150'), 'Trace');
+    await tester.enterText(find.widgetWithText(TextFormField, 'mg/dL'), '');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Reason for correction'),
+      'Printed as words',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final after = clinic.after! as LabObservation;
+    expect((after.textResult, after.unit), ('Trace', ''));
+    expect(RecordCorrection.changes(_lab().toMap(), after.toMap()), {
+      'record_type',
+      'value',
+      'text_result',
+      'unit',
+    });
   });
 
   test('corrections are read back from the store', () {
