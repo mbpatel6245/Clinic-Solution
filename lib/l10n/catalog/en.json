@@ -2793,6 +2793,7 @@
   "video.consentCheck": "I agree to a video consultation",
   "video.consentTitle": "Join video visit",
   "video.endBody": "Ending closes the video room. Leaving lets you rejoin.",
+  "video.endFinalBody": "Everyone leaves the call now, and nobody can join this visit by video again.",
   "video.endForAll": "End video for all",
   "video.endTitle": "End the visit for everyone?",
   "video.ended": "Video visit ended.",
