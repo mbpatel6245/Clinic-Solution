@@ -12,6 +12,8 @@ are from the flow review of 23 December 2026.
 3. The clinic admin signs in and follows the setup: clinic details, hours, team,
    review. New clinics start on the Free plan with every module on. AI stays off
    until the admin turns it on in **Clinic settings**.
+   The prescription templates made by Uvilo are there from the first patient. A
+   clinic that edits one keeps its own copy.
 4. Invited staff set a password from the email, sign in and accept. They get in
    at once with the invited role, if the plan has a free place. Nobody else
    approves them.
@@ -26,7 +28,9 @@ are from the flow review of 23 December 2026.
    follow check-in order. The token screen shows who is called.
 3. **Consultation.** The doctor opens the visit from their day, writes the note
    and prescription, orders or records lab results, and signs. An empty
-   prescription cannot be signed.
+   prescription cannot be signed. Most of it can be tapped: ready templates,
+   suggested symptoms, tests, diagnoses and advice, medicines the clinic often
+   gives (with the last dose, for adults only), and the patient's last medicines.
 4. **After the visit.** The clinic prints or releases the documents. Reception
    makes the invoice, records payment and prints or shares the receipt, or sends an online payment link.
 5. **Next step.** Follow-up, treatment plan, vaccination or referral letter.
