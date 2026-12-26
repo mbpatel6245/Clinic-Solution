@@ -55,7 +55,7 @@ import {eraseClinicData} from "./owner_admin.js";
 export {auditOwnerOpenings, auditPlatformSettings, eraseDepartedClinicsNightly} from "./owner_admin.js";
 export {accessRequestCommand} from "./access_requests.js";
 export {clinicDataExport} from "./clinic_export.js";
-export {videoConsultCommand} from "./video_consults.js";
+export {closeVideoRoom, videoConsultCommand} from "./video_consults.js";
 export {reminderRuleCommand, queueAppointmentReminders} from "./appointment_reminders.js";
 export {paymentCommand, razorpayWebhook} from "./payments.js";
 export {countClinicalRecord} from "./plan_usage.js";

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {createHmac}=require('node:crypto');
 const {initializeApp,deleteApp}=require('firebase-admin/app');
 const {getFirestore,Timestamp}=require('firebase-admin/firestore');
-const {createVideoHandler,signJwt,hmsApi}=require('../lib/video_consults.js');
+const {createVideoHandler,createVideoRoomCloser,signJwt,hmsApi}=require('../lib/video_consults.js');
 if(!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST??''))throw Error('Local Firestore emulator required');
 const app=initializeApp({projectId:'demo-clinic-video'},'video'),db=getFirestore(app);
 after(()=>deleteApp(app));
@@ -16,6 +16,7 @@ function fakeApi(){
     async createRoom(name){calls.push(['create',name]);return 'room-1';},
     async roomCodes(){calls.push(['codes']);return {host:'aaa-bbb-ccc',guest:'ddd-eee-fff'};},
     async disableRoom(id){calls.push(['disable',id]);},
+    async endCall(id){calls.push(['end',id]);},
     authToken(room,user,role){return `token:${room}:${user}:${role}`;},
     meetingUrl(code){return `https://demo.app.100ms.live/meeting/${code}`;},
   })};
@@ -83,14 +84,40 @@ test('joining opens 15 minutes before and closes an hour after the visit',async(
   await assert.rejects(late.as(late.ids.doctor)({action:'join'}),e=>e.message==='outside-window');
 });
 
-test('ending disables the room and stops further joins',async()=>{
+test('ending puts everyone out, disables the room and stops further joins',async()=>{
   const f=await setup();
   await f.as(f.ids.desk)({action:'enable'});
   await assert.rejects(f.as(f.ids.patient)({action:'end'}),e=>e.code==='permission-denied');
   await assert.rejects(f.as(f.ids.desk)({action:'end'}),e=>e.code==='permission-denied');
   assert.deepEqual(await f.as(f.ids.doctor)({action:'end'}),{status:'ended'});
-  assert.deepEqual(f.fake.calls.at(-1),['disable','room-1']);
+  assert.deepEqual(f.fake.calls.slice(-2),[['disable','room-1'],['end','room-1']]);
   await assert.rejects(f.as(f.ids.doctor)({action:'join'}),e=>e.code==='failed-precondition');
+});
+
+test('a finished visit closes its room without cutting the call; a cancelled one ends it',async()=>{
+  for(const [status,expected] of [['completed',[['disable','room-1']]],['cancelled',[['disable','room-1'],['end','room-1']]]]){
+    const f=await setup(),ref=db.doc(`clinics/${f.clinicId}/appointments/a1`);
+    const close=async()=>createVideoRoomCloser(db,f.fake.api)(f.clinicId,'a1',(await ref.get()).data());
+    assert.equal(await close(),false,'not a video visit');
+    await f.as(f.ids.desk)({action:'enable'});
+    assert.equal(await close(),false,'the visit is still open');
+    const before=f.fake.calls.length;
+    await ref.update({status});
+    assert.equal(await close(),true);
+    assert.deepEqual(f.fake.calls.slice(before),expected,status);
+    assert.equal((await db.doc(`clinics/${f.clinicId}/video_rooms/a1`).get()).data().enabled,false);
+    assert.equal((await ref.get()).data().video_ready,false);
+    assert.equal(await close(),false,'closed once');
+  }
+});
+
+test('ending a call with nobody in it is not an error',async()=>{
+  const sent=[];
+  const answer=(status)=>hmsApi('key','secret','tmpl','demo',async(url,init)=>{sent.push([url,JSON.parse(init.body)]);return {ok:false,status};},()=>NOW);
+  await answer(404).endCall('r9');
+  assert.equal(sent[0][0],'https://api.100ms.live/v2/active-rooms/r9/end-room');
+  assert.equal(sent[0][1].lock,true);
+  await assert.rejects(answer(500).endCall('r9'),e=>e.message==='video-provider-500');
 });
 
 test('tokens are HS256 JWTs with the claims 100ms expects',async()=>{

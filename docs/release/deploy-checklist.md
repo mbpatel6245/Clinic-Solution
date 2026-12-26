@@ -612,4 +612,18 @@ firebase deploy --only functions:paymentCommand,functions:razorpayWebhook
    `detail` field shows Razorpay's own reason, with phone numbers and email
    addresses hidden.
 
+## 31. Video rooms that close with the visit
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
+```
+
+1. **End video for all** now also puts out the people still in the call.
+   Finishing, cancelling or missing a video visit closes its room.
+2. In the 100ms dashboard, open the template, then the `host` and `guest`
+   roles, and turn off the permission to record. Otherwise the doctor sees
+   **Start Recording**, while patients are told that calls are not recorded.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
