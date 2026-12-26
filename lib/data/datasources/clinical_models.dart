@@ -377,6 +377,8 @@ class AppointmentModel {
     this.videoReady = false,
     this.videoFeePaise = 0,
     this.videoFeeStatus = 'none',
+    this.videoFeeMode = '',
+    this.videoFeeUpiLink = '',
   });
 
   final String id;
@@ -422,6 +424,14 @@ class AppointmentModel {
   final String videoFeeStatus;
   bool get videoFeeDue => videoFeePaise > 0 && videoFeeStatus == 'due';
 
+  /// 'upi' when the patient pays the clinic's own UPI ID and staff confirm
+  /// it; 'route' for a Razorpay page; empty for a free visit.
+  final String videoFeeMode;
+
+  /// The clinic's UPI QR address for this fee (upi:// link), from the server.
+  final String videoFeeUpiLink;
+  bool get videoFeeByUpi => videoFeeMode == 'upi';
+
   factory AppointmentModel.fromMap(Map<String, dynamic> data, String id) {
     return AppointmentModel(
       id: id,
@@ -457,6 +467,8 @@ class AppointmentModel {
       videoReady: data['video_ready'] == true,
       videoFeePaise: (data['video_fee_paise'] as num?)?.toInt() ?? 0,
       videoFeeStatus: data['video_fee_status']?.toString() ?? 'none',
+      videoFeeMode: data['video_fee_mode']?.toString() ?? '',
+      videoFeeUpiLink: data['video_fee_upi_link']?.toString() ?? '',
     );
   }
 
@@ -522,6 +534,8 @@ class AppointmentModel {
     videoReady: videoReady,
     videoFeePaise: videoFeePaise,
     videoFeeStatus: videoFeeStatus,
+    videoFeeMode: videoFeeMode,
+    videoFeeUpiLink: videoFeeUpiLink,
   );
 }
 

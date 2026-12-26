@@ -22,6 +22,8 @@ import 'upi_payment.dart';
 import 'razorpay_checkout.dart';
 import '../../ai_credits/data/ai_credits_repository.dart';
 import '../../ai_credits/presentation/ai_credits_card.dart';
+import '../../video_consult/data/video_consult_repository.dart';
+import '../../video_consult/presentation/video_visits_card.dart';
 
 String paymentText(BuildContext context, String key) =>
     context.tr('payments', key);
@@ -526,6 +528,19 @@ class _ClinicPlanSectionState extends State<ClinicPlanSection> {
                 repository: widget.aiCredits,
                 openPage: (url) => openPaymentPage(url, opener: widget.opener),
               ),
+              if (clinicVideoEnabled) ...[
+                const SizedBox(height: AppSpacing.md),
+                VideoVisitsCard(
+                  clinicId: widget.clinicId,
+                  planCode:
+                      current?.code ??
+                      (sub != null && sub.active ? sub.planCode : 'free'),
+                  canBuy: canBuy,
+                  payments: _repo,
+                  openPage: (url) =>
+                      openPaymentPage(url, opener: widget.opener),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               if (!canBuy)
                 Text(

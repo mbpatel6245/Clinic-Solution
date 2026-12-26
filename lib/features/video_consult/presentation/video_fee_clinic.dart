@@ -7,9 +7,10 @@ import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
 import '../data/video_fee_repository.dart';
 
-/// Clinic settings: the clinic's video consult fee, whether payouts reach
-/// its bank, and the paid consults with a refund action. Shown only once the
-/// product owner has switched paid video consults on.
+/// Clinic settings: the clinic's video consult fee, how it is paid (a
+/// Razorpay split to the clinic's bank, or straight to its UPI ID with staff
+/// confirming), and the paid consults with a refund action. Hidden when the
+/// product owner allows neither.
 class ClinicVideoFeeSection extends StatefulWidget {
   const ClinicVideoFeeSection({
     super.key,
@@ -33,6 +34,7 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
       widget.settings ?? _repo.settings();
   late final Stream<ClinicVideoFee> _fee = _guard(_repo.clinicFee);
   late final Stream<List<VideoFeePayment>> _payments = _guard(_repo.payments);
+  late final Stream<String> _upiId = _guard(_repo.clinicUpiId);
   final _amount = TextEditingController();
   bool _busy = false, _filled = false;
 
@@ -80,7 +82,7 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
       builder: (context) => AlertDialog(
         title: Text(t('refundTitle')),
         content: Text(
-          '${p.patientName.isEmpty ? '' : '${p.patientName} · '}${rupees(p.amountPaise)}\n\n${t('refundBody')}',
+          '${p.patientName.isEmpty ? '' : '${p.patientName} · '}${rupees(p.amountPaise)}\n\n${t(p.byClinicUpi ? 'refundUpiBody' : 'refundBody')}',
         ),
         actions: [
           TextButton(
@@ -90,7 +92,7 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
           FilledButton(
             key: const ValueKey('video-fee-refund-confirm'),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(t('refund')),
+            child: Text(t(p.byClinicUpi ? 'markRefunded' : 'refund')),
           ),
         ],
       ),
@@ -99,7 +101,7 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
     setState(() => _busy = true);
     try {
       await _repo.refund(p.appointmentId);
-      if (mounted) _snack('refunded');
+      if (mounted) _snack(p.byClinicUpi ? 'refundRecorded' : 'refunded');
     } catch (e) {
       if (mounted) {
         _snack(
@@ -118,7 +120,7 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
     stream: _settings,
     builder: (context, settings) {
       final s = settings.data;
-      if (s == null || !s.routeEnabled) return const SizedBox.shrink();
+      if (s == null || !s.feesPossible) return const SizedBox.shrink();
       return AppSection(
         key: const Key('clinic-video-fee'),
         title: t('clinicTitle'),
@@ -133,11 +135,32 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
                   : '$defaultVideoFeeRupees';
             }
             final entered = int.tryParse(_amount.text.trim()) ?? 0;
-            final commission = entered * s.commissionPercent / 100;
+            // The server uses Route only with a payout account; otherwise
+            // the clinic's UPI ID (when the owner allows it).
+            final route = s.routeEnabled && fee.payoutReady;
+            final commission = route ? entered * s.commissionPercent / 100 : 0;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(t('clinicBody')),
+                Text(t(route ? 'clinicBody' : 'upiBody')),
+                if (!route)
+                  StreamBuilder<String>(
+                    stream: _upiId,
+                    builder: (context, upi) => upi.hasData
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.sm),
+                            child: AppStatusPill(
+                              upi.data!.isEmpty
+                                  ? t('upiMissing')
+                                  : '${t('upiReady')} ${upi.data}',
+                              key: const ValueKey('clinic-video-fee-upi'),
+                              tone: upi.data!.isEmpty
+                                  ? AppStatusTone.warning
+                                  : AppStatusTone.positive,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
                   spacing: AppSpacing.md,
@@ -166,20 +189,24 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  '${t('range')} · ${t('commission')} ${_pct(s.commissionPercent)}%'
-                  '${entered > 0 ? ' · ${t('youReceive')} ${rupees(((entered - commission) * 100).round())}' : ''}',
+                  route
+                      ? '${t('range')} · ${t('commission')} ${_pct(s.commissionPercent)}%'
+                            '${entered > 0 ? ' · ${t('youReceive')} ${rupees(((entered - commission) * 100).round())}' : ''}'
+                      : t('range'),
                   style: const TextStyle(
                     color: AppColors.inkMuted,
                     fontSize: AppFontSize.label,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                AppStatusPill(
-                  t(fee.payoutReady ? 'payoutReady' : 'payoutPending'),
-                  tone: fee.payoutReady
-                      ? AppStatusTone.positive
-                      : AppStatusTone.warning,
-                ),
+                if (s.routeEnabled) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  AppStatusPill(
+                    t(fee.payoutReady ? 'payoutReady' : 'payoutPending'),
+                    tone: fee.payoutReady
+                        ? AppStatusTone.positive
+                        : AppStatusTone.warning,
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   t('ledger'),
@@ -212,12 +239,20 @@ class _ClinicVideoFeeSectionState extends State<ClinicVideoFeeSection> {
                               ].join(' · '),
                             ),
                             subtitle: Text(
-                              '${rupees(p.amountPaise)} · ${t('commission')} ${rupees(p.commissionPaise)} · ${t('youReceive')} ${rupees(p.payoutPaise)} · ${t('status_${p.status}')}',
+                              p.byClinicUpi
+                                  ? '${rupees(p.amountPaise)} · ${t('paidToUpi')} · ${t('status_${p.status}')}'
+                                  : '${rupees(p.amountPaise)} · ${t('commission')} ${rupees(p.commissionPaise)} · ${t('youReceive')} ${rupees(p.payoutPaise)} · ${t('status_${p.status}')}',
                             ),
                             trailing: p.status == 'paid'
                                 ? TextButton(
                                     onPressed: _busy ? null : () => _refund(p),
-                                    child: Text(t('refund')),
+                                    child: Text(
+                                      t(
+                                        p.byClinicUpi
+                                            ? 'markRefunded'
+                                            : 'refund',
+                                      ),
+                                    ),
                                   )
                                 : null,
                           ),

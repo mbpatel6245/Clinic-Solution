@@ -294,6 +294,17 @@ class OwnerDashboardRepository {
 
   /// Gives a clinic free top-up AI credits (negative takes unused ones
   /// back). Returns the new top-up balance.
+  /// Free pack video visits for a clinic; a negative number takes unused ones back.
+  Future<int> grantVideoVisits(String clinicId, int visits) async {
+    final r = await _call({
+      'action': 'grantVideoVisits',
+      'clinicId': clinicId,
+      'visits': visits,
+    });
+    final balance = r['balance'];
+    return balance is num ? balance.toInt() : 0;
+  }
+
   Future<int> grantAiCredits(String clinicId, int credits) async {
     final r = await _call({
       'action': 'grantAiCredits',

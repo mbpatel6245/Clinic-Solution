@@ -1,4 +1,7 @@
+import 'package:barcode/barcode.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/design/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,6 +18,7 @@ String _errorKey(Object e) {
   if (e is ClinicCallableFailure) {
     if (e.message == 'outside-window') return 'outsideWindow';
     if (e.message == 'payment-required') return 'payFirst';
+    if (e.message == 'video-visits-exhausted') return 'visitsUsedUp';
     // The product owner paused video, or this clinic's monthly share is used.
     if (e.message.startsWith('paid-service-')) return 'paused';
     if (e.message == 'video-disabled' || e.message == 'video-not-configured') {
@@ -163,9 +167,13 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
     }
   }
 
-  /// Opens Razorpay's page for the visit fee. The Join button appears once
-  /// Razorpay confirms the payment to the server.
+  /// Opens Razorpay's page for the visit fee, or shows the clinic's UPI QR.
+  /// The Join button appears once the server records the payment.
   Future<void> _pay() async {
+    if (widget.visit.videoFeeByUpi) {
+      await showVideoUpiPay(context, widget.visit);
+      return;
+    }
     setState(() => _busy = true);
     try {
       final url =
@@ -178,6 +186,43 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
           mode: LaunchMode.externalApplication,
         );
       }
+    } catch (e) {
+      if (mounted) _snack(context, _errorKey(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Staff: the patient paid the clinic's UPI ID, so let them join.
+  Future<void> _confirmFee() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.tr('video', 'feeReceivedTitle')),
+        content: Text(
+          context
+              .tr('video', 'feeReceivedBody')
+              .replaceAll('{amount}', rupees(widget.visit.videoFeePaise)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.tr('video', 'cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('video-fee-received-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.tr('video', 'feeReceived')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await (widget.feeRepository ?? VideoFeeRepository(widget.clinicId))
+          .confirmReceived(widget.visit.id);
+      if (mounted) _snack(context, 'feeConfirmed');
     } catch (e) {
       if (mounted) _snack(context, _errorKey(e));
     } finally {
@@ -242,13 +287,25 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
               '${t('payToJoin')} ${rupees(widget.visit.videoFeePaise)}',
             ),
           )
-        else
+        else ...[
+          if (!widget.patient &&
+              widget.visit.videoFeeDue &&
+              widget.visit.videoFeeByUpi)
+            OutlinedButton.icon(
+              key: const ValueKey('video-fee-received'),
+              onPressed: _busy ? null : _confirmFee,
+              icon: const Icon(Icons.price_check, size: 18),
+              label: Text(
+                '${t('feeReceived')} ${rupees(widget.visit.videoFeePaise)}',
+              ),
+            ),
           FilledButton.icon(
             key: const ValueKey('video-join'),
             onPressed: _busy || !open ? null : _join,
             icon: const Icon(Icons.videocam, size: 18),
             label: Text(t('join')),
           ),
+        ],
         if (early)
           Text(
             t('opensSoon'),
@@ -265,6 +322,93 @@ class _VideoJoinButtonState extends State<VideoJoinButton> {
       ],
     );
   }
+}
+
+/// The clinic's UPI QR for a video visit fee. The money goes straight to
+/// the clinic; its staff confirm it, and then the patient can join.
+Future<void> showVideoUpiPay(BuildContext context, AppointmentModel visit) {
+  final link = visit.videoFeeUpiLink;
+  final upiId = Uri.tryParse(link)?.queryParameters['pa'] ?? '';
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      String t(String key) => context.tr('video', key);
+      final text = Theme.of(context).textTheme;
+      return AlertDialog(
+        title: Text(t('upiPayTitle')),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(rupees(visit.videoFeePaise), style: text.headlineSmall),
+                const SizedBox(height: AppSpacing.sm),
+                if (link.startsWith('upi://'))
+                  // Phone cameras need a light background around the code.
+                  Container(
+                    color: AppColors.surface,
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Semantics(
+                      label: context.tr('payments', 'scanToPay'),
+                      image: true,
+                      child: SvgPicture.string(
+                        Barcode.qrCode().toSvg(link, width: 200, height: 200),
+                        key: const ValueKey('video-upi-qr'),
+                        width: 200,
+                        height: 200,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  context.tr('payments', 'scanToPay'),
+                  textAlign: TextAlign.center,
+                ),
+                if (upiId.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${context.tr('payments', 'upiId')}: $upiId',
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('payments', 'copyUpiId'),
+                        icon: const Icon(Icons.copy, size: 18),
+                        onPressed: () =>
+                            Clipboard.setData(ClipboardData(text: upiId)),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(t('upiPayNote'), textAlign: TextAlign.center),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t('close')),
+          ),
+          if (link.startsWith('upi://'))
+            FilledButton(
+              key: const ValueKey('video-upi-open'),
+              onPressed: () => launchUrl(
+                Uri.parse(link),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Text(t('openUpiApp')),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// The patient's consent, asked before every video visit.

@@ -6,8 +6,9 @@ import '../../../ui/widgets/app_design.dart';
 import '../../owner/data/owner_dashboard_repository.dart';
 import '../data/video_fee_repository.dart';
 
-/// Paid services page: the switch for paid video consults across all clinics,
-/// Uvilo's commission, and each clinic's Razorpay Route payout account.
+/// Paid services page: the switches for paid video consults across all
+/// clinics (Razorpay Route split, and fees paid to a clinic's own UPI ID),
+/// Uvilo's commission, and each clinic's Route payout account.
 class OwnerVideoFeesSection extends StatefulWidget {
   const OwnerVideoFeesSection({
     super.key,
@@ -109,14 +110,19 @@ class _OwnerVideoFeesSectionState extends State<OwnerVideoFeesSection> {
               value: s.routeEnabled,
               onChanged: _busy || !snap.hasData
                   ? null
-                  : (v) => _save(
-                      VideoFeeSettings(
-                        routeEnabled: v,
-                        commissionPercent: s.commissionPercent,
-                      ),
-                    ),
+                  : (v) => _save(s.copyWith(routeEnabled: v)),
               title: Text(t('switch')),
               subtitle: Text(t(s.routeEnabled ? 'switchOn' : 'switchOff')),
+            ),
+            SwitchListTile(
+              key: const ValueKey('owner-video-upi-switch'),
+              contentPadding: EdgeInsets.zero,
+              value: s.upiEnabled,
+              onChanged: _busy || !snap.hasData
+                  ? null
+                  : (v) => _save(s.copyWith(upiEnabled: v)),
+              title: Text(t('upiSwitch')),
+              subtitle: Text(t(s.upiEnabled ? 'upiSwitchOn' : 'upiSwitchOff')),
             ),
             Wrap(
               spacing: AppSpacing.md,
@@ -147,12 +153,7 @@ class _OwnerVideoFeesSectionState extends State<OwnerVideoFeesSection> {
                             _snack('badCommission');
                             return;
                           }
-                          _save(
-                            VideoFeeSettings(
-                              routeEnabled: s.routeEnabled,
-                              commissionPercent: v,
-                            ),
-                          );
+                          _save(s.copyWith(commissionPercent: v));
                         },
                   child: Text(t('save')),
                 ),
