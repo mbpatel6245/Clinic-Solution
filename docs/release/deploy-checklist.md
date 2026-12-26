@@ -623,7 +623,23 @@ firebase deploy --only functions:videoConsultCommand,functions:closeVideoRoom
 1. **End video for all** now also puts out the people still in the call.
    Finishing, cancelling or missing a video visit closes its room.
 2. In the 100ms dashboard, open the template, then the `host` and `guest`
-   roles, and turn off the permission to record. Otherwise the doctor sees
+   roles, and turn off **Start/Stop Room Composite Recording** under
+   Permissions (done 26 December 2026). Otherwise the doctor sees
    **Start Recording**, while patients are told that calls are not recorded.
+
+## 32. Staff alerts and the test notification
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:pushTokenCommand,functions:dispatchEventNotifications,functions:notifyAppointmentChanged,functions:notifyPatientRequest
+```
+
+1. Until then **Send a test** says that the test could not be sent, and staff
+   get no alert for online bookings.
+2. Check: Preferences > App notifications > **Turn on** > **Send a test**, then
+   leave the app. Next, book a visit from the public clinic page: reception,
+   the clinic admin and the visit's doctor get a notification within a minute
+   or two.
 
 See also `docs/security/step1-hardening.md` for the earlier security steps.

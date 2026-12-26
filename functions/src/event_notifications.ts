@@ -9,6 +9,7 @@ import {logger} from "firebase-functions";
 import {ProviderError, skippedStatus, type NotificationJob, type SendResult} from "./notification_provider.js";
 import {appointmentEvent, hasPushText} from "./notification_templates.js";
 import {hasPushDevice} from "./push.js";
+import {appointmentTime, enqueueStaffAlert, isPatient} from "./staff_alerts.js";
 
 const str = (value: unknown, fallback = "") => typeof value === "string" && value.trim() ? value.trim() : fallback;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -124,23 +125,32 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
     const after = event.data?.after.data();
     const before = event.data?.before.data();
     // Deleting a record is administrative cleanup, not a cancellation request.
-    if (!after || after.notification_consent !== true) return;
+    if (!after) return;
     const kind = appointmentEvent(before, after);
     if (!kind) return;
-    const clinic = (await db.doc(`clinics/${event.params.clinicId}`).get()).data();
-    const scheduled = after.scheduled_at as Timestamp;
-    let appointmentAt: string;
-    try {
-      appointmentAt = new Intl.DateTimeFormat("en-IN", {dateStyle: "medium", timeStyle: "short", timeZone: str(clinic?.timezone, "Asia/Kolkata")}).format(scheduled.toDate());
-    } catch {
-      appointmentAt = scheduled.toDate().toISOString();
+    const clinicId = event.params.clinicId;
+    const clinic = (await db.doc(`clinics/${clinicId}`).get()).data();
+    const appointmentAt = appointmentTime(after.scheduled_at, clinic?.timezone);
+    // Booked by the patient, from the public page or signed in to the portal.
+    const creator = str(after.created_by);
+    const byPatient = !!creator && isPatient((await db.doc(`users/${creator}`).get()).data(), clinicId);
+    if (!before && (after.source === "public_web" || byPatient)) {
+      await enqueueStaffAlert(db, {eventId: event.id, event: "staff_online_booking", clinicId, clinicName: str(clinic?.name, "Clinic"),
+        practitionerId: str(after.practitioner_id), message: `New online booking for ${appointmentAt}. Open Uvilo to see it.`});
     }
     let uid = str(after.patient_user_id);
     if (!uid && str(after.patient_id)) {
       const patient = (await db.doc(`clinics/${event.params.clinicId}/patients/${str(after.patient_id)}`).get()).data();
       uid = str(patient?.user_id);
     }
-    await enqueueEvent(event.id, kind, {email: str(after.email), phone: str(after.phone), uid,
+    if (!uid && byPatient) uid = creator;
+    // Email and SMS need the consent given with the booking. Turning app
+    // notifications on is itself the agreement to them, unless the patient
+    // said no to them under Profile and consent.
+    const consent = after.notification_consent === true;
+    if (uid && (await db.doc(`clinics/${clinicId}/patient_consents/${uid}`).get()).data()?.push === false) uid = "";
+    if (!consent && !uid) return;
+    await enqueueEvent(event.id, kind, {email: consent ? str(after.email) : "", phone: consent ? str(after.phone) : "", uid,
       name: str(after.patient_name, "Patient"), clinic: str(clinic?.name, "Clinic"), locale: str(after.locale, "en"),
       clinicId: event.params.clinicId, variables: {appointment_at: `${appointmentAt} (${str(clinic?.timezone, "Asia/Kolkata")})`, appointment_id: event.params.appointmentId}});
   });
@@ -164,6 +174,19 @@ export function createNotificationHandlers(send: Send, secrets: SecretParam[]) {
       variables: {invoice_id: event.params.invoiceId, amount: amount(paid), balance: amount(after.balance)}});
   });
 
-  return {dispatchEventNotifications, notifyAccountCreated, notifyAccountApproved, notifyMemberApproved,
+  /** A patient asks to move or cancel a visit: someone has to answer. */
+  const notifyPatientRequest = onDocumentCreated({document: "clinics/{clinicId}/patient_requests/{requestId}", region, retry: true}, async (event) => {
+    const request = event.data?.data();
+    if (!request || !["cancel", "reschedule"].includes(request.kind)) return;
+    const clinicId = event.params.clinicId;
+    const [clinic, visit] = await Promise.all([db.doc(`clinics/${clinicId}`).get(),
+      db.doc(`clinics/${clinicId}/appointments/${str(request.appointment_id, "none")}`).get()]);
+    const at = appointmentTime(request.original_start, clinic.data()?.timezone);
+    await enqueueStaffAlert(db, {eventId: event.id, event: "staff_change_request", clinicId, clinicName: str(clinic.data()?.name, "Clinic"),
+      practitionerId: str(visit.data()?.practitioner_id),
+      message: `A patient asks to ${request.kind === "cancel" ? "cancel" : "move"} the visit on ${at}. Open Uvilo to answer.`});
+  });
+
+  return {dispatchEventNotifications, notifyPatientRequest, notifyAccountCreated, notifyAccountApproved, notifyMemberApproved,
     notifyAppointmentChanged, notifyInvoiceChanged};
 }
