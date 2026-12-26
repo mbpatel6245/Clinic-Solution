@@ -642,7 +642,19 @@ firebase deploy --only functions:pushTokenCommand,functions:dispatchEventNotific
    the clinic admin and the visit's doctor get a notification within a minute
    or two.
 
-## 33. Online booking refuses a time that is taken
+## 33. "Dr." on doctors' messages and in video visits
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:patientPortalCommand,functions:videoConsultCommand
+```
+
+New portal messages from a doctor and the doctor's name in a video visit then
+start with **Dr.** Every other screen shows it from the app itself. Messages
+sent before the deploy keep the name they were sent with.
+
+## 35. Online booking refuses a time that is taken
 
 Functions only. No rules or index changes. Deploy after the merge:
 
@@ -654,7 +666,7 @@ Until then the booking page and the patient app accept a taken time, as before.
 To check: book one time twice on a clinic's public page. With one doctor, the
 second try says the time is already booked.
 
-## 34. The clinic's own UPI QR on bills, and doctors who collect payment
+## 36. The clinic's own UPI QR on bills, and doctors who collect payment
 
 Access rules and one function. No index changes. Deploy after the merge:
 

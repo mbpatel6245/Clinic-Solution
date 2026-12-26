@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../core/text/doctor_title.dart';
 import '../domain/clinical_repository.dart';
 import '../../../data/datasources/clinical_models.dart';
 import 'clinical_components.dart';
@@ -129,9 +130,11 @@ class _ClinicalFinalizationScreenState
                           '${l('signedRecord')} · ${record.clinicalVersion}',
                         ),
                         subtitle: Text(
-                          record.clinicalPrintContext['clinician_name']
-                                  ?.toString() ??
-                              '',
+                          doctorTitle(
+                            record.clinicalPrintContext['clinician_name']
+                                    ?.toString() ??
+                                '',
+                          ),
                         ),
                         trailing: widget.onPrint == null
                             ? null

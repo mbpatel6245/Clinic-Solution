@@ -2311,7 +2311,7 @@ class _InvoiceTable extends StatelessWidget {
         showRecordPaymentDialog(
           context,
           invoice: invoice,
-          recordedBy: context.read<SessionController>().displayName,
+          recordedBy: context.read<SessionController>().professionalName,
           save: context.read<FirebaseFireStore>().saveInvoice,
           onPrint: openBill,
           method: method,
@@ -2760,7 +2760,7 @@ class VaccinationScreen extends StatelessWidget {
                 old,
                 record,
                 reason: reason.text,
-                by: session.displayName,
+                by: session.professionalName,
               ),
       );
     }

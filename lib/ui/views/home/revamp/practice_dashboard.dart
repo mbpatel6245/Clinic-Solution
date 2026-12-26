@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/text/doctor_title.dart';
 import '../../../../core/auth/app_role.dart';
 import '../../../../core/auth/login_portal.dart';
 import '../../../../core/auth/team_directory.dart';
@@ -152,7 +153,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         available: AppFeature.values.where(session.can).toSet(),
         onOpen: widget.onOpen,
         clinic: _clinic!,
-        displayName: session.displayName,
+        displayName: session.professionalName,
         unavailable: _errors.union(_pending),
         onRegister: widget.onAddPatient,
         onInvoice: () => showNewInvoiceDialog(context),
@@ -172,7 +173,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         available: AppFeature.values.where(session.can).toSet(),
         onOpen: widget.onOpen,
         doctorId: ClinicAuth.instance.currentUser?.uid ?? '',
-        displayName: session.displayName,
+        displayName: session.professionalName,
         onStartConsultation: session.can(AppFeature.createPrescription)
             ? widget.onStartConsultation
             : null,
@@ -220,7 +221,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
       loading: _pending.isNotEmpty,
       hasError: _errors.isNotEmpty,
       unavailable: _errors.union(_pending),
-      displayName: session.displayName,
+      displayName: session.professionalName,
       showTotals: !session.billsTodayOnly,
       onOpen: widget.onOpen,
     );
@@ -362,7 +363,7 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
           AppHeading(
             level: 1,
             child: Text(
-              '${l.text('welcomeBack')}${widget.displayName.trim().isEmpty ? '!' : ', ${widget.displayName.trim().split(' ').first}!'}',
+              '${l.text('welcomeBack')}${widget.displayName.trim().isEmpty ? '!' : ', ${greetingName(widget.displayName)}!'}',
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),

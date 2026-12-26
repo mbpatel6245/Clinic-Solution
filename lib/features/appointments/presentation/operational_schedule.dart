@@ -567,7 +567,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                           child: Text(l('noPractitioners')),
                         ),
                       for (final d in doctors)
-                        DropdownMenuItem(value: d.id, child: Text(d.name)),
+                        DropdownMenuItem(value: d.id, child: Text(d.title)),
                     ],
                     onChanged: locked || own
                         ? null

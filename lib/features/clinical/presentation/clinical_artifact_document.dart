@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/text/doctor_title.dart';
 import '../../../core/design/app_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -96,7 +97,11 @@ class ClinicalArtifactDocument extends StatelessWidget {
           ),
           if (clinic['address']?.toString().isNotEmpty == true)
             Text(clinic['address'].toString()),
-          Text(artifact.context['practitioner_name']?.toString() ?? ''),
+          Text(
+            doctorTitle(
+              artifact.context['practitioner_name']?.toString() ?? '',
+            ),
+          ),
           Text(
             '${l('reference')}: ${artifact.id} · ${l('version')} ${artifact.version}',
           ),

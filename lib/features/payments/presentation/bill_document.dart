@@ -8,7 +8,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/design/app_theme.dart';
-import '../../../core/design/clinic_brand.dart';
 import '../../../core/store/store.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../l10n/app_languages.dart';
@@ -186,6 +185,7 @@ class BillDocument {
           ),
       ],
     ];
+    final footer = await uviloPdfFooter();
     final pdf = pw.Document(
       title: title,
       author: clinic.name,
@@ -195,19 +195,7 @@ class BillDocument {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(margin),
-        footer: (context) => pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            pw.Text(
-              ClinicBrand.copyright,
-              style: pw.TextStyle(font: font, fontSize: 7),
-            ),
-            pw.Text(
-              '${context.pageNumber} / ${context.pagesCount}',
-              style: pw.TextStyle(font: font, fontSize: 8),
-            ),
-          ],
-        ),
+        footer: footer,
         build: (_) => body,
       ),
     );

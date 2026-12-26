@@ -4,11 +4,53 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../core/design/clinic_brand.dart';
+import '../core/text/doctor_title.dart';
 import '../data/datasources/clinical_models.dart';
 import '../data/datasources/enterprise_models.dart';
 import '../data/datasources/prescription_print_settings.dart';
 import '../l10n/app_languages.dart';
 import '../l10n/catalog/label_catalog.dart';
+
+/// The foot of every printed page: the Uvilo logo and web address, the
+/// copyright line and the page number.
+Future<pw.Widget Function(pw.Context)> uviloPdfFooter() async {
+  final font = pw.Font.ttf(
+    await rootBundle.load('assets/fonts/NotoSansRegular.ttf'),
+  );
+  final logo = await rootBundle.loadString('assets/brand/uvilo-mark.svg');
+  return (context) => pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 10),
+    child: pw.Row(
+      children: [
+        pw.SvgImage(svg: logo, width: 22, height: 22.8),
+        pw.SizedBox(width: 6),
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                '${ClinicBrand.name} · ${ClinicBrand.webApp}',
+                style: pw.TextStyle(
+                  font: font,
+                  fontSize: 9,
+                  color: const PdfColor.fromInt(0xff087f83),
+                ),
+              ),
+              pw.Text(
+                ClinicBrand.copyright,
+                style: pw.TextStyle(font: font, fontSize: 7),
+              ),
+            ],
+          ),
+        ),
+        pw.Text(
+          '${context.pageNumber} / ${context.pagesCount}',
+          style: pw.TextStyle(font: font, fontSize: 8),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Flutter shapes each paragraph, including Indic conjuncts, before embedding
 /// high-resolution PNGs. This avoids PDF codepoint-to-glyph shaping defects.
@@ -140,7 +182,8 @@ class PrescriptionDocument {
     final header = await text(
       [
         clinic.name,
-        if (settings.clinicianName.isNotEmpty) settings.clinicianName,
+        if (settings.clinicianName.isNotEmpty)
+          doctorTitle(settings.clinicianName),
         if (settings.qualifications.isNotEmpty) settings.qualifications,
         if (settings.registration.isNotEmpty)
           '${label(locale, 'registration')}: ${settings.registration}',
@@ -189,9 +232,7 @@ class PrescriptionDocument {
     if (settings.footerNote.trim().isNotEmpty) {
       body.addAll(await text(settings.footerNote, size: 10));
     }
-    final brandFont = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/NotoSansRegular.ttf'),
-    );
+    final footer = await uviloPdfFooter();
     final logo = await rootBundle.loadString('assets/brand/uvilo-mark.svg');
     final pdf = pw.Document(
       title: documentTitle ?? 'Prescription',
@@ -235,22 +276,7 @@ class PrescriptionDocument {
             ],
           ),
         ),
-        footer: (context) => pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 10),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                ClinicBrand.copyright,
-                style: pw.TextStyle(font: brandFont, fontSize: 7),
-              ),
-              pw.Text(
-                '${context.pageNumber} / ${context.pagesCount}',
-                style: pw.TextStyle(font: brandFont, fontSize: 8),
-              ),
-            ],
-          ),
-        ),
+        footer: footer,
         build: (context) => body,
       ),
     );

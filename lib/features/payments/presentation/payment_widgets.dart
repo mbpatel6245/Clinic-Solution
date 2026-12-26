@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design/app_theme.dart';
+import '../../../core/design/clinic_brand.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
@@ -2129,6 +2130,17 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                const ClinicLogo(size: 28),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  ClinicBrand.name,
+                  style: text.titleSmall?.copyWith(color: AppColors.primary),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
             AppStatusPill(t('recordDone'), tone: AppStatusTone.positive),
             const SizedBox(height: AppSpacing.sm),
             AppHeading(
