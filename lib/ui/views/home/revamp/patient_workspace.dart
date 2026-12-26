@@ -103,10 +103,11 @@ class _PatientWorkspaceState extends State<PatientWorkspace> {
             ? TabNewPrescription(
                 initialPatient: widget.patient,
                 sourceClinicId: _clinic,
-                practitionerName: session.displayName,
+                practitionerName: session.professionalName,
                 history: snapshot.data == null
                     ? null
                     : visitsOf(widget.patient.id, snapshot.data!),
+                clinicVisits: snapshot.data ?? const [],
               )
             : null,
         treatment: session.can(AppFeature.treatmentPlans)
@@ -152,7 +153,7 @@ extension on _PatientWorkspaceState {
               .toList(),
           labs: context.read<FirebaseFireStore>().streamLabObservations(),
           prepare: prepare,
-          clinician: session.displayName,
+          clinician: session.professionalName,
         ),
       ),
     );

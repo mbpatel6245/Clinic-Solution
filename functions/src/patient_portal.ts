@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type DocumentReference, type Firestore, type Transaction} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {doctorTitle} from "./doctor_title.js";
 import {localParts, overlaps} from "./operational_scheduling.js";
 
 /**
@@ -48,8 +49,9 @@ export function actorFor(uid: string, user: DocumentData | undefined, clinic: Do
   if (!owner && !member) throw new HttpsError("permission-denied", "Clinic access is unavailable");
   const r = roles(user, clinicId);
   const patient = norm(user.role) === "patient";
+  const doctor = !patient && r.some((v) => ["doctor", "physician"].includes(v));
   return {
-    uid, name: displayName(user), patient,
+    uid, name: doctor ? doctorTitle(displayName(user)).slice(0, 160) : displayName(user), patient,
     admin: owner || (!patient && r.some((v) => ADMIN.includes(v))),
     clinical: !patient && r.some((v) => CLINICAL.includes(v)),
     reception: !patient && r.some((v) => RECEPTION.includes(v)),

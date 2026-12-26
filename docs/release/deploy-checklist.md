@@ -657,4 +657,16 @@ firebase deploy --only functions:pushTokenCommand,functions:dispatchEventNotific
    the clinic admin and the visit's doctor get a notification within a minute
    or two.
 
+## 33. "Dr." on doctors' messages and in video visits
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:patientPortalCommand,functions:videoConsultCommand
+```
+
+New portal messages from a doctor and the doctor's name in a video visit then
+start with **Dr.** Every other screen shows it from the app itself. Messages
+sent before the deploy keep the name they were sent with.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

@@ -12,7 +12,13 @@ import '../../../../features/clinical/domain/clinical_draft_repository.dart';
 import '../../../../features/clinical/domain/clinical_repository.dart';
 import '../../../../features/clinical/data/firebase_clinical_repository.dart';
 import '../../../../features/clinical/presentation/clinical_finalization_screen.dart';
+import 'dart:async';
 import 'dart:convert';
+import '../../../../features/clinical/data/starter_templates.dart';
+import '../../../../features/clinical/domain/prescription_suggestions.dart';
+import '../../../../features/clinical/presentation/medicine_lines.dart';
+import '../../../../features/clinical/presentation/quick_pick.dart';
+import '../../../../features/clinical/presentation/template_editor.dart';
 import '../../../../features/clinical/presentation/clinical_draft_actions.dart';
 import '../../../../features/clinical/presentation/prescription_review.dart';
 import 'package:intl/intl.dart';
@@ -40,12 +46,16 @@ class TabNewPrescription extends StatefulWidget {
     this.recoveryScope,
     this.draftRepositoryFactory,
     this.history,
+    this.clinicVisits = const [],
     this.practitionerName = '',
   });
 
   /// This patient's earlier visits, newest first, for the history side panel.
   /// Null while they are not known, which must never read as "none".
   final List<PrescriptionModel>? history;
+
+  /// The clinic's visits, newest first, to suggest what it often writes.
+  final List<PrescriptionModel> clinicVisits;
   final String practitionerName;
 
   final PatientModel? initialPatient;
@@ -79,7 +89,13 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
   final _privateNotes = TextEditingController();
   bool _notesLoaded = true;
   PrescriptionTemplate? _activeTemplate;
-  final List<_MedicineControllers> _medicines = [_MedicineControllers()];
+
+  /// Doses of a Uvilo template are for adults, so they were not filled in.
+  bool _dosesLeftOut = false;
+  List<InventoryItem> _stock = const [];
+  StreamSubscription<List<InventoryItem>>? _stockChanges;
+  late PrescriptionSuggestions _suggestions = _learnSuggestions();
+  final List<MedicineControllers> _medicines = [MedicineControllers()];
   String _gender = '';
   DateTime _visitDate = DateTime.now();
   DateTime? _followUpDate;
@@ -180,16 +196,50 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         ..clear()
         ..addAll(
           medicines.isEmpty
-              ? [_MedicineControllers()]
-              : medicines.map(_MedicineControllers.fromModel),
+              ? [MedicineControllers()]
+              : medicines.map(MedicineControllers.fromModel),
         );
       _shareWithPatient = false;
     });
   }
 
+  PatientModel? get _linkedPatient =>
+      _clinicalPatient ??
+      widget.initialPrescription?.patient ??
+      widget.initialPatient;
+
+  bool get _adult => isAdult(
+    _linkedPatient == null
+        ? double.tryParse(_age.text)
+        : _linkedPatient!.ageInYearsAt(DateTime.now()),
+  );
+
+  PrescriptionSuggestions _learnSuggestions() => PrescriptionSuggestions.from(
+    widget.clinicVisits,
+    patientId: _linkedPatient?.id ?? '',
+  );
+
+  @override
+  void didUpdateWidget(TabNewPrescription old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.clinicVisits, widget.clinicVisits)) {
+      _suggestions = _learnSuggestions();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    if (context.read<SessionController>().can(AppFeature.inventory)) {
+      _stockChanges = context
+          .read<FirebaseFireStore>()
+          .streamInventory()
+          .listen(
+            (items) => setState(() => _stock = items),
+            // Stock only adds suggestions; any medicine can still be written.
+            onError: (Object _) {},
+          );
+    }
     _clinicId = context.read<SessionController>().activeClinicId;
     _localScope = widget.recoveryScope;
     _clinicalMigration = context.read<SessionController>().clinicalV3;
@@ -260,8 +310,8 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         ..clear()
         ..addAll(
           existing.medicines.isEmpty
-              ? [_MedicineControllers()]
-              : existing.medicines.map(_MedicineControllers.fromModel),
+              ? [MedicineControllers()]
+              : existing.medicines.map(MedicineControllers.fromModel),
         );
     }
     if (widget.initialTemplate != null) _applyTemplate(widget.initialTemplate!);
@@ -340,8 +390,8 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         ..clear()
         ..addAll(
           r.medicines.isEmpty
-              ? [_MedicineControllers()]
-              : r.medicines.map(_MedicineControllers.fromModel),
+              ? [MedicineControllers()]
+              : r.medicines.map(MedicineControllers.fromModel),
         );
     });
   }
@@ -408,9 +458,15 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         value.medicines.isNotEmpty) {
       _medicines.removeLast().dispose();
     }
-    for (final medicine in value.medicines) {
+    _dosesLeftOut =
+        _dosesLeftOut ||
+        startedFromUvilo(value) && value.medicines.isNotEmpty && !_adult;
+    for (final item in value.medicines) {
+      final medicine = _dosesLeftOut
+          ? MedicineLine(name: item.name, instructions: item.instructions)
+          : item;
       if (keys.add(medicine.toMap().values.join('|'))) {
-        _medicines.add(_MedicineControllers.fromModel(medicine));
+        _medicines.add(MedicineControllers.fromModel(medicine));
       }
     }
   }
@@ -418,6 +474,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
   Future<void> _useTemplate() async {
     if (!_authorized) return;
     final l = RevampLabels.of(context);
+    final templates = clinicTemplates(context.read<FirebaseFireStore>());
     final selected = await showDialog<PrescriptionTemplate>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -425,13 +482,10 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         content: SizedBox(
           width: 500,
           child: StreamBuilder<List<PrescriptionTemplate>>(
-            stream: context
-                .read<FirebaseFireStore>()
-                .streamPrescriptionTemplates(),
+            stream: templates,
             builder: (context, snapshot) {
               if (snapshot.hasError) return Text(l.text('loadError'));
               if (!snapshot.hasData) return const AppLoadingBar();
-              if (snapshot.data!.isEmpty) return Text(l.text('noTemplates'));
               return SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -439,7 +493,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                     for (final item in snapshot.data!)
                       ListTile(
                         title: Text(item.name),
-                        subtitle: Text(item.diagnoses.join(', ')),
+                        subtitle: Text(templateSummary(context, item)),
                         onTap: () => Navigator.pop(dialogContext, item),
                       ),
                   ],
@@ -501,6 +555,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
 
   @override
   void dispose() {
+    _stockChanges?.cancel();
     _clinicalRepository?.close();
     for (final controller in [
       _firstName,
@@ -779,10 +834,7 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
         ),
       );
     }
-    final linkedPatient =
-        _clinicalPatient ??
-        widget.initialPrescription?.patient ??
-        widget.initialPatient;
+    final linkedPatient = _linkedPatient;
     final dateFormat = DateFormat.yMMMd(
       Localizations.localeOf(context).toString(),
     );
@@ -900,7 +952,8 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                               RevampLabels.of(context).text('saveTemplate'),
                             ),
                           ),
-                          if (_activeTemplate?.id.isNotEmpty == true)
+                          if (_activeTemplate?.id.isNotEmpty == true &&
+                              !_dosesLeftOut)
                             OutlinedButton.icon(
                               onPressed: () => _saveTemplate(update: true),
                               icon: const Icon(Icons.edit_outlined),
@@ -1044,6 +1097,13 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                                             () => _followUpDate = null,
                                           ),
                                   ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  FollowUpChoices(
+                                    from: _visitDate,
+                                    selected: _followUpDate,
+                                    onSelected: (date) =>
+                                        setState(() => _followUpDate = date),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1054,10 +1114,12 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                           children: [
                             ClinicalCard(
                               title: strings.vitals,
-                              child: _field(
+                              child: SuggestedTextField(
                                 controller: _vitals,
                                 label: strings.vitals,
                                 helperText: _c('vitalsHint'),
+                                suggestions: vitalLabels,
+                                fillIn: true,
                                 maxLines: 2,
                               ),
                             ),
@@ -1075,15 +1137,18 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                               ),
                               child: Column(
                                 children: [
-                                  _field(
+                                  SuggestedTextField(
                                     controller: _complaints,
                                     label: strings.chiefComplaints,
+                                    suggestions: _suggestions.complaints,
+                                    followOns: commonDurationsOfIllness,
                                     maxLines: 3,
                                   ),
                                   const SizedBox(height: 16),
-                                  _field(
+                                  SuggestedTextField(
                                     controller: _investigation,
                                     label: strings.investigation,
+                                    suggestions: _suggestions.investigations,
                                     maxLines: 3,
                                   ),
                                 ],
@@ -1096,15 +1161,18 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                               ),
                               child: Column(
                                 children: [
-                                  _field(
+                                  SuggestedTextField(
                                     controller: _diagnosis,
                                     label: strings.diagnosis,
+                                    suggestions: _suggestions.diagnoses,
                                   ),
                                   const SizedBox(height: 16),
-                                  _field(
+                                  SuggestedTextField(
                                     controller: _advice,
                                     label: strings.advice,
-                                    maxLines: 3,
+                                    suggestions: _suggestions.advice,
+                                    separator: '\n',
+                                    maxLines: 4,
                                   ),
                                 ],
                               ),
@@ -1117,26 +1185,29 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                         title: strings.medicines,
                         icon: Icons.medication_outlined,
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (
-                              var index = 0;
-                              index < _medicines.length;
-                              index++
-                            )
+                            if (_dosesLeftOut)
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: _MedicineRow(
-                                  key: ObjectKey(_medicines[index]),
-                                  controllers: _medicines[index],
-                                  index: index,
-                                  canRemove: _medicines.length > 1,
-                                  onRemove: () {
-                                    setState(() {
-                                      _medicines.removeAt(index).dispose();
-                                    });
-                                  },
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.md,
+                                ),
+                                child: Text(
+                                  _c('dosesLeftOut'),
+                                  style: const TextStyle(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
+                            MedicineLines(
+                              lines: _medicines,
+                              suggestions: _suggestions.medicines,
+                              stock: _stock,
+                              fillDoses: _adult,
+                              lastPrescription: _lastWithMedicines,
+                              onChanged: () => setState(() {}),
+                            ),
                             if (linkedPatient != null)
                               ListenableBuilder(
                                 listenable: Listenable.merge([
@@ -1159,16 +1230,6 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
                                         );
                                 },
                               ),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: OutlinedButton.icon(
-                                onPressed: () => setState(
-                                  () => _medicines.add(_MedicineControllers()),
-                                ),
-                                icon: const Icon(Icons.add),
-                                label: Text(strings.addMedicine),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -1363,6 +1424,15 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
     );
   }
 
+  PrescriptionModel? get _lastWithMedicines =>
+      (widget.history ?? const <PrescriptionModel>[])
+          .where(
+            (v) =>
+                v.id != widget.initialPrescription?.id &&
+                v.medicines.any((m) => !m.isEmpty),
+          )
+          .firstOrNull;
+
   Widget _medicationPanel(BuildContext context, DateFormat dateFormat) {
     final current = widget.initialPrescription?.id;
     final last = (widget.history ?? const <PrescriptionModel>[])
@@ -1421,11 +1491,13 @@ class _TabNewPrescriptionState extends State<TabNewPrescription> {
     }
     _medicines
       ..clear()
-      ..add(_MedicineControllers());
+      ..add(MedicineControllers());
     _gender = '';
     _visitDate = DateTime.now();
     _followUpDate = null;
     _draftPrescriptionId = null;
+    _activeTemplate = null;
+    _dosesLeftOut = false;
     _formKey.currentState?.reset();
     // The patient workspace stays open after save. A fresh consultation must
     // keep its linked identity even though the clinical draft is cleared.
@@ -1547,171 +1619,6 @@ class _TemplateNamePromptState extends State<TemplateNamePrompt> {
           child: Text(s.save),
         ),
       ],
-    );
-  }
-}
-
-class _MedicineControllers {
-  final name = TextEditingController();
-  final dosage = TextEditingController();
-  final frequency = TextEditingController();
-  final duration = TextEditingController();
-  final instructions = TextEditingController();
-
-  _MedicineControllers();
-
-  factory _MedicineControllers.fromModel(MedicineLine medicine) {
-    final value = _MedicineControllers();
-    value.name.text = medicine.name;
-    value.dosage.text = medicine.dosage;
-    value.frequency.text = medicine.frequency;
-    value.duration.text = medicine.duration;
-    value.instructions.text = medicine.instructions;
-    return value;
-  }
-
-  MedicineLine toModel() => MedicineLine(
-    name: name.text,
-    dosage: dosage.text,
-    frequency: frequency.text,
-    duration: duration.text,
-    instructions: instructions.text,
-  );
-
-  void dispose() {
-    name.dispose();
-    dosage.dispose();
-    frequency.dispose();
-    duration.dispose();
-    instructions.dispose();
-  }
-}
-
-class _MedicineRow extends StatelessWidget {
-  const _MedicineRow({
-    super.key,
-    required this.controllers,
-    required this.index,
-    required this.canRemove,
-    required this.onRemove,
-  });
-
-  final _MedicineControllers controllers;
-  final int index;
-  final bool canRemove;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context)!;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                CircleAvatar(radius: 14, child: Text('${index + 1}')),
-                const Spacer(),
-                if (canRemove)
-                  IconButton(
-                    tooltip: strings.delete,
-                    onPressed: onRemove,
-                    icon: const Icon(Icons.close),
-                  ),
-              ],
-            ),
-            _ResponsiveFields(
-              children: [
-                StreamBuilder<List<InventoryItem>>(
-                  stream:
-                      context.watch<SessionController>().can(
-                        AppFeature.inventory,
-                      )
-                      ? context.read<FirebaseFireStore>().streamInventory()
-                      : Stream.value(const <InventoryItem>[]),
-                  builder: (context, snapshot) => Autocomplete<InventoryItem>(
-                    initialValue: TextEditingValue(text: controllers.name.text),
-                    displayStringForOption: (item) => item.name,
-                    optionsBuilder: (value) {
-                      final query = value.text.trim().toLowerCase();
-                      if (query.isEmpty) return const <InventoryItem>[];
-                      return (snapshot.data ?? const <InventoryItem>[])
-                          .where(
-                            (item) =>
-                                item.remainingQuantity > 0 &&
-                                item.name.toLowerCase().contains(query),
-                          )
-                          .take(8);
-                    },
-                    onSelected: (item) => controllers.name.text = item.name,
-                    fieldViewBuilder:
-                        (context, controller, focusNode, onSubmitted) {
-                          return TextFormField(
-                            controller: controller,
-                            focusNode: focusNode,
-                            onChanged: (value) => controllers.name.text = value,
-                            decoration: InputDecoration(
-                              labelText: strings.medicine,
-                              helperText: snapshot.data?.isNotEmpty == true
-                                  ? context.tr('consult', 'stockHint')
-                                  : null,
-                            ),
-                          );
-                        },
-                    optionsViewBuilder: (context, onSelected, options) => Align(
-                      alignment: Alignment.topLeft,
-                      child: Material(
-                        elevation: 6,
-                        child: SizedBox(
-                          width: 340,
-                          child: ListView(
-                            padding: EdgeInsets.zero,
-                            shrinkWrap: true,
-                            children: options
-                                .map(
-                                  (item) => ListTile(
-                                    dense: true,
-                                    title: Text(item.name),
-                                    subtitle: Text(
-                                      '${item.remainingQuantity} ${item.unit} in stock',
-                                    ),
-                                    onTap: () => onSelected(item),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                TextFormField(
-                  controller: controllers.dosage,
-                  decoration: InputDecoration(labelText: strings.dosage),
-                ),
-                TextFormField(
-                  controller: controllers.frequency,
-                  decoration: InputDecoration(labelText: strings.frequency),
-                ),
-                TextFormField(
-                  controller: controllers.duration,
-                  decoration: InputDecoration(labelText: strings.duration),
-                ),
-                TextFormField(
-                  controller: controllers.instructions,
-                  decoration: InputDecoration(labelText: strings.instructions),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

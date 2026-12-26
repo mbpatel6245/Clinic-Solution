@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../core/text/doctor_title.dart';
 import '../../../data/datasources/clinical_models.dart';
 import '../../../data/datasources/enterprise_models.dart';
 import '../../../data/datasources/patient_intake.dart';
@@ -39,7 +40,8 @@ abstract final class ReferralLetterPdf {
         '',
         [
           '\n____________________________',
-          if (letter.authorName.trim().isNotEmpty) letter.authorName,
+          if (letter.authorName.trim().isNotEmpty)
+            doctorTitle(letter.authorName),
           if (letter.qualifications.trim().isNotEmpty) letter.qualifications,
           if (letter.registration.trim().isNotEmpty)
             '${l('registration')}: ${letter.registration}',

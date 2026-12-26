@@ -74,7 +74,7 @@ void main() {
     );
     expect(sections.first, ('To', 'Dr Mehta\nCity Hospital'));
     expect(sections, contains(('Urgency', 'Urgent')));
-    expect(sections.last.$2, contains('Dr Demo'));
+    expect(sections.last.$2, contains('Dr. Demo'));
     expect(sections.last.$2, contains('G-123'));
     expect(sections.map((s) => s.$1), isNot(contains('Clinical summary')));
   });

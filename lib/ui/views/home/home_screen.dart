@@ -397,23 +397,28 @@ class _HomeScreenState extends State<HomeScreen> {
                       _prescriptionToEdit?.patient.id ??
                       _prescriptionPatient?.id ??
                       '',
-                  builder: (context, history) => TabNewPrescription(
-                    history: history,
-                    sourceClinicId: session.activeClinicId,
-                    initialPatient: _prescriptionPatient,
-                    initialPrescription: _prescriptionToEdit,
-                    initialTemplate: _prescriptionTemplate,
-                    queueAppointmentId: _queueAppointmentId,
-                    practitionerName: session.displayName,
-                    onSaved: () {
-                      _prescriptionPatient = null;
-                      _prescriptionToEdit = null;
-                      _prescriptionTemplate = null;
-                      _queueAppointmentId = '';
-                      _prescriptionFormVersion++;
-                      _selectFeature(destinations, AppFeature.prescriptionList);
-                    },
-                  ),
+                  builder: (context, history, clinicVisits) =>
+                      TabNewPrescription(
+                        history: history,
+                        clinicVisits: clinicVisits,
+                        sourceClinicId: session.activeClinicId,
+                        initialPatient: _prescriptionPatient,
+                        initialPrescription: _prescriptionToEdit,
+                        initialTemplate: _prescriptionTemplate,
+                        queueAppointmentId: _queueAppointmentId,
+                        practitionerName: session.professionalName,
+                        onSaved: () {
+                          _prescriptionPatient = null;
+                          _prescriptionToEdit = null;
+                          _prescriptionTemplate = null;
+                          _queueAppointmentId = '';
+                          _prescriptionFormVersion++;
+                          _selectFeature(
+                            destinations,
+                            AppFeature.prescriptionList,
+                          );
+                        },
+                      ),
                 ),
         ),
       if (session.can(AppFeature.prescriptionList))
@@ -706,7 +711,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    session.displayName,
+                    session.professionalName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
