@@ -17,6 +17,7 @@ import '../../../ui/widgets/app_design.dart';
 import '../../patients/presentation/patient_labels.dart';
 import '../../front_desk/presentation/cancel_visit_dialog.dart';
 import '../../front_desk/presentation/complete_booking_dialog.dart';
+import '../../front_desk/presentation/no_show_review.dart';
 import '../../patients/presentation/patient_picker.dart';
 import '../data/operational_repository.dart';
 import 'operational_week.dart';
@@ -293,6 +294,42 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
       );
     }
   }
+
+  /// Closes a visit from an earlier day that nobody closed at the time.
+  Future<void> _closeOldVisit(AppointmentModel visit, String status) async {
+    if (status == 'cancelled') return _cancelVisit(visit);
+    final service = context.read<FirebaseFireStore>();
+    try {
+      if (status == 'no_show') {
+        final userId = ClinicAuth.instance.currentUser?.uid;
+        final reason = await reviewNoShow(
+          context,
+          appointment: visit,
+          changes: context.read<SessionController>(),
+          authorized: () =>
+              ClinicAuth.instance.currentUser?.uid == userId &&
+              service.activeClinicId == widget.clinic.id,
+        );
+        if (reason == null) return;
+        await service.recordAppointmentNoShow(visit.id, reason);
+      } else {
+        await service.updateAppointmentStatus(visit.id, status);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(RevampLabels.of(context).text('saveError'))),
+      );
+    }
+  }
+
+  /// Left open although its day is over.
+  bool _leftOpen(AppointmentModel a) =>
+      const {'booked', 'pending', 'confirmed'}.contains(a.status) &&
+      ClinicSchedule.day(
+        widget.clinic,
+        a.scheduledAt,
+      ).isBefore(ClinicSchedule.day(widget.clinic, DateTime.now()));
 
   Future<void> _availability() async {
     if (widget.ownDoctorId == null || _busy) return;
@@ -608,7 +645,29 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (bookingIncomplete(a))
+                                  if (widget.canBook && _leftOpen(a))
+                                    PopupMenuButton<String>(
+                                      key: ValueKey('close-visit-${a.id}'),
+                                      tooltip: context.tr('desk', 'closeVisit'),
+                                      enabled: !locked,
+                                      onSelected: (v) => _closeOldVisit(a, v),
+                                      itemBuilder: (_) => [
+                                        for (final (status, label) in [
+                                          ('completed', 'markDone'),
+                                          if (a.arrivalAt == null &&
+                                              a.status != 'confirmed')
+                                            ('no_show', 'markNoShow'),
+                                          ('cancelled', 'cancelVisit'),
+                                        ])
+                                          PopupMenuItem(
+                                            value: status,
+                                            child: Text(
+                                              context.tr('desk', label),
+                                            ),
+                                          ),
+                                      ],
+                                    )
+                                  else if (bookingIncomplete(a))
                                     widget.onComplete == null
                                         ? Text(l('unassigned'))
                                         : OutlinedButton(
@@ -622,6 +681,7 @@ class _OperationalScheduleViewState extends State<OperationalScheduleView> {
                                             ),
                                           ),
                                   if (widget.canBook &&
+                                      !_leftOpen(a) &&
                                       a.arrivalAt == null &&
                                       const {
                                         'booked',

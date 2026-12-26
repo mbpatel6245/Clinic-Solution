@@ -15,6 +15,7 @@ import '../../../l10n/catalog/label_catalog.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../services/prescription_document.dart';
 import '../../../ui/widgets/app_design.dart';
+import '../domain/upi.dart';
 
 /// A payment staff recorded, read back from the line it left on the bill.
 typedef BillPayment = ({
@@ -127,6 +128,7 @@ class BillDocument {
           : 'bill',
     );
     final paid = payments(invoice);
+    final upi = upiLink(clinic, invoice);
     final body = <pw.Widget>[
       await text(clinic.name, size: 17, heading: true),
       if (clinic.address.isNotEmpty) await text(clinic.address),
@@ -151,6 +153,24 @@ class BillDocument {
       await row(t('total'), invoice.total, size: 13, strong: true),
       await row(t('amountPaid'), invoice.amountPaid),
       await row(t('balanceDue'), invoice.balance),
+      if (upi != null) ...[
+        pw.SizedBox(height: 14),
+        pw.Row(
+          children: [
+            pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: upi,
+              width: 110,
+              height: 110,
+            ),
+            pw.SizedBox(width: 14),
+            await text(
+              '${t('scanToPay')}\n${t('upiId')}: ${clinic.upiId}',
+              w: width - 124,
+            ),
+          ],
+        ),
+      ],
       if (paid.isNotEmpty) ...[
         pw.SizedBox(height: 16),
         await text(t('paymentsReceived'), size: 13, heading: true),

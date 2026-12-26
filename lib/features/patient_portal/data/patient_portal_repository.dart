@@ -324,6 +324,19 @@ class PatientPortalRepository {
     }
   }
 
+  /// Whether another visit already holds [start]. When the server cannot
+  /// tell, the request goes ahead and the clinic arranges the time.
+  Future<bool> timeTaken(DateTime start) async {
+    try {
+      final result = await _run('checkTime', newOperationId(), {
+        'start': start.toUtc().toIso8601String(),
+      }).timeout(const Duration(seconds: 5));
+      return result['status'] == 'taken';
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> sendMessage({
     required String operationId,
     required String topic,

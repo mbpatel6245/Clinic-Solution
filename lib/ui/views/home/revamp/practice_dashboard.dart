@@ -120,7 +120,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
         (v) => _appointments = v,
       );
     }
-    if (session.can(AppFeature.billing)) {
+    if (session.can(AppFeature.billing) && !session.billsTodayOnly) {
       listen('invoices', service.streamInvoices(), (v) => _invoices = v);
     }
     if (session.can(AppFeature.vaccination)) {
@@ -222,6 +222,7 @@ class _PracticeDashboardState extends State<PracticeDashboard> {
       hasError: _errors.isNotEmpty,
       unavailable: _errors.union(_pending),
       displayName: session.professionalName,
+      showTotals: !session.billsTodayOnly,
       onOpen: widget.onOpen,
     );
   }
@@ -245,7 +246,11 @@ class PracticeDashboardView extends StatefulWidget {
     this.unavailable = const {},
     this.now,
     this.displayName = '',
+    this.showTotals = true,
   });
+
+  /// False for staff who collect payment but do not see the clinic's money.
+  final bool showTotals;
   final List<StartStep> gettingStarted;
   final List<PatientModel> patients;
   final List<PrescriptionModel> visits;
@@ -299,7 +304,7 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
       'home',
       if (can(AppFeature.patients) || can(AppFeature.prescriptionList))
         'analytics',
-      if (can(AppFeature.billing)) 'payments',
+      if (can(AppFeature.billing) && widget.showTotals) 'payments',
       if (can(AppFeature.prescriptionList)) 'activity',
       if (can(AppFeature.vaccination)) 'vaccines',
     ];
@@ -322,7 +327,7 @@ class _PracticeDashboardViewState extends State<PracticeDashboardView> {
           caption: periodLabel,
           icon: Icons.medical_services_outlined,
         ),
-      if (can(AppFeature.billing))
+      if (can(AppFeature.billing) && widget.showTotals)
         AppMetricCard(
           label: l.text('collected'),
           value: value('invoices', money(metrics.collected)),

@@ -669,4 +669,31 @@ New portal messages from a doctor and the doctor's name in a video visit then
 start with **Dr.** Every other screen shows it from the app itself. Messages
 sent before the deploy keep the name they were sent with.
 
+## 35. Online booking refuses a time that is taken
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:submitPublicBooking,functions:patientPortalCommand
+```
+
+Until then the booking page and the patient app accept a taken time, as before.
+To check: book one time twice on a clinic's public page. With one doctor, the
+second try says the time is already booked.
+
+## 36. The clinic's own UPI QR on bills, and doctors who collect payment
+
+Access rules and one function. No index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only firestore:rules,functions:paymentCommand
+```
+
+1. Until then a Clinic Admin cannot save a UPI ID or turn on **Doctors can
+   collect payment**. Everything else in Clinic settings still saves.
+2. Add a UPI ID in **Clinic settings > Edit**, open an unpaid bill and scan the
+   QR with a phone. Check the name and the amount before paying.
+3. A clinic with a UPI ID no longer offers Razorpay for its bills. Clinics
+   without one still do, unless **Services** has online invoice payments off.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.

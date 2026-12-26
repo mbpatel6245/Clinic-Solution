@@ -1,3 +1,4 @@
+import 'package:clinic_solution/core/auth/app_role.dart';
 import 'dart:async';
 
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
@@ -45,6 +46,51 @@ class _Collection extends Fake
   }
 }
 
+class _Snapshot extends Fake implements DocumentSnapshot<Map<String, dynamic>> {
+  _Snapshot(this.id, this._data);
+  @override
+  final String id;
+  final Map<String, dynamic>? _data;
+  @override
+  Map<String, dynamic>? data() => _data;
+  @override
+  bool get exists => _data != null;
+  @override
+  SnapshotMetadata get metadata =>
+      const SnapshotMetadata(isFromCache: false, hasPendingWrites: false);
+}
+
+/// Serves fixed documents by id.
+class _Records extends Fake implements ClinicStore {
+  _Records(this.records);
+  final Map<String, Map<String, dynamic>> records;
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      invocation.memberName == #collection
+      ? _RecordCollection(records)
+      : super.noSuchMethod(invocation);
+}
+
+class _RecordCollection extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  _RecordCollection(this.records);
+  final Map<String, Map<String, dynamic>> records;
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _Record(path!, records[path]);
+}
+
+class _Record extends Fake implements DocumentReference<Map<String, dynamic>> {
+  _Record(this.id, this._data);
+  @override
+  final String id;
+  final Map<String, dynamic>? _data;
+  @override
+  Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+  }) => Stream.value(_Snapshot(id, _data));
+}
+
 class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
   @override
   Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
@@ -76,5 +122,42 @@ void main() {
     await signIn(_User('b'));
     expect(store.opened.last, 'b');
     session.dispose();
+  });
+
+  test('a doctor gets billing only where the clinic allows it', () async {
+    Future<SessionController> open(List<String> roles, bool? allowed) async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = _Auth();
+      final session = SessionController(
+        auth: auth,
+        firestore: _Records({
+          'u': {
+            'status': 'approved',
+            'role': roles.first,
+            'clinic_ids': ['c1'],
+            'active_clinic_id': 'c1',
+            'clinic_roles': {'c1': roles.first},
+            'clinic_role_lists': {'c1': roles},
+          },
+          'c1': {'name': 'Maruti', 'doctors_collect_payment': ?allowed},
+        }),
+      );
+      addTearDown(session.dispose);
+      auth.changes.add(_User('u'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return session;
+    }
+
+    expect((await open(['doctor'], null)).can(AppFeature.billing), isFalse);
+    expect((await open(['doctor'], false)).can(AppFeature.billing), isFalse);
+    final allowed = await open(['doctor'], true);
+    expect(allowed.can(AppFeature.billing), isTrue);
+    expect(allowed.billsTodayOnly, isTrue);
+    expect(allowed.can(AppFeature.reports), isFalse);
+    expect(allowed.can(AppFeature.finance), isFalse);
+    // The setting is for doctors, and a manager keeps the full page.
+    expect((await open(['vaccinator'], true)).can(AppFeature.billing), isFalse);
+    final manager = await open(['clinic_admin', 'doctor'], true);
+    expect(manager.billsTodayOnly, isFalse);
   });
 }
