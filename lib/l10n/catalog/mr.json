@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI सहाय्य सध्या बंद आहे. तपशील स्वतः भरा.",
   "aiAssist.errorQuota": "या क्लिनिकची आजची AI मर्यादा संपली आहे. उद्या पुन्हा प्रयत्न करा.",
   "aiAssist.errorUnverified": "AI चे उत्तर स्रोताशी पडताळता आले नाही, म्हणून दाखवले नाही.",
-  "aiAssist.planBadge": "AI सहाय्य · Solo आणि त्यावरील",
+  "aiAssist.planBadge": "AI सहाय्य",
   "aiAssist.reason_incorrect": "चुकीची किंवा बनावट माहिती",
   "aiAssist.reason_offensive": "आक्षेपार्ह किंवा अयोग्य",
   "aiAssist.reason_other": "दुसरे काही",

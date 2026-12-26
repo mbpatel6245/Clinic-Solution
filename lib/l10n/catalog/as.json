@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI সহায় এতিয়া বন্ধ আছে। বিৱৰণ নিজে লিখক।",
   "aiAssist.errorQuota": "এই ক্লিনিকৰ আজিৰ AI সীমা শেষ হৈছে। কাইলৈ পুনৰ চেষ্টা কৰক।",
   "aiAssist.errorUnverified": "AIৰ উত্তৰ উৎসৰ সৈতে মিলাব পৰা নগ'ল, সেয়েহে দেখুওৱা হোৱা নাই।",
-  "aiAssist.planBadge": "AI সহায় · Solo আৰু ওপৰ",
+  "aiAssist.planBadge": "AI সহায়",
   "aiAssist.reason_incorrect": "ভুল বা সাজি উলিওৱা তথ্য",
   "aiAssist.reason_offensive": "আপত্তিজনক বা অনুচিত",
   "aiAssist.reason_other": "আন কিবা",

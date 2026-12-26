@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI ਸਹਾਇਤਾ ਹੁਣ ਬੰਦ ਹੈ। ਵੇਰਵੇ ਖ਼ੁਦ ਭਰੋ।",
   "aiAssist.errorQuota": "ਇਸ ਕਲੀਨਿਕ ਦੀ ਅੱਜ ਦੀ AI ਸੀਮਾ ਖ਼ਤਮ ਹੋ ਗਈ। ਕੱਲ੍ਹ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   "aiAssist.errorUnverified": "AI ਦਾ ਜਵਾਬ ਸਰੋਤ ਨਾਲ ਮਿਲਾਇਆ ਨਹੀਂ ਜਾ ਸਕਿਆ, ਇਸ ਲਈ ਨਹੀਂ ਦਿਖਾਇਆ।",
-  "aiAssist.planBadge": "AI ਸਹਾਇਤਾ · Solo ਅਤੇ ਉੱਪਰ",
+  "aiAssist.planBadge": "AI ਸਹਾਇਤਾ",
   "aiAssist.reason_incorrect": "ਗਲਤ ਜਾਂ ਮਨਘੜਤ ਜਾਣਕਾਰੀ",
   "aiAssist.reason_offensive": "ਇਤਰਾਜ਼ਯੋਗ ਜਾਂ ਅਣਉਚਿਤ",
   "aiAssist.reason_other": "ਕੁਝ ਹੋਰ",

@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI ಸಹಾಯ ಈಗ ಆಫ್ ಆಗಿದೆ. ವಿವರಗಳನ್ನು ನೀವೇ ನಮೂದಿಸಿ.",
   "aiAssist.errorQuota": "ಈ ಕ್ಲಿನಿಕ್‌ನ ಇಂದಿನ AI ಮಿತಿ ಮುಗಿದಿದೆ. ನಾಳೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "aiAssist.errorUnverified": "AI ಉತ್ತರವನ್ನು ಮೂಲದೊಂದಿಗೆ ಪರಿಶೀಲಿಸಲಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ತೋರಿಸಿಲ್ಲ.",
-  "aiAssist.planBadge": "AI ಸಹಾಯ · Solo ಮತ್ತು ಮೇಲ್ಪಟ್ಟ",
+  "aiAssist.planBadge": "AI ಸಹಾಯ",
   "aiAssist.reason_incorrect": "ತಪ್ಪು ಅಥವಾ ಕಟ್ಟುಕಥೆಯ ಮಾಹಿತಿ",
   "aiAssist.reason_offensive": "ಆಕ್ಷೇಪಾರ್ಹ ಅಥವಾ ಅನುಚಿತ",
   "aiAssist.reason_other": "ಬೇರೆ ಏನಾದರೂ",

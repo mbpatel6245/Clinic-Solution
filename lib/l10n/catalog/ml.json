@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI സഹായം ഇപ്പോൾ ഓഫാണ്. വിവരങ്ങൾ സ്വയം നൽകുക.",
   "aiAssist.errorQuota": "ഈ ക്ലിനിക്കിന്റെ ഇന്നത്തെ AI പരിധി കഴിഞ്ഞു. നാളെ വീണ്ടും ശ്രമിക്കുക.",
   "aiAssist.errorUnverified": "AI മറുപടി ഉറവിടവുമായി ഒത്തുനോക്കാനായില്ല, അതിനാൽ കാണിച്ചില്ല.",
-  "aiAssist.planBadge": "AI സഹായം · Solo-യും മുകളിലും",
+  "aiAssist.planBadge": "AI സഹായം",
   "aiAssist.reason_incorrect": "തെറ്റായ അല്ലെങ്കിൽ കെട്ടിച്ചമച്ച വിവരം",
   "aiAssist.reason_offensive": "നിന്ദ്യമോ അനുചിതമോ",
   "aiAssist.reason_other": "മറ്റെന്തെങ്കിലും",

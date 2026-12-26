@@ -367,7 +367,7 @@
   "aiAssist.errorOff": "AI உதவி தற்போது அணைக்கப்பட்டுள்ளது. விவரங்களை நீங்களே உள்ளிடுங்கள்.",
   "aiAssist.errorQuota": "இந்த கிளினிக்கின் இன்றைய AI வரம்பு முடிந்தது. நாளை முயலுங்கள்.",
   "aiAssist.errorUnverified": "AI பதிலை மூலத்துடன் சரிபார்க்க முடியவில்லை, எனவே காட்டப்படவில்லை.",
-  "aiAssist.planBadge": "AI உதவி · Solo மற்றும் அதற்கு மேல்",
+  "aiAssist.planBadge": "AI உதவி",
   "aiAssist.reason_incorrect": "தவறான அல்லது புனையப்பட்ட தகவல்",
   "aiAssist.reason_offensive": "புண்படுத்தும் அல்லது பொருத்தமற்றது",
   "aiAssist.reason_other": "வேறு ஏதாவது",
