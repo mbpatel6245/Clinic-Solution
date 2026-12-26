@@ -50,6 +50,8 @@ List<AppFeature> _orderFor(AppRole role) => switch (role) {
     AppFeature.patients,
     AppFeature.createPrescription,
     AppFeature.prescriptionList,
+    // Only where the clinic lets doctors collect payment.
+    AppFeature.billing,
     AppFeature.laboratory,
     AppFeature.patientInbox,
     AppFeature.treatmentPlans,

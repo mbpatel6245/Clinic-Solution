@@ -133,6 +133,10 @@ class ClinicProfileCard extends StatelessWidget {
                 value: or(clinic.address),
               ),
               AppDetail(label: _s(context, 'contact'), value: or(clinic.phone)),
+              AppDetail(
+                label: context.tr('payments', 'upiId'),
+                value: or(clinic.upiId),
+              ),
               AppDetail(label: _s(context, 'currency'), value: clinic.currency),
               AppDetail(label: _s(context, 'timezone'), value: clinic.timezone),
             ],

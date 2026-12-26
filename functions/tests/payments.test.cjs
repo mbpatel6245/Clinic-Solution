@@ -42,6 +42,10 @@ test('payment links charge the stored balance and are reused while valid',async(
   assert.equal(again.url,first.url);assert.equal(again.reused,true);
   await assert.rejects(as('pat2')({action:'invoiceLink',invoiceId:'inv1'}),e=>e.code==='not-found');
   await assert.rejects(as('doc')({action:'invoiceLink',invoiceId:'inv1'}),e=>e.code==='not-found');
+  await db.doc('clinics/c1').update({doctors_collect_payment:true});
+  assert.equal((await as('doc')({action:'invoiceLink',invoiceId:'inv1'})).url,first.url);
+  await assert.rejects(as('doc')({action:'cancelInvoice',invoiceId:'inv1',reason:'mistake'}),e=>e.code==='permission-denied');
+  await db.doc('clinics/c1').update({doctors_collect_payment:false});
   await assert.rejects(as('recep')({action:'invoiceLink',invoiceId:'nope'}),e=>e.code==='not-found');
 });
 

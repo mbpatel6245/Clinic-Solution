@@ -123,6 +123,9 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
     const [userDoc, clinicDoc] = await db.getAll(db.doc(`users/${uid}`), clinicRef);
     const actor = actorFor(uid, userDoc.data(), clinicDoc.data(), clinicId);
     const accounts = !actor.patient && roles(userDoc.data()!, clinicId).some((r) => ACCOUNTS.includes(norm(r)));
+    // The clinic's own setting, off unless an administrator turned it on.
+    const collectingDoctor = !actor.patient && clinicDoc.data()?.doctors_collect_payment === true &&
+      roles(userDoc.data()!, clinicId).some((r) => ["doctor", "physician"].includes(norm(r)));
     const clinicName = String(clinicDoc.data()?.name ?? "Clinic").slice(0, 80);
     const audit = (what: string, extra: Record<string, unknown>) =>
       clinicRef.collection("audit_logs").add({action: what, actor_id: uid, ...extra, created_at: FieldValue.serverTimestamp()});
@@ -132,7 +135,7 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       const invoiceDoc = await clinicRef.collection("invoices").doc(invoiceId).get();
       const invoice = invoiceDoc.data();
       const ownInvoice = actor.patient && invoice?.patient_id === uid;
-      if (!invoice || !(actor.admin || actor.reception || accounts || ownInvoice)) {
+      if (!invoice || !(actor.admin || actor.reception || accounts || collectingDoctor || ownInvoice)) {
         throw new HttpsError("not-found", "Invoice not found");
       }
       const {balance, paid} = invoicePaise(invoice);

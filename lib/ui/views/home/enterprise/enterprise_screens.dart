@@ -5,7 +5,9 @@ import '../../../../features/branches/presentation/clinic_branches_section.dart'
 import '../../../../features/clinic_settings/presentation/clinic_onboarding.dart';
 import '../../../../features/clinic_settings/presentation/clinic_settings_panels.dart';
 import '../../../../features/payments/presentation/bill_document.dart';
+import '../../../../features/payments/domain/upi.dart';
 import '../../../../features/payments/presentation/payment_widgets.dart';
+import '../../../../features/payments/presentation/upi_payment.dart';
 import '../../../../features/clinical/presentation/clinical_artifact_labels.dart';
 import '../../../../features/clinical/presentation/patient_clinical_copies.dart';
 import '../../../../features/patient_portal/presentation/patient_portal_sections.dart';
@@ -312,18 +314,22 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
     final code = TextEditingController(text: clinic.code);
     final phone = TextEditingController(text: clinic.phone);
     final address = TextEditingController(text: clinic.address);
+    final upiId = TextEditingController(text: clinic.upiId);
     final openingTime = TextEditingController(text: clinic.openingTime);
     final closingTime = TextEditingController(text: clinic.closingTime);
     var active = clinic.active;
     var sharePrescriptions = clinic.sharePrescriptionsWithPatients;
     var shareArtifacts = clinic.shareClinicalArtifactsWithPatients;
     var aiEnabled = clinic.aiEnabled;
+    var doctorsCollect = clinic.doctorsCollectPayment;
     var workingDays = <int>{...clinic.workingDays};
     var problem = '';
     String check(BuildContext context) => name.text.trim().isEmpty
         ? context.tr('admin', 'clinicNameNeeded')
         : phone.text.trim().isNotEmpty && !isPhoneNumber(phone.text)
         ? context.tr('revamp', 'invalidPhone')
+        : upiId.text.trim().isNotEmpty && !isUpiId(upiId.text)
+        ? context.tr('payments', 'upiIdInvalid')
         : !isOpeningHours(openingTime.text, closingTime.text)
         ? context.tr('onboard', 'badHours')
         : workingDays.isEmpty
@@ -376,6 +382,18 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                     maxLines: 2,
                     decoration: InputDecoration(
                       labelText: context.tr('admin', 'address'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('clinic-upi-id'),
+                    controller: upiId,
+                    autocorrect: false,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: context.tr('payments', 'upiId'),
+                      helperText: context.tr('payments', 'upiIdHelp'),
+                      helperMaxLines: 3,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -459,6 +477,17 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
                         setState(() => shareArtifacts = value),
                   ),
                   SwitchListTile(
+                    key: const ValueKey('clinic-doctors-collect'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.tr('payments', 'doctorsCollect')),
+                    subtitle: Text(
+                      context.tr('payments', 'doctorsCollectHint'),
+                    ),
+                    value: doctorsCollect,
+                    onChanged: (value) =>
+                        setState(() => doctorsCollect = value),
+                  ),
+                  SwitchListTile(
                     key: const ValueKey('clinic-ai-enabled'),
                     contentPadding: EdgeInsets.zero,
                     title: Text(context.tr('aiAssist', 'settingTitle')),
@@ -519,6 +548,7 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
             code: code.text.trim(),
             phone: phone.text.trim(),
             address: address.text.trim(),
+            upiId: upiId.text.trim(),
             active: active,
             openingTime: openingTime.text.trim(),
             closingTime: closingTime.text.trim(),
@@ -526,6 +556,7 @@ class _ClinicSetupScreenState extends State<ClinicSetupScreen> {
             sharePrescriptionsWithPatients: sharePrescriptions,
             shareClinicalArtifactsWithPatients: shareArtifacts,
             aiEnabled: aiEnabled,
+            doctorsCollectPayment: doctorsCollect,
           ),
         );
         if (context.mounted) {
@@ -2147,9 +2178,7 @@ class BillingScreen extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<List<ClinicInvoice>>(
     stream: context.read<FirebaseFireStore>().streamInvoices(),
     builder: (context, snapshot) {
-      final frontDesk = isFrontDeskOnly(
-        context.watch<SessionController>().roles,
-      );
+      final frontDesk = context.watch<SessionController>().billsTodayOnly;
       final today = DateTime.now();
       final invoices = (snapshot.data ?? const <ClinicInvoice>[])
           .where(
@@ -2277,18 +2306,21 @@ class _InvoiceTable extends StatelessWidget {
       label: Text(context.tr('payments', 'printBill')),
       onPressed: () => openBill(invoice),
     );
+    void recordPayment(ClinicInvoice invoice, {String method = 'cash'}) =>
+        showRecordPaymentDialog(
+          context,
+          invoice: invoice,
+          recordedBy: context.read<SessionController>().displayName,
+          save: context.read<FirebaseFireStore>().saveInvoice,
+          onPrint: openBill,
+          method: method,
+        );
     Widget? record(ClinicInvoice invoice) =>
         invoice.balance >= 1 && invoice.id.isNotEmpty
         ? TextButton.icon(
             icon: const Icon(Icons.payments_outlined, size: 16),
             label: Text(context.tr('payments', 'recordPayment')),
-            onPressed: () => showRecordPaymentDialog(
-              context,
-              invoice: invoice,
-              recordedBy: context.read<SessionController>().displayName,
-              save: context.read<FirebaseFireStore>().saveInvoice,
-              onPrint: openBill,
-            ),
+            onPressed: () => recordPayment(invoice),
           )
         : null;
     Widget? collect(ClinicInvoice invoice) =>
@@ -2296,12 +2328,11 @@ class _InvoiceTable extends StatelessWidget {
         ? TextButton.icon(
             icon: const Icon(Icons.qr_code_2, size: 16),
             label: Text(context.tr('payments', 'collectOnline')),
-            onPressed: () => showInvoicePaymentSheet(
+            onPressed: () => showCollectSheet(
               context,
-              repository: PaymentsRepository(
-                context.read<SessionController>().activeClinicId,
-              ),
-              invoiceId: invoice.id,
+              clinicId: context.read<SessionController>().activeClinicId,
+              invoice: invoice,
+              onRecord: () => recordPayment(invoice, method: 'upi'),
             ),
           )
         : null;

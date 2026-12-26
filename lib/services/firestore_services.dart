@@ -1866,6 +1866,14 @@ class FirebaseFireStore with ChangeNotifier {
     final data = clinic.toMap()
       ..remove('enabled_modules')
       ..remove('active');
+    // Access rules are deployed by hand. Older ones refuse these fields, so
+    // unchanged ones must not block saving the rest of the profile.
+    for (final (field, unset) in [
+      ('upi_id', ''),
+      ('doctors_collect_payment', false),
+    ]) {
+      if (data[field] == (previous[field] ?? unset)) data.remove(field);
+    }
     final oldName = previous['name']?.toString().trim() ?? '';
     if (oldName == clinic.name.trim()) {
       data

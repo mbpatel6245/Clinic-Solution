@@ -123,6 +123,25 @@ service cloud.firestore {
       return hasClinicRole(clinicId, ['accountant', 'accounts']);
     }
 
+    // Who makes bills and collects payment: the billing roles, and doctors
+    // where the clinic lets them. One membership check for all roles: asking
+    // role by role goes over the limit on expressions in a rule.
+    function collectsPayment(clinicId, otherRoles) {
+      let roles = clinicRoles(clinicId);
+      return belongsTo(clinicId) && (
+        isPlatformOwner() ||
+        roles.hasAny(['admin', 'Admin', 'administrator', 'clinic_admin', 'branch_manager',
+          'reception', 'receptionist', 'accountant', 'accounts']) ||
+        roles.hasAny(otherRoles) ||
+        (roles.hasAny(['doctor', 'Doctor', 'physician']) &&
+          get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('doctors_collect_payment', false) == true)
+      );
+    }
+
+    function pharmacyRoles() {
+      return ['pharmacy_operator', 'Pharmacy Operator', 'pharmacy', 'pharmacist'];
+    }
+
     function validAppointment() {
       return request.resource.data.keys().hasAll([
         'patient_name', 'phone', 'scheduled_at', 'status', 'created_by'
@@ -324,8 +343,15 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'name_normalized', 'code', 'phone', 'address', 'currency', 'timezone',
             'opening_time', 'closing_time', 'working_days',
-            'share_prescriptions_with_patients', 'share_clinical_artifacts_with_patients', 'ai_enabled', 'updated_at'
+            'share_prescriptions_with_patients', 'share_clinical_artifacts_with_patients', 'ai_enabled', 'upi_id',
+            'doctors_collect_payment', 'updated_at'
           ]) &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['doctors_collect_payment']) ||
+            request.resource.data.get('doctors_collect_payment', false) is bool) &&
+          // Bills carry this as a QR, so it must be a UPI ID or empty.
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['upi_id']) ||
+            (request.resource.data.get('upi_id', '') is string &&
+              request.resource.data.get('upi_id', '').matches('^$|^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$'))) &&
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'name_normalized']) ||
             request.resource.data.name_normalized == request.resource.data.name.trim().lower()));
       allow delete: if isPlatformOwner();
@@ -488,17 +514,14 @@ service cloud.firestore {
 
       match /invoices/{invoiceId} {
         allow read: if (moduleAvailable('billing') || moduleAvailable('pharmacy')) &&
-          (isClinicAdmin(clinicId) || isReception(clinicId) ||
-          isPharmacy(clinicId) || isAccounts(clinicId));
+          collectsPayment(clinicId, pharmacyRoles());
         allow create, update: if (moduleAvailable('billing') || moduleAvailable('pharmacy')) &&
-          (isClinicAdmin(clinicId) || isReception(clinicId) ||
-          isPharmacy(clinicId) || isAccounts(clinicId));
+          collectsPayment(clinicId, pharmacyRoles());
         allow delete: if (moduleAvailable('billing') || moduleAvailable('pharmacy')) &&
           isClinicAdmin(clinicId);
         // Online payments are recorded only by the verified Razorpay webhook.
         match /payments/{paymentId} {
-          allow read: if isClinicAdmin(clinicId) || isReception(clinicId) ||
-            isPharmacy(clinicId) || isAccounts(clinicId);
+          allow read: if collectsPayment(clinicId, pharmacyRoles());
           allow write: if false;
         }
       }
@@ -507,8 +530,7 @@ service cloud.firestore {
         allow read: if ownPortal(resource.data.patient_id);
       }
       match /payment_links/{linkId} {
-        allow read: if isClinicAdmin(clinicId) || isReception(clinicId) ||
-          isAccounts(clinicId) || ownPortal(resource.data.patient_id);
+        allow read: if collectsPayment(clinicId, []) || ownPortal(resource.data.patient_id);
         allow write: if false;
       }
       // Clinic plan and plan payments: written only by Razorpay webhooks.

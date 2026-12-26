@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/auth/app_role.dart';
+import '../core/auth/login_portal.dart';
 import '../data/datasources/enterprise_models.dart';
 import 'local_clinic_data.dart';
 
@@ -57,6 +58,7 @@ class SessionController extends ChangeNotifier {
   bool _clinicalArtifactsV1 = false;
   bool _shareClinicalArtifactsWithPatients = false;
   bool _aiEnabled = false;
+  bool _doctorsCollectPayment = false;
   bool _clinicSuspended = false, _accountSuspended = false;
   Timer? _reopenTimer;
   bool _profileLoaded = false;
@@ -126,7 +128,10 @@ class SessionController extends ChangeNotifier {
           ownerFeatures.contains(feature);
     }
     if (ownerFeatures.contains(feature)) return false;
-    if (!_roles.any((role) => role.can(feature))) return false;
+    if (!_roles.any((role) => role.can(feature)) &&
+        !(feature == AppFeature.billing && _collectingDoctor)) {
+      return false;
+    }
     if (feature == AppFeature.createPrescription &&
         !mayPrescribe(_roles, signedRecords: _clinicalV3)) {
       return false;
@@ -134,6 +139,16 @@ class SessionController extends ChangeNotifier {
     final module = moduleForFeature(feature);
     return module == null || _enabledModules.contains(module);
   }
+
+  /// The clinic lets its doctors collect payment, and this is one.
+  bool get _collectingDoctor =>
+      _doctorsCollectPayment && _roles.contains(AppRole.doctor);
+
+  /// Bills of today only, without the clinic's totals: for the front desk,
+  /// and for doctors who may collect but have no other billing role.
+  bool get billsTodayOnly =>
+      isFrontDeskOnly(_roles) ||
+      !_roles.any((role) => role.can(AppFeature.billing));
 
   bool isAllowed(AppPermission permission) =>
       _roles.any((role) => role.isAllowed(permission));
@@ -297,6 +312,7 @@ class SessionController extends ChangeNotifier {
       _clinicalArtifactsV1 = false;
       _shareClinicalArtifactsWithPatients = false;
       _aiEnabled = false;
+      _doctorsCollectPayment = false;
       _clinicEnabledModules = ClinicModule.values.toSet();
       _refreshEffectiveModules();
       notifyListeners();
@@ -317,6 +333,7 @@ class SessionController extends ChangeNotifier {
             _clinicalArtifactsV1 = false;
             _shareClinicalArtifactsWithPatients = false;
             _aiEnabled = false;
+            _doctorsCollectPayment = false;
           } else {
             final clinic = ClinicProfile.fromMap(data, snapshot.id);
             _clinicalV3 = clinic.clinicalV3;
@@ -324,6 +341,7 @@ class SessionController extends ChangeNotifier {
             _shareClinicalArtifactsWithPatients =
                 clinic.shareClinicalArtifactsWithPatients;
             _aiEnabled = clinic.aiEnabled;
+            _doctorsCollectPayment = clinic.doctorsCollectPayment;
             _clinicName = clinic.name;
             _clinicTimezone = clinic.timezone;
             _clinicNames = {..._clinicNames, snapshot.id: clinic.name};
