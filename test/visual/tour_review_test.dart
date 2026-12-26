@@ -11,7 +11,7 @@ void main() {
     if (!figmaReview) return;
     await loadReviewFonts(tester);
     for (final (audience, title, steps) in [
-      ('clinic', 'I work at a clinic', 7),
+      ('clinic', 'I work at a clinic', 8),
       ('patient', 'I am a patient', 6),
     ]) {
       for (var step = 0; step <= steps; step++) {

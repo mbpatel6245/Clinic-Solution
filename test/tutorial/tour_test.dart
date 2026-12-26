@@ -118,6 +118,7 @@ void main() {
       'Write prescriptions',
       'Save typing with AI',
       'See patients by video',
+      'Get your video fee first',
       'Keep bills clear',
       'Keep working offline',
     ]) {
@@ -125,7 +126,7 @@ void main() {
       await expectAccessible(tester);
       await _tap(tester, 'Continue');
     }
-    expect(find.text('Step 7 of 7'), findsOneWidget);
+    expect(find.text('Step 8 of 8'), findsOneWidget);
     expect(find.text('Continue'), findsNothing);
     await expectAccessible(tester);
     await _tap(tester, 'Register your clinic');
@@ -158,7 +159,7 @@ void main() {
     for (final audience in TourAudience.values) {
       expect(
         tourStepsFor(audience, video: false).map((step) => step.scene),
-        isNot(contains(TourScene.video)),
+        isNot(anyOf(contains(TourScene.video), contains(TourScene.videoFee))),
       );
     }
   });
@@ -196,7 +197,7 @@ void main() {
   testWidgets('fits a small phone with double text size', (tester) async {
     await _open(tester, size: const Size(320, 568), textScale: 2);
     for (final (audience, steps) in [
-      ('I work at a clinic', 7),
+      ('I work at a clinic', 8),
       ('I am a patient', 6),
     ]) {
       await _tap(tester, audience);
