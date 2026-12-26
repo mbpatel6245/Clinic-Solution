@@ -4,8 +4,10 @@ import '../../../data/datasources/enterprise_models.dart';
 ///
 /// * National programme (free at government centres): Ministry of Health
 ///   Universal Immunization Programme schedule and the PIB notes of March 2026.
-///   The third fIPV dose at 9 months has been given since January 2023. The
-///   single HPV dose for girls aged 14 is a campaign that began on 2026-02-28.
+///   The third fIPV dose at 9 months was added in January 2023; ministry pages
+///   that list two doses repeat the older table. The single HPV dose for girls
+///   aged 14 began as a campaign on 2026-02-28 and stays available on routine
+///   immunization days after it (ministry HPV booklet, May 2026).
 /// * IAP: Indian Academy of Pediatrics recommendations 2025, Indian Pediatrics
 ///   2026;63:311-324.
 ///
@@ -129,7 +131,7 @@ const indiaVaccineSchedule = <VaccineProgramme, List<ScheduledDose>>{
     ScheduledDose(
       'HPV',
       _y14,
-      limitDays: 15 * 365,
+      limitDays: 15 * 365 + 3,
       note: 'hpvNational',
       girlsOnly: true,
     ),

@@ -7712,7 +7712,7 @@ const labelCatalog = <String, Map<String, String>>{
     'vaccineSchedule.hepatitisAInactivated': 'Only for the inactivated vaccine',
     'vaccineSchedule.hepatitisALive': 'The live vaccine needs only this dose',
     'vaccineSchedule.hpvIap': 'Girls 9 to 14: 1 dose. Boys 9 to 14: 2 doses, 6 months apart. From 15, or with low immunity: 3 doses.',
-    'vaccineSchedule.hpvNational': 'One dose for girls aged 14, free in the national campaign',
+    'vaccineSchedule.hpvNational': 'One dose for girls aged 14, free at government health centres',
     'vaccineSchedule.iap': 'IAP (private clinics)',
     'vaccineSchedule.iapAbout': 'Recommended by the Indian Academy of Pediatrics. Includes vaccines that are not in the national programme.',
     'vaccineSchedule.influenzaYearly': '2 doses 4 weeks apart, then every year up to age 5',
