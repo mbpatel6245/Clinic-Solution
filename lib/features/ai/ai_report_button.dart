@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/design/app_theme.dart';
 import '../../core/platform/scoped_clinic_callable.dart';
 import '../../l10n/ui_text.dart';
 import '../../services/session_controller.dart';
@@ -184,5 +185,19 @@ class _AiReportDialogState extends State<_AiReportDialog> {
         child: Text(_t('reportSend')),
       ),
     ],
+  );
+}
+
+/// Shown beside AI lab drafts: results such as "Positive" are never drafted,
+/// so the clinician must not take the draft for the whole report.
+class AiNumbersOnlyNote extends StatelessWidget {
+  const AiNumbersOnlyNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    context.tr('aiAssist', 'numbersOnly'),
+    style: Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: AppColors.warning),
   );
 }

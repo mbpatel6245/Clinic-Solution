@@ -539,6 +539,10 @@ class _AiLabScanScreenState extends State<AiLabScanScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(_t('resultsHint'), style: text.bodySmall),
+              if (_scanned) ...[
+                const SizedBox(height: AppSpacing.xs),
+                const AiNumbersOnlyNote(),
+              ],
               if (_dropped > 0) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
