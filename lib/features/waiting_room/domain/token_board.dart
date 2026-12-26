@@ -7,7 +7,7 @@ class TokenEntry {
   const TokenEntry({required this.token, required this.appointment});
   final int token;
   final AppointmentModel appointment;
-  String get doctor => appointment.practitionerName;
+  String get doctor => appointment.doctorName;
 }
 
 /// What the waiting-room screen shows for one clinic day.

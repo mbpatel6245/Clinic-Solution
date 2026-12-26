@@ -214,9 +214,9 @@ class DeskAppointmentTable extends StatelessWidget {
             color: UviloTheme.muted,
           ),
         ),
-        if (withDoctor && a.practitionerName.isNotEmpty)
+        if (withDoctor && a.doctorName.isNotEmpty)
           Text(
-            a.practitionerName,
+            a.doctorName,
             style: const TextStyle(
               fontSize: AppFontSize.caption,
               color: UviloTheme.muted,
@@ -385,7 +385,7 @@ class DeskAppointmentTable extends StatelessWidget {
                             SizedBox(
                               width: 140,
                               child: Text(
-                                a.practitionerName,
+                                a.doctorName,
                                 style: const TextStyle(
                                   fontSize: AppFontSize.label,
                                   color: UviloTheme.muted,

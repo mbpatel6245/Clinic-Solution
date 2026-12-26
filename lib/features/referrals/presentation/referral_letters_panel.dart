@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/text/doctor_title.dart';
 import '../../../core/auth/clinic_auth.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../data/datasources/clinical_models.dart';
@@ -209,7 +210,8 @@ class ReferralLettersView extends StatelessWidget {
                         [
                           if (letter.createdAt != null)
                             DateFormat.yMMMd(locale).format(letter.createdAt!),
-                          if (letter.authorName.isNotEmpty) letter.authorName,
+                          if (letter.authorName.isNotEmpty)
+                            doctorTitle(letter.authorName),
                         ].join(' · '),
                         style: const TextStyle(
                           color: AppColors.inkMuted,
@@ -249,7 +251,7 @@ Future<void> writeReferralLetter(
     context,
     patient: patient,
     authorId: uid,
-    authorName: session.displayName,
+    authorName: session.professionalName,
     qualifications: settings.qualifications,
     registration: settings.registration,
     latestVisit: latestVisit,

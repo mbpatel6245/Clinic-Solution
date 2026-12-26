@@ -202,7 +202,7 @@ class _CompleteBookingDialogState extends State<CompleteBookingDialog> {
                         ),
                         items: [
                           for (final d in staff)
-                            DropdownMenuItem(value: d.id, child: Text(d.name)),
+                            DropdownMenuItem(value: d.id, child: Text(d.title)),
                         ],
                         onChanged: _busy
                             ? null

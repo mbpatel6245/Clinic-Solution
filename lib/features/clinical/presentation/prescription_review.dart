@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/text/doctor_title.dart';
 import '../../../core/design/app_theme.dart';
 import '../../../l10n/ui_text.dart';
 import '../../../ui/widgets/app_design.dart';
@@ -74,8 +75,9 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           ),
       ],
     );
-    final clinician =
-        r.clinicalPrintContext['clinician_name']?.toString() ?? '';
+    final clinician = doctorTitle(
+      r.clinicalPrintContext['clinician_name']?.toString() ?? '',
+    );
     final medicines = r.medicines.where((m) => !m.isEmpty).toList();
     final allergyMatches = widget.signed
         ? const <AllergyMatch>[]

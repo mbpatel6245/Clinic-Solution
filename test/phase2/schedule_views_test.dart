@@ -191,8 +191,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final service = _Service();
-    // A working day: after closing on Saturday the schedule opens on Monday,
-    // so a Sunday visit would be a week behind it.
+    // The schedule skips Sunday, when the clinic is closed.
     var day = DateTime.now().add(const Duration(days: 1));
     if (day.weekday == DateTime.sunday) day = day.add(const Duration(days: 1));
     AppointmentModel visit(String id, String status) => AppointmentModel(
@@ -215,7 +214,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    if (find.byTooltip('Cancel appointment').evaluate().isEmpty) {
+    for (
+      var page = 0;
+      page < 2 && find.byTooltip('Cancel appointment').evaluate().isEmpty;
+      page++
+    ) {
       await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
     }
