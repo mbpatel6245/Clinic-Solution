@@ -47,16 +47,17 @@ export async function hasPushDevice(db: Firestore, uid: string, now = new Date()
 }
 
 /** One notification as Android, Apple devices and browsers expect it. */
-function pushMessage(tokens: string[], title: string, body: string, event: string, appUrl: string): MulticastMessage {
+function pushMessage(tokens: string[], title: string, body: string, event: string, appUrl: string, open = ""): MulticastMessage {
+  const link = open ? `/home?open=${encodeURIComponent(open)}` : "/home";
   return {
     tokens,
     notification: {title, body: body.slice(0, 500)},
-    data: {kind: "reminder", event, link: "/home"},
+    data: {kind: "reminder", event, link},
     // The same tag replaces the last notification of that event. Staff alerts
     // carry none: each one is about another visit.
     android: {priority: "high", notification: {channelId: "reminders", ...(event.startsWith("staff_") ? {} : {tag: event})}},
     apns: {payload: {aps: {sound: "default"}}},
-    webpush: {fcmOptions: {link: `${appUrl.replace(/\/$/, "")}/home`}},
+    webpush: {fcmOptions: {link: `${appUrl.replace(/\/$/, "")}${link}`}},
   };
 }
 
@@ -70,7 +71,7 @@ export async function sendPush(
   if (!tokens.length) throw new ProviderError("The patient has not turned on app notifications on any device", false);
   // Reminder text only: never a diagnosis, prescription or lab value.
   const response = await messenger.sendEachForMulticast(pushMessage(
-    tokens.map((t) => t.token), job.subject || job.clinicName, job.message, job.event ?? "appointment_reminder", appUrl));
+    tokens.map((t) => t.token), job.subject || job.clinicName, job.message, job.event ?? "appointment_reminder", appUrl, job.open));
   const gone = response.responses
     .map((r, i) => (!r.success && GONE.has(r.error?.code ?? "") ? tokens[i].ref : null))
     .filter((ref) => ref !== null);

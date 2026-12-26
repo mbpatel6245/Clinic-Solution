@@ -14,6 +14,8 @@ export interface NotificationJob {
   templateId?: string;
   templateLanguage?: string;
   templateVariables?: Record<string, string>;
+  /** The page an app notification opens, as an AppFeature name. */
+  open?: string;
   /** The clinic the message is for; the owner's paid-service limits apply to it. */
   clinicId?: string;
 }

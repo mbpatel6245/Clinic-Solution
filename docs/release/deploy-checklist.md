@@ -642,4 +642,18 @@ firebase deploy --only functions:pushTokenCommand,functions:dispatchEventNotific
    the clinic admin and the visit's doctor get a notification within a minute
    or two.
 
+## 35. App notifications for visits, documents, messages and payments
+
+All functions and the indexes. No rules changes. Deploy after the merge:
+
+```sh
+firebase deploy --only firestore:indexes,functions
+```
+
+1. This also covers section 32. The new index on visit times takes a few
+   minutes to build; `pushVisitReminders` logs an error until it is ready.
+2. Check with a patient and a doctor who both turned notifications on: send a
+   message from the patient, share a prescription, and book a visit a little
+   more than an hour ahead.
+
 See also `docs/security/step1-hardening.md` for the earlier security steps.
