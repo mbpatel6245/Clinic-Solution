@@ -43,34 +43,11 @@ class _ReferralLettersPanelState extends State<ReferralLettersPanel> {
     ).showSnackBar(SnackBar(content: Text(context.tr('referral', key))));
   }
 
-  Future<void> _write() async {
-    final service = context.read<FirebaseFireStore>();
-    final session = context.read<SessionController>();
-    final uid = ClinicAuth.instance.currentUser?.uid ?? '';
-    var settings = const PrescriptionPrintSettings();
-    try {
-      settings = await service.getPrescriptionPrintSettings();
-    } catch (_) {
-      // Prefill is a convenience only.
-    }
-    if (!mounted) return;
-    final letter = await showReferralForm(
-      context,
-      patient: widget.patient,
-      authorId: uid,
-      authorName: session.displayName,
-      qualifications: settings.qualifications,
-      registration: settings.registration,
-      latestVisit: widget.latestVisit,
-    );
-    if (letter == null) return;
-    try {
-      await service.createReferral(letter);
-      _snack('saved');
-    } catch (_) {
-      _snack('saveError');
-    }
-  }
+  Future<void> _write() => writeReferralLetter(
+    context,
+    patient: widget.patient,
+    latestVisit: widget.latestVisit,
+  );
 
   Future<void> _print(ReferralLetter letter) async {
     final service = context.read<FirebaseFireStore>();
@@ -249,6 +226,49 @@ class ReferralLettersView extends StatelessWidget {
   }
 }
 
+/// Opens the referral form for the signed-in doctor and saves the letter.
+/// [reason] fills in the reason, which the doctor can still change.
+Future<void> writeReferralLetter(
+  BuildContext context, {
+  required PatientModel patient,
+  PrescriptionModel? latestVisit,
+  String reason = '',
+}) async {
+  final service = context.read<FirebaseFireStore>();
+  final session = context.read<SessionController>();
+  final clinic = service.activeClinicId;
+  final uid = ClinicAuth.instance.currentUser?.uid ?? '';
+  var settings = const PrescriptionPrintSettings();
+  try {
+    settings = await service.getPrescriptionPrintSettings();
+  } catch (_) {
+    // Prefill is a convenience only.
+  }
+  if (!context.mounted) return;
+  final letter = await showReferralForm(
+    context,
+    patient: patient,
+    authorId: uid,
+    authorName: session.displayName,
+    qualifications: settings.qualifications,
+    registration: settings.registration,
+    latestVisit: latestVisit,
+    reason: reason,
+  );
+  if (letter == null) return;
+  var message = 'saved';
+  try {
+    if (service.activeClinicId != clinic) throw StateError('clinic changed');
+    await service.createReferral(letter);
+  } catch (_) {
+    message = 'saveError';
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(context.tr('referral', message))));
+}
+
 /// The "Write referral letter" form. Returns the letter, or null if the
 /// doctor cancels. Nothing is saved here.
 Future<ReferralLetter?> showReferralForm(
@@ -259,6 +279,7 @@ Future<ReferralLetter?> showReferralForm(
   String qualifications = '',
   String registration = '',
   PrescriptionModel? latestVisit,
+  String reason = '',
 }) => showDialog<ReferralLetter>(
   context: context,
   builder: (context) => _ReferralForm(
@@ -268,6 +289,7 @@ Future<ReferralLetter?> showReferralForm(
     qualifications: qualifications,
     registration: registration,
     latestVisit: latestVisit,
+    reason: reason,
   ),
 );
 
@@ -279,7 +301,9 @@ class _ReferralForm extends StatefulWidget {
     required this.qualifications,
     required this.registration,
     this.latestVisit,
+    this.reason = '',
   });
+  final String reason;
   final PatientModel patient;
   final String authorId, authorName, qualifications, registration;
   final PrescriptionModel? latestVisit;
@@ -293,7 +317,7 @@ class _ReferralFormState extends State<_ReferralForm> {
   late final _specialty = TextEditingController();
   late final _facility = TextEditingController();
   late final _contact = TextEditingController();
-  late final _reason = TextEditingController();
+  late final _reason = TextEditingController(text: widget.reason);
   late final _summary = TextEditingController(
     text: ReferralLetter.summaryFrom(widget.latestVisit),
   );
