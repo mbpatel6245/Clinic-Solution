@@ -1,5 +1,6 @@
 import {FieldValue, Firestore, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {grantAiCredits} from "./ai_credits.js";
+import {grantVideoVisits} from "./video_credits.js";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {effectivePlan, planGrant, usageMonth} from "./entitlements.js";
 import {leftoverClinics, liveOwnerAuth, monthlyPaise, ownerActions, platformAudit, type OwnerAuthApi, eraseDate} from "./owner_admin.js";
@@ -232,6 +233,14 @@ export function createOwnerHandler(dbFactory: () => Firestore = getFirestore, au
       const clinicId = String(request.data?.clinicId);
       const clinic = (await db.doc(`clinics/${clinicId}`).get()).data();
       await platformAudit(db, uid, "ai_credits_granted", {type: "clinic", id: clinicId, name: String(clinic?.name ?? "")}, {credits: Number(request.data?.credits)});
+      return {status: "saved", balance};
+    }
+    if (action === "grantVideoVisits") {
+      // Free pack visits for a clinic, or a negative number to take unused ones back.
+      const balance = await grantVideoVisits(db, String(request.data?.clinicId ?? ""), Number(request.data?.visits), uid);
+      const clinicId = String(request.data?.clinicId);
+      const clinic = (await db.doc(`clinics/${clinicId}`).get()).data();
+      await platformAudit(db, uid, "video_visits_granted", {type: "clinic", id: clinicId, name: String(clinic?.name ?? "")}, {visits: Number(request.data?.visits)});
       return {status: "saved", balance};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");
