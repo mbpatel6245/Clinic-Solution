@@ -1,6 +1,7 @@
 import {createHmac, randomUUID} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} from "firebase-admin/firestore";
 import {defineSecret, defineString} from "firebase-functions/params";
+import {onDocumentUpdated} from "firebase-functions/v2/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {videoFeeTerms} from "./video_fees.js";
 import {checkPaidService, recordPaidUsage} from "./paid_services.js";
@@ -18,7 +19,9 @@ import {actorFor} from "./patient_portal.js";
  * - The patient records consent before joining, as the Telemedicine
  *   Practice Guidelines ask. Every join is written to the audit log.
  * - Joining opens 15 minutes before the visit and closes an hour after its
- *   planned end. Ending the visit disables the room, so its codes stop working.
+ *   planned end. Ending the call puts everyone out and closes the room.
+ *   Finishing or cancelling the visit also closes it (closeVideoRoom), so the
+ *   meeting link cannot be used again later.
  */
 
 export const VIDEO_ROLES = {host: "host", guest: "guest"} as const;
@@ -31,7 +34,10 @@ export interface VideoApi {
   createRoom(name: string, description: string): Promise<string>;
   /** Room codes by role, for the web and desktop meeting page. */
   roomCodes(roomId: string): Promise<Record<string, string>>;
+  /** Stops new joins. People already in the call can finish it. */
   disableRoom(roomId: string): Promise<void>;
+  /** Puts everyone out of the call. */
+  endCall(roomId: string): Promise<void>;
   /** A short-lived join token for one person and role. */
   authToken(roomId: string, userId: string, role: string): string;
   /** The meeting page address for a room code. */
@@ -88,6 +94,14 @@ export function hmsApi(accessKey: string, secret: string, templateId: string, su
     },
     async disableRoom(roomId) {
       await call(`rooms/${roomId}`, {enabled: false});
+    },
+    async endCall(roomId) {
+      try {
+        await call(`active-rooms/${roomId}/end-room`, {reason: "The visit has ended", lock: true});
+      } catch (error) {
+        // Nobody in the room: there is no call to end.
+        if (!(error instanceof HttpsError) || !/^video-provider-4(00|04)$/.test(error.message)) throw error;
+      }
     },
     authToken(roomId, userId, role) {
       return signJwt(claims({type: "app", room_id: roomId, user_id: userId, role}, TOKEN_SECONDS), secret);
@@ -208,13 +222,42 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
       if (!(doctor || actor.admin)) throw new HttpsError("permission-denied", "Only the doctor or an administrator can end the video visit");
       const room = roomDoc.data();
       if (!room || room.enabled === false) return {status: "ended"};
-      await api().disableRoom(String(room.room_id));
+      const video = api();
+      await video.disableRoom(String(room.room_id));
+      await video.endCall(String(room.room_id));
       await roomRef.update({enabled: false, ended_by: uid, ended_at: FieldValue.serverTimestamp()});
       await appointmentRef.update({video_ready: false, updated_at: FieldValue.serverTimestamp()});
       await audit("video_visit_ended");
       return {status: "ended"};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");
+  };
+}
+
+/**
+ * Closes the room once a video visit is finished, cancelled or missed. A
+ * finished visit only stops new joins, because the doctor may sign while still
+ * talking to the patient; a cancelled or missed one ends the call too.
+ */
+export function createVideoRoomCloser(db: Firestore, api: () => VideoApi) {
+  return async (clinicId: string, appointmentId: string, after: DocumentData | undefined) => {
+    if (!after || after.video_ready !== true || OPEN.includes(String(after.status))) return false;
+    const clinicRef = db.doc(`clinics/${clinicId}`);
+    const roomRef = clinicRef.collection("video_rooms").doc(appointmentId);
+    const room = (await roomRef.get()).data();
+    if (room && room.enabled !== false) {
+      const video = api();
+      await video.disableRoom(String(room.room_id));
+      if (after.status !== "completed") await video.endCall(String(room.room_id));
+      await roomRef.update({enabled: false, ended_by: "visit-closed", ended_at: FieldValue.serverTimestamp()});
+      await clinicRef.collection("audit_logs").doc().set({
+        action: "video_room_closed", actor_id: "system", appointment_id: appointmentId,
+        created_at: FieldValue.serverTimestamp(),
+      });
+    }
+    await clinicRef.collection("appointments").doc(appointmentId)
+      .update({video_ready: false, updated_at: FieldValue.serverTimestamp()});
+    return true;
   };
 }
 
@@ -235,3 +278,10 @@ const liveVideoApi = () => {
 
 export const videoConsultCommand = onCall({region: "asia-south1", secrets: [HMS_ACCESS_KEY, HMS_SECRET]}, (request) =>
   createVideoHandler(getFirestore(), liveVideoApi)({auth: request.auth, data: request.data}));
+
+export const closeVideoRoom = onDocumentUpdated(
+  {document: "clinics/{clinicId}/appointments/{appointmentId}", region: "asia-south1", secrets: [HMS_ACCESS_KEY, HMS_SECRET]},
+  async (event) => {
+    await createVideoRoomCloser(getFirestore(), liveVideoApi)(
+      event.params.clinicId, event.params.appointmentId, event.data?.after.data());
+  });

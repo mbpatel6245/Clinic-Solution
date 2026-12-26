@@ -71,6 +71,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent.single, contains('Urea'));
     expect(find.text('Urea: 30.5 mg/dL'), findsOneWidget);
+    // "Positive" and similar results are never drafted; the doctor is told.
+    expect(
+      find.textContaining('AI reads only results that are numbers.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Urea: 30.5 mg/dL'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add ticked rows'));
@@ -98,7 +103,9 @@ void main() {
     await tester.tap(find.text('Prepare draft'));
     await tester.pumpAndSettle();
     expect(
-      find.text('The draft could not be prepared. Enter the results manually.'),
+      find.text(
+        'AI could not finish. Try again, or enter the details yourself.',
+      ),
       findsOneWidget,
     );
   });

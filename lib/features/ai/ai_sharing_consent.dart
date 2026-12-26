@@ -60,7 +60,10 @@ Future<bool> ensureAiSharingConsent(BuildContext context) async {
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(t('shareTitle')),
-      content: SingleChildScrollView(child: Text(t('shareBody'))),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(child: Text(t('shareBody'))),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),

@@ -408,6 +408,7 @@
   "aiAssist.errorOff": "AI सहायता अभी बंद है। विवरण खुद भरें।",
   "aiAssist.errorQuota": "इस क्लिनिक की आज की AI सीमा पूरी हो गई है। कल फिर कोशिश करें।",
   "aiAssist.errorUnverified": "AI का जवाब स्रोत से मिलाया नहीं जा सका, इसलिए नहीं दिखाया गया।",
+  "aiAssist.numbersOnly": "AI केवल संख्या वाले परिणाम पढ़ता है। Positive या Not detected जैसे शब्दों वाले परिणाम खुद दर्ज करें।",
   "aiAssist.planBadge": "AI सहायता · Solo और उससे ऊपर",
   "aiAssist.reason_incorrect": "गलत या मनगढ़ंत जानकारी",
   "aiAssist.reason_offensive": "आपत्तिजनक या अनुचित",

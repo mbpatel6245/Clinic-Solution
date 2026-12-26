@@ -408,6 +408,7 @@
   "aiAssist.errorOff": "AI સહાય હાલ બંધ છે. વિગતો જાતે ભરો.",
   "aiAssist.errorQuota": "આ ક્લિનિકની આજની AI મર્યાદા પૂરી થઈ ગઈ છે. કાલે ફરી પ્રયાસ કરો.",
   "aiAssist.errorUnverified": "AIનો જવાબ સ્રોત સાથે ચકાસી શકાયો નહીં, તેથી બતાવ્યો નથી.",
+  "aiAssist.numbersOnly": "AI ફક્ત સંખ્યાવાળાં પરિણામો વાંચે છે. Positive અથવા Not detected જેવાં શબ્દોવાળાં પરિણામો જાતે દાખલ કરો.",
   "aiAssist.planBadge": "AI સહાય · Solo અને ઉપર",
   "aiAssist.reason_incorrect": "ખોટી કે ઉપજાવેલી માહિતી",
   "aiAssist.reason_offensive": "અપમાનજનક કે અયોગ્ય",

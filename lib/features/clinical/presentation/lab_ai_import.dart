@@ -127,8 +127,10 @@ class _LabAiDialogState extends State<_LabAiDialog> {
           ..addAll(List.generate(rows.length, (i) => i));
         if (rows.isEmpty) _message = _t('noResults');
       });
-    } catch (_) {
-      if (mounted) setState(() => _message = _t('failed'));
+    } catch (error) {
+      if (mounted) {
+        setState(() => _message = context.tr('aiAssist', aiFailureKey(error)));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -164,6 +166,8 @@ class _LabAiDialogState extends State<_LabAiDialog> {
               ),
             ] else ...[
               Text(_t('reviewHint')),
+              const SizedBox(height: AppSpacing.xs),
+              const AiNumbersOnlyNote(),
               const SizedBox(height: AppSpacing.sm),
               for (var i = 0; i < rows.length; i++)
                 CheckboxListTile(

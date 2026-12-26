@@ -18,7 +18,7 @@ const pay={
   refundPayment:async(id,b)=>{calls.push(['refund',id,b]);return{id:'rfnd_1',status:'processed'};},
 };
 const video={
-  async createRoom(){return 'room-1';},async roomCodes(){return {host:'h',guest:'g'};},async disableRoom(){},
+  async createRoom(){return 'room-1';},async roomCodes(){return {host:'h',guest:'g'};},async disableRoom(){},async endCall(){},
   authToken(r,u,role){return `t:${role}`;},meetingUrl(c){return `https://x.app.100ms.live/meeting/${c}`;},
 };
 const payments=createPaymentHandler(db,()=>pay,()=>NOW);
