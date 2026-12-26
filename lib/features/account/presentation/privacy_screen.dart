@@ -267,10 +267,11 @@ const refundSections = <LegalSection>[
         'extra amount in full.',
   ),
   (
-    'AI credit top-ups',
-    'AI credit top-ups are not refunded once bought, used or not. They do '
-        'not expire, so your clinic can use them at any time. If you were '
-        'charged twice for one top-up, we refund the extra amount in full.',
+    'AI credit top-ups and video visit packs',
+    'AI credit top-ups and video visit packs are not refunded once bought, '
+        'used or not. They do not expire, so your clinic can use them at any '
+        'time. If you were charged twice for one top-up or pack, we refund the '
+        'extra amount in full.',
   ),
   (
     'How refunds are paid',
@@ -280,9 +281,9 @@ const refundSections = <LegalSection>[
   ),
   (
     'Clinic bills to patients',
-    'Payments patients make to a clinic for consultations, procedures or '
-        'medicines are between the patient and the clinic. Ask the clinic '
-        'for any refund of those payments.',
+    'Payments patients make to a clinic for consultations, video '
+        'consultations, procedures or medicines are between the patient and '
+        'the clinic. Ask the clinic for any refund of those payments.',
   ),
   (
     'Contact',

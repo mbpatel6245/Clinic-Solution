@@ -2461,5 +2461,6 @@
   "videoVisits.usedThisMonth": "এই মাসে {n}টি ভিডিও ভিজিট",
   "videoVisits.usedUp": "সব ভিডিও ভিজিট ব্যবহার হয়ে গেছে। প্ল্যান ভিজিট পরের মাসের 1 তারিখে আবার মিলবে।",
   "videoVisits.usedUpBuy": "সব ভিডিও ভিজিট ব্যবহার হয়ে গেছে। নিচে প্যাক কিনুন, অথবা 1 তারিখে প্ল্যান ভিজিট আবার মেলার অপেক্ষা করুন।",
-  "videoVisits.visitsLabel": "ভিডিও ভিজিট"
+  "videoVisits.visitsLabel": "ভিডিও ভিজিট",
+  "console.act_video_visits_granted": "ভিডিও ভিজিট দেওয়া হয়েছে"
 }

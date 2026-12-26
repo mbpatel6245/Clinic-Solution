@@ -2461,5 +2461,6 @@
   "videoVisits.usedThisMonth": "ಈ ತಿಂಗಳು {n} ವೀಡಿಯೊ ಭೇಟಿಗಳು",
   "videoVisits.usedUp": "ಎಲ್ಲಾ ವೀಡಿಯೊ ಭೇಟಿಗಳು ಬಳಕೆಯಾಗಿವೆ. ಪ್ಲಾನ್ ಭೇಟಿಗಳು ಮುಂದಿನ ತಿಂಗಳ 1 ರಂದು ಮತ್ತೆ ಸಿಗುತ್ತವೆ.",
   "videoVisits.usedUpBuy": "ಎಲ್ಲಾ ವೀಡಿಯೊ ಭೇಟಿಗಳು ಬಳಕೆಯಾಗಿವೆ. ಕೆಳಗೆ ಪ್ಯಾಕ್ ಖರೀದಿಸಿ, ಅಥವಾ 1 ರಂದು ಪ್ಲಾನ್ ಭೇಟಿಗಳು ಮತ್ತೆ ಸಿಗುವವರೆಗೆ ಕಾಯಿರಿ.",
-  "videoVisits.visitsLabel": "ವೀಡಿಯೊ ಭೇಟಿಗಳು"
+  "videoVisits.visitsLabel": "ವೀಡಿಯೊ ಭೇಟಿಗಳು",
+  "console.act_video_visits_granted": "ವೀಡಿಯೊ ಭೇಟಿಗಳನ್ನು ನೀಡಲಾಗಿದೆ"
 }

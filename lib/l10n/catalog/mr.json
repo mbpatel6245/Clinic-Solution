@@ -2461,5 +2461,6 @@
   "videoVisits.usedThisMonth": "या महिन्यात {n} व्हिडिओ भेटी",
   "videoVisits.usedUp": "सर्व व्हिडिओ भेटी वापरल्या. प्लॅन भेटी पुढील महिन्याच्या 1 तारखेला पुन्हा मिळतील.",
   "videoVisits.usedUpBuy": "सर्व व्हिडिओ भेटी वापरल्या. खाली पॅक खरेदी करा, किंवा 1 तारखेला प्लॅन भेटी पुन्हा मिळण्याची वाट पहा.",
-  "videoVisits.visitsLabel": "व्हिडिओ भेटी"
+  "videoVisits.visitsLabel": "व्हिडिओ भेटी",
+  "console.act_video_visits_granted": "व्हिडिओ भेटी दिल्या"
 }

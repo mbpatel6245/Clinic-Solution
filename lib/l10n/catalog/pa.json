@@ -2461,5 +2461,6 @@
   "videoVisits.usedThisMonth": "ਇਸ ਮਹੀਨੇ {n} ਵੀਡੀਓ ਮੁਲਾਕਾਤਾਂ",
   "videoVisits.usedUp": "ਸਾਰੀਆਂ ਵੀਡੀਓ ਮੁਲਾਕਾਤਾਂ ਵਰਤੀਆਂ ਗਈਆਂ। ਪਲਾਨ ਮੁਲਾਕਾਤਾਂ ਅਗਲੇ ਮਹੀਨੇ ਦੀ 1 ਤਾਰੀਖ ਨੂੰ ਮੁੜ ਮਿਲਣਗੀਆਂ।",
   "videoVisits.usedUpBuy": "ਸਾਰੀਆਂ ਵੀਡੀਓ ਮੁਲਾਕਾਤਾਂ ਵਰਤੀਆਂ ਗਈਆਂ। ਹੇਠਾਂ ਪੈਕ ਖਰੀਦੋ, ਜਾਂ 1 ਤਾਰੀਖ ਨੂੰ ਪਲਾਨ ਮੁਲਾਕਾਤਾਂ ਮੁੜ ਮਿਲਣ ਦੀ ਉਡੀਕ ਕਰੋ।",
-  "videoVisits.visitsLabel": "ਵੀਡੀਓ ਮੁਲਾਕਾਤਾਂ"
+  "videoVisits.visitsLabel": "ਵੀਡੀਓ ਮੁਲਾਕਾਤਾਂ",
+  "console.act_video_visits_granted": "ਵੀਡੀਓ ਮੁਲਾਕਾਤਾਂ ਦਿੱਤੀਆਂ"
 }

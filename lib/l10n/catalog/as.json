@@ -2461,5 +2461,6 @@
   "videoVisits.usedThisMonth": "এই মাহত {n} টা ভিডিঅ' পৰিদৰ্শন",
   "videoVisits.usedUp": "সকলো ভিডিঅ' পৰিদৰ্শন ব্যৱহাৰ হ'ল। প্লেন পৰিদৰ্শন অহা মাহৰ 1 তাৰিখে পুনৰ পাব।",
   "videoVisits.usedUpBuy": "সকলো ভিডিঅ' পৰিদৰ্শন ব্যৱহাৰ হ'ল। তলত পেক কিনক, বা 1 তাৰিখে প্লেন পৰিদৰ্শন পুনৰ পোৱালৈ অপেক্ষা কৰক।",
-  "videoVisits.visitsLabel": "ভিডিঅ' পৰিদৰ্শন"
+  "videoVisits.visitsLabel": "ভিডিঅ' পৰিদৰ্শন",
+  "console.act_video_visits_granted": "ভিডিঅ' পৰিদৰ্শন দিয়া হ'ল"
 }

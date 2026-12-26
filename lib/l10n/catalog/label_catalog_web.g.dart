@@ -828,6 +828,7 @@ const labelCatalog = <String, Map<String, String>>{
     'console.act_plan_limits_on': 'Turned plan limits on',
     'console.act_plan_saved': 'Changed a plan',
     'console.act_settings_changed': 'Changed settings',
+    'console.act_video_visits_granted': 'Gave video visits',
     'console.activeClinics': 'Active clinics',
     'console.activityIntro': 'What was done with owner access, including every time a clinic was opened. It cannot be edited.',
     'console.activityNone': 'Nothing is logged yet.',
