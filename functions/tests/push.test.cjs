@@ -46,3 +46,22 @@ test('no device, or only expired devices, is a final failure; an outage retries'
   await assert.rejects(sendPush(db,fail('messaging/invalid-registration-token'),job(u)),e=>e.retryable===false);
   assert.equal(await hasPushDevice(db,u),false);
 });
+
+test('a test goes to this device only, after a pause, and not twice in a row',async()=>{
+  const u=uid(),waits=[],sent=[];
+  let at=new Date('2026-12-26T10:00:00Z'),code='';
+  const messenger={sendEachForMulticast:async(m)=>{sent.push(m);return{responses:[code?{success:false,error:{code}}:{success:true,messageId:'m'}]};}};
+  const go=createPushTokenHandler(db,()=>at,{messenger:()=>messenger,wait:async(ms)=>waits.push(ms),appUrl:()=>'https://uvilo.in'});
+  const call=(action,token)=>go({auth:{uid:u},data:{action,token,platform:'web'}});
+  await assert.rejects(call('test','a'),e=>e.code==='failed-precondition');
+  await call('register','a');await call('register','b');
+  assert.deepEqual(await call('test','a'),{status:'sent'});
+  assert.deepEqual(sent[0].tokens,['a']);assert.equal(waits[0]>=5000,true);
+  await assert.rejects(call('test','a'),e=>e.code==='resource-exhausted');
+  at=new Date(at.getTime()+60000);code='messaging/registration-token-not-registered';
+  await assert.rejects(call('test','a'),e=>e.code==='unavailable');
+  assert.equal((await db.doc(`users/${u}/push_tokens/${tokenId('a')}`).get()).exists,false);
+  await db.doc('platform_settings/notifications').set({channels:{push:false}});
+  await assert.rejects(call('test','b'),e=>e.code==='failed-precondition');
+  await db.doc('platform_settings/notifications').delete();
+});

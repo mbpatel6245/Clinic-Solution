@@ -31,6 +31,9 @@ abstract interface class PushControls {
   Future<PushState> state();
   Future<PushState> enable();
   Future<PushState> disable();
+
+  /// Sends one test notification to this device, a few seconds later.
+  Future<void> sendTest();
 }
 
 typedef PushRegister =
@@ -97,8 +100,17 @@ class PushNotifications implements PushControls {
     }
   }
 
-  Future<String?> _token() =>
-      FirebaseMessaging.instance.getToken(vapidKey: kIsWeb ? vapidKey : null);
+  Future<String?> _token() async {
+    final messaging = FirebaseMessaging.instance;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      // Just after permission is given, Apple's own token can take a moment,
+      // and getToken fails without it.
+      for (var i = 0; i < 10 && await messaging.getAPNSToken() == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    return messaging.getToken(vapidKey: kIsWeb ? vapidKey : null);
+  }
 
   @override
   Future<PushState> state() async {
@@ -152,6 +164,17 @@ class PushNotifications implements PushControls {
     if (token != null && token.isNotEmpty) await _register('remove', token);
     _registeredFor = null;
     return PushState.off;
+  }
+
+  /// Registers again first, so a device the server lost still gets the test.
+  @override
+  Future<void> sendTest() async {
+    final token = await _token();
+    if (token == null || token.isEmpty) throw StateError('No device token');
+    await _register('register', token);
+    _registeredFor = ClinicAuth.instance.currentUser?.uid;
+    _listen();
+    await _register('test', token);
   }
 
   /// After sign-in: refresh this device's registration if the person
