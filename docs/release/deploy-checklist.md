@@ -654,7 +654,9 @@ New portal messages from a doctor and the doctor's name in a video visit then
 start with **Dr.** Every other screen shows it from the app itself. Messages
 sent before the deploy keep the name they were sent with.
 
-## 35. App notifications for visits, documents, messages and payments
+See also `docs/security/step1-hardening.md` for the earlier security steps.
+
+## 37. App notifications for visits, documents, messages and payments
 
 All functions and the indexes. No rules changes. Deploy after the merge:
 
@@ -667,5 +669,3 @@ firebase deploy --only firestore:indexes,functions
 2. Check with a patient and a doctor who both turned notifications on: send a
    message from the patient, share a prescription, and book a visit a little
    more than an hour ahead.
-
-See also `docs/security/step1-hardening.md` for the earlier security steps.
