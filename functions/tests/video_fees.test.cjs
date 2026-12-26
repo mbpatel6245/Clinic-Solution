@@ -120,3 +120,74 @@ test('without Route, a linked account or a fee, video visits stay free',async()=
   assert.equal((await videoRun({auth:{uid:'pat'},data:{clinicId:'vc',appointmentId:'a2',action:'join',consent:true}})).role,'guest');
   await assert.rejects(P('pat')({action:'videoFeeLink',appointmentId:'a2'}),e=>e.message==='nothing-to-pay');
 });
+
+test('without Route, a clinic with a UPI ID is paid there and staff confirm',async()=>{
+  await db.doc('platform_settings/video_fees').set({route_enabled:false,commission_percent:5});
+  await db.doc('clinics/vc').set({name:'Maruti Clinic',active:true,upi_id:'maruti@okaxis',currency:'INR'});
+  await P('admin')({action:'setVideoFee',feeRupees:400});
+  await db.doc('clinics/vc/appointments/a3').set({status:'booked',created_by:'pat',practitioner_id:'doc',patient_name:'Asha',
+    scheduled_at:Timestamp.fromDate(new Date(NOW.getTime()+5*60000)),duration_minutes:15});
+  const A3=uid=>data=>videoRun({auth:{uid},data:{clinicId:'vc',appointmentId:'a3',...data}});
+  await A3('desk')({action:'enable'});
+  let a=(await db.doc('clinics/vc/appointments/a3').get()).data();
+  assert.equal(a.video_fee_status,'due');assert.equal(a.video_fee_mode,'upi');assert.equal(a.video_fee_paise,40000);
+  assert.equal(a.video_fee_upi_link,'upi://pay?pa=maruti@okaxis&pn=Maruti%20Clinic&am=400.00&cu=INR&tn=Video%20visit%20A3');
+  await assert.rejects(P('pat')({action:'videoFeeLink',appointmentId:'a3'}),e=>e.message==='pay-by-upi');
+  await assert.rejects(A3('pat')({action:'join',consent:true}),e=>e.message==='payment-required');
+  // Patients and doctors who don't collect cannot confirm their own fee.
+  await assert.rejects(P('pat')({action:'videoFeeReceived',appointmentId:'a3'}),e=>e.code==='permission-denied');
+  await assert.rejects(P('doc')({action:'videoFeeReceived',appointmentId:'a3'}),e=>e.code==='permission-denied');
+  assert.deepEqual(await P('desk')({action:'videoFeeReceived',appointmentId:'a3'}),{status:'paid'});
+  assert.deepEqual(await P('desk')({action:'videoFeeReceived',appointmentId:'a3'}),{status:'paid'},'twice is harmless');
+  const vp=(await db.doc('clinics/vc/video_payments/a3').get()).data();
+  assert.equal(vp.method,'upi_clinic');assert.equal(vp.commission_paise,0);assert.equal(vp.confirmed_by,'desk');
+  a=(await db.doc('clinics/vc/appointments/a3').get()).data();
+  assert.equal(a.video_fee_status,'paid');
+  assert.equal((await A3('pat')({action:'join',consent:true})).role,'guest');
+  // A refund is only recorded: the clinic returns the money itself.
+  const before=calls.filter(c=>c[0]==='refund').length;
+  assert.deepEqual(await P('admin')({action:'videoFeeRefund',appointmentId:'a3'}),{status:'refunded'});
+  assert.equal(calls.filter(c=>c[0]==='refund').length,before,'no Razorpay refund');
+  // A free visit has nothing to confirm; the owner can turn UPI fees off.
+  await assert.rejects(P('desk')({action:'videoFeeReceived',appointmentId:'a2'}),e=>e.message==='nothing-to-confirm');
+  await db.doc('platform_settings/video_fees').set({route_enabled:false,upi_enabled:false});
+  await db.doc('clinics/vc/appointments/a4').set({status:'booked',created_by:'pat',practitioner_id:'doc',
+    scheduled_at:Timestamp.fromDate(new Date(NOW.getTime()+5*60000)),duration_minutes:15});
+  await videoRun({auth:{uid:'desk'},data:{clinicId:'vc',appointmentId:'a4',action:'enable'}});
+  assert.equal((await db.doc('clinics/vc/appointments/a4').get()).data().video_fee_status,'none');
+});
+
+test('each plan includes video visits a month, then packs',async()=>{
+  await Promise.all([
+    db.doc('clinics/vq').set({name:'Quota Clinic',active:true}),
+    db.doc('users/qdesk').set({role:'receptionist',status:'approved',clinic_ids:['vq'],clinic_roles:{vq:'receptionist'}}),
+    db.doc('users/qadmin').set({role:'clinic_admin',status:'approved',clinic_ids:['vq'],clinic_roles:{vq:'clinic_admin'}}),
+    db.doc('platform_settings/video_credits').set({allowances:{free:2}}),
+  ]);
+  const enable=async id=>{
+    await db.doc(`clinics/vq/appointments/${id}`).set({status:'booked',created_by:'pat',
+      scheduled_at:Timestamp.fromDate(new Date(NOW.getTime()+5*60000)),duration_minutes:15});
+    return videoRun({auth:{uid:'qdesk'},data:{clinicId:'vq',appointmentId:id,action:'enable'}});
+  };
+  await enable('q1');await enable('q2');
+  await assert.rejects(enable('q3'),e=>e.code==='resource-exhausted'&&e.message==='video-visits-exhausted');
+  let m=(await db.doc('clinics/vq/video_credits/202612').get()).data();
+  assert.equal(m.used,2);assert.equal(m.allowance,2);assert.equal(m.plan_code,'free');
+  // A pack, bought on Razorpay, adds visits once the webhook says paid.
+  await assert.rejects(P('qdesk')({action:'videoCreditsLink',packId:'video_25',clinicId:'vq'}),e=>e.code==='permission-denied');
+  const link=await payments({auth:{uid:'qadmin'},data:{clinicId:'vq',action:'videoCreditsLink',packId:'video_25'}});
+  assert.equal(link.amountPaise,49900);assert.equal(link.visits,25);
+  const event={event:'payment_link.paid',created_at:200,payload:{
+    payment_link:{entity:{id:link.linkId,amount_paid:49900,status:'paid',notes:{clinic_id:'vq'}}},
+    payment:{entity:{id:'pay_q1',amount:49900,method:'upi'}}}};
+  await events('evt_q1',event);
+  assert.equal((await db.doc('clinics/vq/video_credits/wallet').get()).data().balance,25);
+  await enable('q3');
+  assert.equal((await db.doc('clinics/vq/video_credits/wallet').get()).data().balance,24);
+  // The owner can give free visits; switching the allowance off means no limit.
+  assert.equal((await owner({auth:{uid:'owner'},data:{action:'grantVideoVisits',clinicId:'vq',visits:10}})).balance,34);
+  await db.doc('platform_settings/video_credits').set({enabled:false});
+  await enable('q4');
+  assert.equal((await db.doc('clinics/vq/video_credits/wallet').get()).data().balance,34);
+  await db.doc('platform_settings/video_credits').delete();
+});

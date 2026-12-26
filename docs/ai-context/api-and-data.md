@@ -58,5 +58,6 @@ Most topics have one callable that takes an `action`.
 
 - **Razorpay:** the webhook checks the signature on the raw body, and `createRazorpayEventHandler` records each event id in `razorpay_events` so a repeat does nothing. Payment state comes from the server, not from the checkout screen.
 - **Paid services** (WhatsApp, SMS, email, AI, video, invoice payments): call `checkPaidService` before use and `recordPaidUsage` after.
+- **Video visits:** `enable` reserves one of the plan's video visits (`video_credits.ts`) and gives it back if the room cannot be made. A fee is a Route split or, without Route, paid to the clinic's UPI ID and confirmed by staff (`videoFeeReceived`).
 - **AI:** also reserves credits first and refunds them on failure. Always App Check protected. Never log or return provider text, which can hold clinical data.
 - **Event messages:** triggers add a job to `notification_outbox`; `dispatchEventNotifications` sends due jobs every minute, up to 3 attempts. Do not send directly from a trigger.

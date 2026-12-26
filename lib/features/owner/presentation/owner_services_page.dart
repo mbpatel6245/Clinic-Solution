@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../core/design/app_theme.dart';
 import '../../ai_credits/data/ai_credits_repository.dart';
 import '../../video_consult/data/video_fee_repository.dart';
+import '../../video_consult/data/video_credits_repository.dart';
 import '../../video_consult/presentation/video_fee_owner.dart';
+import '../../video_consult/presentation/video_visits_owner.dart';
 import '../data/paid_services_repository.dart';
 import 'ai_credits_owner_section.dart';
 import 'owner_console.dart';
 import 'paid_services_section.dart';
 
-/// Everything that costs Uvilo money per use, AI credits and video fees.
+/// Everything that costs Uvilo money per use: AI credits, video visits and video fees.
 class OwnerServicesPage extends StatelessWidget {
   const OwnerServicesPage({
     super.key,
@@ -17,6 +19,7 @@ class OwnerServicesPage extends StatelessWidget {
     this.paidServices,
     this.aiCredits,
     this.videoFees,
+    this.videoVisits,
   });
   final OwnerConsole console;
 
@@ -24,6 +27,7 @@ class OwnerServicesPage extends StatelessWidget {
   final PaidServicesRepository? paidServices;
   final AiCreditsRepository? aiCredits;
   final Stream<VideoFeeSettings>? videoFees;
+  final VideoCreditsRepository? videoVisits;
 
   @override
   Widget build(BuildContext context) => OwnerPage(
@@ -42,6 +46,13 @@ class OwnerServicesPage extends StatelessWidget {
           stats: console.stats,
           owner: console.repository,
           repository: aiCredits,
+          onChanged: console.refresh,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        OwnerVideoVisitsSection(
+          stats: console.stats,
+          owner: console.repository,
+          repository: videoVisits,
           onChanged: console.refresh,
         ),
         const SizedBox(height: AppSpacing.lg),

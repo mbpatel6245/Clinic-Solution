@@ -3,7 +3,8 @@ import {FieldValue, Timestamp, getFirestore, type DocumentData, type Firestore} 
 import {defineSecret, defineString} from "firebase-functions/params";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {videoFeeTerms} from "./video_fees.js";
+import {upiFeeLink, videoFeeTerms} from "./video_fees.js";
+import {refundVideoVisit, reserveVideoVisit} from "./video_credits.js";
 import {checkPaidService, recordPaidUsage} from "./paid_services.js";
 import {actorFor} from "./patient_portal.js";
 import {createPushEvents} from "./push_events.js";
@@ -152,13 +153,21 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
       // The owner's paid-service controls: each new video visit counts once.
       const paid = await checkPaidService(db, "video", clinicId, at);
       if (paid !== "ok") throw new HttpsError("failed-precondition", `paid-service-${paid}`);
+      // One of the plan's video visits (or a pack visit); none left stops here.
+      const credit = await reserveVideoVisit(db, clinicId, at);
       const video = api();
-      const roomId = await video.createRoom(`uvilo-${clinicId}-${appointmentId}`.slice(0, 80).toLowerCase(),
-        "Uvilo video consult");
-      const codes = await video.roomCodes(roomId);
+      let roomId: string, codes: Record<string, string>;
+      try {
+        roomId = await video.createRoom(`uvilo-${clinicId}-${appointmentId}`.slice(0, 80).toLowerCase(),
+          "Uvilo video consult");
+        codes = await video.roomCodes(roomId);
+      } catch (error) {
+        await refundVideoVisit(db, credit);
+        throw error;
+      }
       // The fee is fixed when the visit becomes a video visit, so a later
       // price change never alters what this patient was told.
-      const fee = await videoFeeTerms(db, clinicId);
+      const fee = await videoFeeTerms(db, clinicId, clinicDoc.data());
       await roomRef.set({
         room_id: roomId, codes, enabled: true, created_by: uid, created_at: FieldValue.serverTimestamp(),
         fee: fee ? {...fee, visit_end_ms: end} : null,
@@ -167,6 +176,10 @@ export function createVideoHandler(db: Firestore, api: () => VideoApi, now: () =
         visit_mode: "video", video_ready: true,
         video_fee_paise: fee?.fee_paise ?? 0,
         video_fee_status: fee ? "due" : "none",
+        video_fee_mode: fee?.mode ?? null,
+        // The clinic's UPI QR for the patient; the UPI ID is already on its bills.
+        video_fee_upi_link: fee?.mode === "upi" ?
+          upiFeeLink(fee.upi_id, String(clinicDoc.data()?.name ?? ""), fee.fee_paise, appointmentId) : null,
         updated_at: FieldValue.serverTimestamp(),
       });
       await audit("video_visit_enabled", fee ? {fee_paise: fee.fee_paise} : {});

@@ -768,6 +768,12 @@ service cloud.firestore {
         allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId) || isClinical(clinicId);
         allow write: if false;
       }
+      // Video visits from the plan this month ({yyyymm}) and bought packs.
+      // Staff who set up video visits see what is left; only the server changes them.
+      match /video_credits/{docId} {
+        allow read: if isClinicAdmin(clinicId) || isAccounts(clinicId) || isClinical(clinicId) || isReception(clinicId);
+        allow write: if false;
+      }
     }
 
     // Collection-group queries cannot rely on a fixed clinic ancestor.

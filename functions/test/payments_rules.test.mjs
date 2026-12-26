@@ -106,3 +106,12 @@ test('billing roles keep their access, others stay out',async()=>{
   await assertFails(getDoc(doc(as('pharm'),link)));
   await assertSucceeds(getDoc(doc(as('acc'),link)));
 });
+test('staff see the video visits left, patients do not, and nobody writes them',async()=>{
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(),'clinics/c1/video_credits/wallet'),{balance:25});
+  });
+  await assertSucceeds(getDoc(doc(as('recep'),'clinics/c1/video_credits/wallet')));
+  await assertSucceeds(getDoc(doc(as('admin'),'clinics/c1/video_credits/wallet')));
+  await assertFails(getDoc(doc(as('pat'),'clinics/c1/video_credits/wallet')));
+  await assertFails(setDoc(doc(as('admin'),'clinics/c1/video_credits/wallet'),{balance:1000}));
+});

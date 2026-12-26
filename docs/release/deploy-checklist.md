@@ -284,7 +284,8 @@ button and the server refuses video calls.
 
 Patients pay the clinic's video consult fee in the app before joining.
 Razorpay Route sends the clinic its share and Uvilo keeps the commission.
-Nothing is charged until step 4.
+Nothing is charged through Razorpay until step 4. Until then a clinic with a
+UPI ID takes the fee on that UPI ID instead (section 38).
 
 1. Ask Razorpay to enable **Route** on the Uvilo account (Dashboard >
    Support, or reply to routepriority@razorpay.com). Review takes 5 to 7
@@ -722,3 +723,32 @@ firebase deploy --only firestore:indexes,functions
 2. Check with a patient and a doctor who both turned notifications on: send a
    message from the patient, share a prescription, and book a visit a little
    more than an hour ahead.
+
+## 38. Video fees through the clinic's UPI ID, and video visits per plan
+
+Access rules and four functions. No index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only firestore:rules,functions:videoConsultCommand,functions:paymentCommand,functions:razorpayWebhook,functions:ownerDashboard
+```
+
+1. **Fees without Route.** A clinic with a video fee (Clinic settings >
+   Video consult fee) and a UPI ID (Clinic settings > Edit) now charges it
+   even though Razorpay Route is not enabled. The patient's **Pay to join**
+   shows the clinic's UPI QR. The money goes straight to the clinic; staff who
+   take bill payments press **Fee received**, then the patient can join.
+   Uvilo takes no commission on these. A refund is only recorded: the clinic
+   sends the money back from its UPI app. The owner can stop this with
+   **Fees paid to the clinic's UPI ID** on Owner > Services.
+2. When Route is enabled and a clinic has a payout account, section 14 applies
+   to that clinic instead.
+3. **Video visits per plan.** Each new video visit uses one of the plan's
+   monthly visits: Free 5, Solo 50, Clinic 200. Packs of 25 (₹499) and 100
+   (₹1,499) add visits that never expire. Clinics see them on Plan & usage.
+   This starts as soon as the functions are deployed, for every clinic. To
+   hold it back, turn off **Limit video visits per plan** on Owner > Services
+   first (it writes `platform_settings/video_credits`).
+4. Give a pilot clinic free visits with **Give visits** on the same card.
+5. Test: on the test clinic set a ₹100 fee and a UPI ID, make a booked visit a
+   video visit, check the QR in the patient portal, press **Fee received** in
+   the front desk queue, and join.

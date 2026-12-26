@@ -8,6 +8,7 @@ import {actorFor, roles} from "./patient_portal.js";
 import {MAX_FEE_PAISE, MIN_FEE_PAISE, PAYOUT_HOLD_MS} from "./video_fees.js";
 import {checkPaidService, recordPaidUsage} from "./paid_services.js";
 import {creditSettings, walletCredit} from "./ai_credits.js";
+import {videoCreditSettings} from "./video_credits.js";
 
 /**
  * Razorpay payments, server side only.
@@ -347,6 +348,45 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       return {linkId: link.id, url: link.short_url, amountPaise: pack.amount_paise, credits: pack.credits, clinicId: root, reused: false};
     }
 
+    if (action === "videoCreditsLink") {
+      // A pack of extra video visits, paid on Razorpay's hosted page and
+      // added to the main clinic's wallet when the webhook says paid.
+      if (actor.patient || !(actor.admin || accounts)) throw new HttpsError("permission-denied", "Not allowed");
+      const packId = id(input.packId, "pack");
+      const settings = videoCreditSettings((await db.doc("platform_settings/video_credits").get()).data());
+      const pack = settings.packs.find((p) => p.id === packId);
+      if (!settings.enabled || !pack) throw new HttpsError("failed-precondition", "pack-unavailable");
+      const root = billingClinicId(clinicDoc.data(), clinicId);
+      const rootRef = db.doc(`clinics/${root}`);
+      const nowMs = now().getTime();
+      const links = await rootRef.collection("payment_links").where("pack_id", "==", pack.id).get();
+      const reusable = links.docs.map((d) => d.data()).find((l) =>
+        l.kind === "video_credits" && l.status === "created" && l.amount_paise === pack.amount_paise &&
+        l.visits === pack.visits && Number(l.expire_by) * 1000 > nowMs + 30 * 60 * 1000);
+      if (reusable) {
+        return {linkId: reusable.link_id, url: reusable.short_url, amountPaise: pack.amount_paise, visits: pack.visits, clinicId: root, reused: true};
+      }
+      const expireBy = Math.floor(nowMs / 1000) + 86400;
+      const reference = createHash("sha256").update(`${root}/video_credits/${pack.id}/${nowMs}`).digest("hex").slice(0, 32);
+      const link = await api().createPaymentLink({
+        amount: pack.amount_paise, currency: "INR", accept_partial: false, reference_id: reference,
+        description: `Uvilo video visits: ${pack.visits} for ${clinicName}`.slice(0, 200), expire_by: expireBy,
+        notify: {sms: false, email: false}, reminder_enable: false,
+        notes: {clinic_id: root, pack_id: pack.id, kind: "video_credits"},
+      });
+      await rootRef.collection("payment_links").doc(id(link.id, "link")).set({
+        link_id: link.id, kind: "video_credits", pack_id: pack.id, visits: pack.visits,
+        amount_paise: pack.amount_paise, currency: "INR", status: link.status || "created",
+        short_url: link.short_url, reference_id: reference, expire_by: expireBy,
+        created_by: uid, created_at: FieldValue.serverTimestamp(),
+      });
+      await rootRef.collection("audit_logs").add({
+        action: "video_credits_link_created", actor_id: uid, link_id: link.id, pack_id: pack.id,
+        visits: pack.visits, amount_paise: pack.amount_paise, created_at: FieldValue.serverTimestamp(),
+      });
+      return {linkId: link.id, url: link.short_url, amountPaise: pack.amount_paise, visits: pack.visits, clinicId: root, reused: false};
+    }
+
     if (action === "videoFeeLink") {
       const appointmentId = id(input.appointmentId, "appointment");
       const [appointmentDoc, roomDoc, paidDoc] = await db.getAll(
@@ -362,6 +402,8 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
         throw new HttpsError("failed-precondition", "nothing-to-pay");
       }
       if (paidDoc.data()?.status === "paid") return {paid: true};
+      // Paid to the clinic's UPI ID: the app shows its QR, staff confirm.
+      if (fee.mode === "upi") throw new HttpsError("failed-precondition", "pay-by-upi");
       const nowMs = now().getTime();
       const links = await clinicRef.collection("payment_links").where("appointment_id", "==", appointmentId).get();
       const reusable = links.docs.map((d) => d.data()).find((l) =>
@@ -387,6 +429,36 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       return {linkId: link.id, url: link.short_url, amountPaise: fee.fee_paise, reused: false};
     }
 
+    if (action === "videoFeeReceived") {
+      // The patient paid the clinic's UPI ID: staff who take bill payments
+      // confirm it, and then the patient can join. No money passes Uvilo.
+      if (actor.patient || !(actor.admin || actor.reception || accounts || collectingDoctor)) {
+        throw new HttpsError("permission-denied", "Only staff who take payments can confirm a fee");
+      }
+      const appointmentId = id(input.appointmentId, "appointment");
+      const appointmentRef = clinicRef.collection("appointments").doc(appointmentId);
+      const roomRef = clinicRef.collection("video_rooms").doc(appointmentId);
+      const paidRef = clinicRef.collection("video_payments").doc(appointmentId);
+      const done = await db.runTransaction(async (tx) => {
+        const [appointmentDoc, roomDoc, paidDoc] = await tx.getAll(appointmentRef, roomRef, paidRef);
+        const fee = roomDoc.data()?.fee as Record<string, any> | null | undefined;
+        if (!appointmentDoc.exists || fee?.mode !== "upi") throw new HttpsError("failed-precondition", "nothing-to-confirm");
+        if (paidDoc.data()?.status === "paid") return false;
+        const visit = appointmentDoc.data() ?? {};
+        tx.set(paidRef, {
+          status: "paid", method: "upi_clinic", amount_paise: Number(fee.fee_paise),
+          commission_percent: 0, commission_paise: 0, payout_paise: Number(fee.fee_paise),
+          confirmed_by: uid, paid_at: FieldValue.serverTimestamp(),
+          patient_name: String(visit.patient_name ?? "").slice(0, 120),
+          scheduled_at: visit.scheduled_at ?? null,
+        });
+        tx.update(appointmentRef, {video_fee_status: "paid", updated_at: FieldValue.serverTimestamp()});
+        return true;
+      });
+      if (done) await audit("video_fee_confirmed", {appointment_id: appointmentId});
+      return {status: "paid"};
+    }
+
     if (action === "videoFeeRefund") {
       if (actor.patient || !(actor.admin || accounts)) {
         throw new HttpsError("permission-denied", "Only administrators or accounts staff refund fees");
@@ -395,8 +467,10 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       const paidRef = clinicRef.collection("video_payments").doc(appointmentId);
       const paid = (await paidRef.get()).data();
       if (paid?.status !== "paid") throw new HttpsError("failed-precondition", "nothing-to-refund");
-      // reverse_all takes the clinic's share back from its linked account too.
-      const refund = await api().refundPayment(String(paid.payment_id), {
+      // A UPI fee went straight to the clinic, which gives it back itself;
+      // this only records that. reverse_all takes a Route split's share back
+      // from the clinic's linked account too.
+      const refund = paid.method === "upi_clinic" ? null : await api().refundPayment(String(paid.payment_id), {
         amount: paid.amount_paise, reverse_all: 1, notes: {clinic_id: clinicId, appointment_id: appointmentId},
       });
       await paidRef.update({
@@ -404,7 +478,7 @@ export function createPaymentHandler(db: Firestore, api: () => RazorpayApi, now:
       });
       await clinicRef.collection("appointments").doc(appointmentId)
         .update({video_fee_status: "refunded", updated_at: FieldValue.serverTimestamp()}).catch(() => undefined);
-      await audit("video_fee_refunded", {appointment_id: appointmentId, payment_id: paid.payment_id, amount_paise: paid.amount_paise});
+      await audit("video_fee_refunded", {appointment_id: appointmentId, payment_id: String(paid.payment_id ?? ""), amount_paise: paid.amount_paise});
       return {status: "refunded"};
     }
     throw new HttpsError("invalid-argument", "Unsupported action");
@@ -497,6 +571,24 @@ export function createRazorpayEventHandler(db: Firestore) {
               tx.create(clinicRef.collection("audit_logs").doc(), {
                 action: "ai_credits_purchased", actor_id: "razorpay", link_id: stored.link_id, payment_id: paymentId,
                 credits, amount_paise: amount, created_at: FieldValue.serverTimestamp(),
+              });
+            }
+          }
+          record();
+          return true;
+        }
+        if (stored.kind === "video_credits") {
+          // Visits only for the exact pack price, and only once per link.
+          if (stored.status !== "paid") {
+            const visits = Number(stored.visits);
+            const exact = amount === stored.amount_paise && Number.isSafeInteger(visits) && visits > 0;
+            tx.update(linkRef, {status: "paid", paid_at: FieldValue.serverTimestamp(), payment_id: paymentId,
+              ...(exact ? {} : {review: "amount-mismatch", paid_amount_paise: amount})});
+            if (exact) {
+              tx.set(clinicRef.collection("video_credits").doc("wallet"), walletCredit(visits, "purchased"), {merge: true});
+              tx.create(clinicRef.collection("audit_logs").doc(), {
+                action: "video_credits_purchased", actor_id: "razorpay", link_id: stored.link_id, payment_id: paymentId,
+                visits, amount_paise: amount, created_at: FieldValue.serverTimestamp(),
               });
             }
           }
