@@ -194,7 +194,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final service = _Service();
-    final day = DateTime.now().add(const Duration(days: 1));
+    // Far enough ahead to come after the day the calendar opens on, which
+    // skips to Monday once Saturday is over.
+    final day = DateTime.now().add(const Duration(days: 14));
     AppointmentModel visit(String id, String status) => AppointmentModel(
       id: id,
       patientId: id,
@@ -215,7 +217,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    if (find.byTooltip('Cancel appointment').evaluate().isEmpty) {
+    final cancel = find.byTooltip('Cancel appointment');
+    for (var i = 0; i < 20 && cancel.evaluate().isEmpty; i++) {
       await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
     }
