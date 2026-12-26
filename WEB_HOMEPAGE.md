@@ -11,7 +11,9 @@ login as their starting URL through web/manifest.json.
 - web/index.html: public content, existing app loading element, metadata.
 - web/marketing.css: responsive styles and reduced-motion support.
 - web/marketing.js: app handoff without starting Firebase on the public page.
-- web/flutter_bootstrap.js: existing Flutter startup, loaded only for app routes.
+- web/flutter_bootstrap.js: Flutter startup, loaded only for app routes. Shows one
+  loading picture until the first page is ready, then starts the offline copy
+  (web/uvilo_sw.js). Starting the offline copy earlier doubles the opening time.
 
 The page follows the Uvilo Figma design: hero, care journey, six feature cards,
 clinic and patient sections, plans, app downloads, setup steps and questions.
@@ -47,6 +49,10 @@ After building, check the real application entry with:
 
 This opens the existing Firebase-backed login screen, checks browser Back, and
 opens registration without creating accounts or sending authentication messages.
+
+To check how the app starts (email links, one loading picture, the offline copy,
+a failed start), run `node tool/seo/build_pages.cjs build/web` and then
+`node tool/app_start_test.cjs build/web`.
 
 ## App downloads
 

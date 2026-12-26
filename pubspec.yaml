@@ -55,7 +55,6 @@ dependencies:
   firebase_auth: ^7.2.0
 
   shared_preferences: ^2.5.6
-  font_awesome_flutter: ^11.0.0
   drift: ^2.36.0
   drift_flutter: ^0.3.1
   flutter_svg: ^2.6.0
@@ -105,8 +104,37 @@ flutter:
     - assets/figma/phase3/
     - assets/brand/uvilo-mark.svg
     - assets/licences/
-    # Indic script fonts load on first use (see lib/l10n/app_languages.dart).
+    # Script fonts load on first use (see lib/l10n/app_languages.dart).
     - assets/fonts/indic/
+    - assets/fonts/NotoSansDevanagari.ttf
+    - assets/fonts/NotoSansGujarati.ttf
+    - assets/fonts/NotoSansRegular.ttf
+    - assets/fonts/NotoSansSemiBold.ttf
+    - assets/fonts/NotoSansBold.ttf
+    # The website loads these when a language is chosen; the installed apps have
+    # them compiled in (see lib/l10n/catalog/label_catalog.dart).
+    - path: lib/l10n/catalog/as.json
+      platforms: [web]
+    - path: lib/l10n/catalog/bn.json
+      platforms: [web]
+    - path: lib/l10n/catalog/gu.json
+      platforms: [web]
+    - path: lib/l10n/catalog/hi.json
+      platforms: [web]
+    - path: lib/l10n/catalog/kn.json
+      platforms: [web]
+    - path: lib/l10n/catalog/ml.json
+      platforms: [web]
+    - path: lib/l10n/catalog/mr.json
+      platforms: [web]
+    - path: lib/l10n/catalog/or.json
+      platforms: [web]
+    - path: lib/l10n/catalog/pa.json
+      platforms: [web]
+    - path: lib/l10n/catalog/ta.json
+      platforms: [web]
+    - path: lib/l10n/catalog/te.json
+      platforms: [web]
     - functions/src/template_catalog.json
   #assets:
   #  - web/index.html
@@ -130,20 +158,6 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/fonts/InterVariable.ttf
-    - family: Noto Sans Devanagari
-      fonts:
-        - asset: assets/fonts/NotoSansDevanagari.ttf
-    - family: Noto Sans Gujarati
-      fonts:
-        - asset: assets/fonts/NotoSansGujarati.ttf
-    - family: Noto Sans
-      fonts:
-        - asset: assets/fonts/NotoSansSemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/NotoSansRegular.ttf
-          weight: 400
-        - asset: assets/fonts/NotoSansBold.ttf
-          weight: 700
   # fonts:
   #   - family: Schyler
   #     fonts:

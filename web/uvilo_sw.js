@@ -15,7 +15,9 @@ const CACHE = 'uvilo-app-shell-v3';
 const PAGE_TIMEOUT_MS = 4000;
 
 // Files the app needs before it can draw anything. Fetched at install so the
-// very first visit is enough to work offline later.
+// very first visit is enough to work offline later. The rest (renderer, fonts,
+// Firebase code) differs per browser: the page names what it used, see
+// 'message' below.
 const SHELL = [
   './',
   'index.html',
@@ -28,12 +30,6 @@ const SHELL = [
   'favicon.png',
   'sqlite3.wasm',
   'drift_worker.dart.js',
-  'canvaskit/canvaskit.js',
-  'canvaskit/canvaskit.wasm',
-  'canvaskit/chromium/canvaskit.js',
-  'canvaskit/chromium/canvaskit.wasm',
-  'canvaskit/skwasm.js',
-  'canvaskit/skwasm.wasm',
   'assets/AssetManifest.bin.json',
   'assets/AssetManifest.bin',
   'assets/FontManifest.json',
@@ -61,7 +57,9 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE);
       // A missing optional file must not block installing the rest.
       await Promise.allSettled(
-        SHELL.map((path) => cache.add(new Request(path, { cache: 'reload' }))),
+        // 'no-cache' asks the server if the browser's copy is still current, so
+        // files the page has just downloaded are not downloaded again.
+        SHELL.map((path) => cache.add(new Request(path, { cache: 'no-cache' }))),
       );
       await self.skipWaiting();
     })(),
@@ -93,6 +91,27 @@ function cacheable(request, url) {
     !url.pathname.includes('/videos/')
   );
 }
+
+// flutter_bootstrap.js registers this worker only after the first page has
+// opened, so that visit's downloads did not pass through here. It sends their
+// addresses; the browser still has the files, so this costs next to nothing.
+self.addEventListener('message', (event) => {
+  const urls = event.data?.keepOffline;
+  if (!Array.isArray(urls)) return;
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await Promise.allSettled(
+        urls.map(async (address) => {
+          const url = new URL(address);
+          const immutable = IMMUTABLE_REMOTE.some((prefix) => url.href.startsWith(prefix));
+          if (!immutable && !cacheable({ method: 'GET' }, url)) return;
+          if (!(await cache.match(url.href))) await cache.add(new Request(url.href));
+        }),
+      );
+    })(),
+  );
+});
 
 async function networkFirst(event, fallbackToShell) {
   const request = event.request;

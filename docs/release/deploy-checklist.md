@@ -612,6 +612,17 @@ firebase deploy --only functions:paymentCommand,functions:razorpayWebhook
    `detail` field shows Razorpay's own reason, with phone numbers and email
    addresses hidden.
 
+## 34. "Open Uvilo" in emails opens the app
+
+Functions only. No rules or index changes. Deploy after the merge:
+
+```sh
+firebase deploy --only functions:dispatchEventNotifications,functions:dispatchDueReminders
+```
+
+The button then opens the app (`/home`, or sign-in for someone signed out).
+Until then it opens the public homepage.
+
 ## 31. Video rooms that close with the visit
 
 Functions only. No rules or index changes. Deploy after the merge:

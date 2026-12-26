@@ -215,9 +215,10 @@ h1 { font-size: 62px; font-weight: 500; line-height: 1.08; }
 .site-footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .site-footer nav a:hover { color: var(--teal); }
 
-/* App loading shell (used by marketing.js) */
+/* App loading shell (used by marketing.js). It covers the app until the first
+   page is ready (flutter_bootstrap.js), so people see one loading picture. */
 [hidden] { display: none !important; }
-#loading { min-height: 100dvh; align-items: center; justify-content: center; flex-direction: column; gap: 20px; font-size: 16px; font-weight: 550; padding: 24px; text-align: center; }
+#loading { position: fixed; inset: 0; z-index: 10; background: var(--page); align-items: center; justify-content: center; flex-direction: column; gap: 20px; font-size: 16px; font-weight: 550; padding: 24px; text-align: center; }
 #loading small { font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 12px; }
 .spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--teal); border-radius: 50%; animation: spin .8s linear infinite; }
 #load-error { font-size: 13px; max-width: 350px; line-height: 1.8; }
@@ -227,7 +228,7 @@ html[data-experience=app], html[data-experience=app] body { height: 100%; overfl
 html[data-experience=app] #marketing { display: none; }
 html[data-experience=app] #loading:not([hidden]) { display: flex; }
 /* Legal text shown until the app opens (added by tool/seo/build_pages.cjs) */
-#legal-text { height: 100dvh; overflow-y: auto; padding: 48px 24px; line-height: 1.6; }
+#legal-text { position: fixed; inset: 0; z-index: 10; background: var(--page); overflow-y: auto; padding: 48px 24px; line-height: 1.6; }
 #legal-text article { max-width: 772px; margin: 0 auto; }
 #legal-text h1 { font-size: 30px; line-height: 1.3; }
 #legal-text h2 { font-size: 16px; margin: 24px 0 4px; }

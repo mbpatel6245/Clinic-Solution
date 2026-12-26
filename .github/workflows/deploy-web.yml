@@ -45,6 +45,8 @@ jobs:
           # Empty until the repository variable is set: web push stays hidden.
           FCM_VAPID_KEY: ${{ vars.FCM_VAPID_KEY }}
         run: |
+          # The website's English texts, in case a merged change left the file behind.
+          dart run tool/gen_label_catalog.dart
           flutter build web --release --base-href / \
             --dart-define=APP_CHECK_WEB_SITE_KEY="$APP_CHECK_WEB_SITE_KEY" \
             --dart-define=FCM_VAPID_KEY="$FCM_VAPID_KEY" \

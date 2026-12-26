@@ -65,6 +65,7 @@ class BillDocument {
     String language = 'en',
   }) async {
     final locale = AppLanguages.normalize(language);
+    await LabelCatalog.load(locale);
     String t(String key) => LabelCatalog.text('payments', key, locale);
     const margin = 18 * PdfPageFormat.mm;
     final width = PdfPageFormat.a4.width - margin * 2;
