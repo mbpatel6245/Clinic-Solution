@@ -89,7 +89,7 @@ class _NoShowReviewState extends State<_NoShowReview> {
                 label: _t('scheduledVisit'),
                 value: [
                   format.format(visit.scheduledAt),
-                  if (visit.practitionerName.isNotEmpty) visit.practitionerName,
+                  if (visit.doctorName.isNotEmpty) visit.doctorName,
                 ].join(' · '),
               ),
             ReviewField(

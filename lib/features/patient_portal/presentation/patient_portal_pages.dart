@@ -787,11 +787,11 @@ class _UpcomingVisit extends StatelessWidget {
                         value: next.reason,
                       ),
                     ],
-                    if (next.practitionerName.isNotEmpty) ...[
+                    if (next.doctorName.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       AppDetail(
                         label: portalText(context, 'doctor'),
-                        value: next.practitionerName,
+                        value: next.doctorName,
                       ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
@@ -1194,10 +1194,10 @@ class _NextVisitCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
-          if (v.practitionerName.isNotEmpty)
+          if (v.doctorName.isNotEmpty)
             AppDetail(
               label: portalText(context, 'doctor'),
-              value: v.practitionerName,
+              value: v.doctorName,
             ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
@@ -1280,8 +1280,7 @@ class _VisitList extends StatelessWidget {
                                   DateFormat.yMMMd(
                                     locale,
                                   ).add_jm().format(v.scheduledAt),
-                                  if (v.practitionerName.isNotEmpty)
-                                    v.practitionerName,
+                                  if (v.doctorName.isNotEmpty) v.doctorName,
                                 ].join(' · '),
                                 style: text.bodySmall?.copyWith(
                                   color: AppColors.inkMuted,

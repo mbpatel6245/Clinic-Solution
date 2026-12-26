@@ -104,7 +104,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('public-booking-doctor')));
     await tester.pumpAndSettle();
-    expect(find.text('Dr Mehta · Paediatrics'), findsWidgets);
+    expect(find.text('Dr. Mehta · Paediatrics'), findsWidgets);
   });
 
   test('publisher reports problems from a refused publish', () async {

@@ -3,6 +3,7 @@ import 'package:clinic_solution/core/store/store.dart';
 import 'package:clinic_solution/core/auth/clinic_auth.dart';
 import 'package:clinic_solution/core/platform/app_backend.dart';
 import 'package:http/http.dart' as http;
+import '../../../core/text/doctor_title.dart';
 import '../../../data/datasources/clinical_models.dart';
 import 'booking_outbox_store.dart';
 
@@ -86,6 +87,9 @@ class CachedOperationalRepository implements OperationalRepository {
 class Practitioner {
   const Practitioner(this.id, this.name);
   final String id, name;
+
+  /// The name as shown to people, with "Dr.".
+  String get title => doctorTitle(name);
 }
 
 abstract interface class OperationalRepository {
